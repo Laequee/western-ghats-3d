@@ -12,6 +12,8 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 
 ## What you can do
 
+- **A curved Earth.** The map sits on the true curve of the Earth, with the rest of Asia and the Indian Ocean around it in NASA Blue Marble imagery. Zoom out and the horizon bends away into haze, as it does from orbit. Turn it off under Layers → Earth curve.
+- **Fact files.** Every landform card carries a short fact file (area, height, states, rivers, rocks, soils, what it is known for and one surprising fact), each with its sources.
 - **All of India.** The detailed Western Ghats and Deccan sit inside a lighter terrain and satellite map of the whole country, with the Himalaya, the Northern Plains, the Thar and the Northeast. Areas outside India are muted. Press *All of India* in Layers to see it whole.
 - **Plateaus made plain.** The key groups landforms into plateaus (warm colours: raised, mostly flat land), mountains and plains, and opens with a real cross-section across south India that shows what a plateau is. Each plateau label gives its typical height, worked out from the terrain: Deccan, Maharashtra, Mysore, Telangana, Malwa, Bundelkhand, Baghelkhand, Chota Nagpur and Meghalaya.
 - **See the landforms.** The Western Ghats, Deccan Plateau (with its sub-regions, the higher Mysore Plateau and the Telangana Plateau), Eastern Ghats, both coastal plains and the Satpura Range are shaded on the terrain in their own colours. Hover the key to light one up, click it to fly there. Tapping any point says which landform it is in. The regions are worked out from the terrain (crest line, height, distance from the coast) plus hand-drawn outlines for the broken Eastern Ghats, so their edges are approximate.
@@ -25,9 +27,10 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
   - which side of the Ghats crest the point drains to
 
   Tap empty terrain to get the same card for any spot.
-- **Read the story.** Scroll through 13 chapters. The camera is scrubbed by your scroll position: it holds still while you read, then glides to the next view as the next chapter comes in, with the sea level blending between chapters too. The tour runs along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
+- **Read the story.** Scroll through 14 chapters. The camera is scrubbed by your scroll position: it holds still while you read, then glides to the next view as the next chapter comes in, with the sea level blending between chapters too. The tour runs along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
 - **Explore freely:**
-  - Zoom towards the cursor; double-click to fly in.
+  - Zoom towards the cursor: the point under it stays put, with mouse wheels, trackpads and pinch each tuned separately; double-click to fly in.
+  - On touch screens, buttons under the compass turn and tilt the view.
   - Long flights arc out and back in (zoom out, travel, zoom in), so you never lose your place.
   - Fly with the keyboard: `W` `A` `S` `D` or arrows to move, `Q` `E` to turn, `R` `F` to tilt, `+` `-` to zoom.
   - The camera never dips into the terrain.
@@ -63,6 +66,9 @@ start index.html        # or open / xdg-open
 | `data/overview.js` | 0.02° (~2.2 km) elevation grid for the whole area |
 | `data/t_<lat>_<lon>.js` | 157 detail tiles, 1°×1° at 0.004° (~450 m) |
 | `data/overlay.js` | Rivers, lakes and state boundaries |
+| `data/facts.js` | Fact files for the landform cards, with sources. **Edit this to correct a figure.** |
+| `data/context.js`, `data/sat_context.js` | All of India at 0.05°, with a country mask |
+| `data/world.js`, `data/sat_world.js` | The world backdrop, 10–150° E and 40° S–80° N at 0.25°, with Blue Marble imagery |
 | `data/sat_overview.js`, `data/s_<lat>_<lon>.js` | Satellite imagery: one overview and 157 detail textures, as JPEG data URLs |
 | `tools/` | Scripts that rebuild the data, plus a click-through UI test |
 
@@ -94,6 +100,12 @@ All-India context layer (terrain, satellite, national outline, and rivers and st
 python tools/build_context.py <workdir> data <natural-earth dir>
 ```
 
+World backdrop (terrain from the same Terrarium tiles at zoom 5, imagery from NASA Blue Marble via NASA GIBS):
+
+```
+python tools/build_world.py <workdir> data
+```
+
 Satellite imagery (after the terrain build, since it reads the tile list from `data/overview.js`):
 
 ```
@@ -115,6 +127,8 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 
 - **Elevation:** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen / Tilezen). Sources include SRTM (NASA, USGS), GMTED2010 and ETOPO1; see [the full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Satellite imagery:** [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0. The 2016 mosaic is used because later years carry a non-commercial licence.
+- **World backdrop imagery:** [NASA Blue Marble Next Generation](https://visibleearth.nasa.gov/collection/1484/blue-marble) (public domain), served by [NASA GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api).
+- **Fact files:** NCERT Class XI *India: Physical Environment*, UNESCO, GSI, WMO, Ramsar and the other sources listed on each card.
 - **All-India imagery colour balance:** north of the peninsula, broad colour from [NASA Blue Marble Next Generation](https://visibleearth.nasa.gov/collection/1484/blue-marble) (public domain) via NASA GIBS, to remove haze seams in the 2016 Sentinel mosaic.
 - **National boundary:** Natural Earth `admin_0_countries_ind`, India's official point of view.
 - **Rivers, lakes, state lines:** [Natural Earth](https://www.naturalearthdata.com/), public domain.

@@ -43,17 +43,20 @@ lons = W + np.arange(round((E - W) / ST) + 1) * ST; lats = N - np.arange(round((
 dem = mosaic(7, os.path.join(work, 'tiles7'), 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', 'png')
 a = dem(lats, lons); zz = np.clip(np.round(a[:, :, 0] * 256 + a[:, :, 1] + a[:, :, 2] / 256 - 32768), -500, 8800).astype('<i2')
 # India mask (official Indian point of view)
-feat = [f for f in json.load(open(os.path.join(ned, 'ne_10m_admin_0_countries_ind.geojson'), encoding='utf-8'))['features'] if f['properties'].get('ADM0_A3') == 'IND'][0]
-polys = feat['geometry']['coordinates'] if feat['geometry']['type'] == 'MultiPolygon' else [feat['geometry']['coordinates']]
+# 0 = sea, 1 = India, 2 = another country (only foreign land is greyed out on the map)
+feats = json.load(open(os.path.join(ned, 'ne_10m_admin_0_countries_ind.geojson'), encoding='utf-8'))['features']
 im = Image.new('L', (len(lons), len(lats)), 0); dr = ImageDraw.Draw(im)
 P = lambda ring: [((x - W) / ST, (N - y) / ST) for x, y in ring]
-for poly in polys:
-    dr.polygon(P(poly[0]), fill=1)
-    for hole in poly[1:]: dr.polygon(P(hole), fill=0)
+for f in sorted(feats, key=lambda f: f['properties'].get('ADM0_A3') == 'IND'):   # India last, so it wins on shared edges
+    g = f['geometry']; v = 1 if f['properties'].get('ADM0_A3') == 'IND' else 2
+    if not g: continue
+    for poly in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]):
+        dr.polygon(P(poly[0]), fill=v)
+        for hole in poly[1:]: dr.polygon(P(hole), fill=0)
 mask = np.asarray(im, np.uint8)
 b64 = lambda g: base64.b64encode(np.ascontiguousarray(g).tobytes()).decode()
 open(os.path.join(od, 'context.js'), 'w').write('window.WG_CONTEXT=' + json.dumps({'w': len(lons), 'h': len(lats), 'west': W, 'east': E, 'north': N, 'south': S, 'step': ST, 'z': b64(zz), 'mask': b64(mask)}) + ';\n')
-print('context grid', zz.shape, 'max', int(zz.max()), 'india cells', int(mask.sum()))
+print('context grid', zz.shape, 'max', int(zz.max()), 'india cells', int((mask == 1).sum()), 'foreign', int((mask == 2).sum()))
 # satellite
 sat = mosaic(7, os.path.join(work, 'sat7'), 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', 'jpg')
 SW, SH = 2048, 2016
@@ -117,6 +120,8 @@ lakes = []
 for f in load('ne_10m_lakes.geojson'):
     segs = clip(lines_of(f['geometry']))
     if segs: lakes.append({'n': f['properties'].get('name') or '', 'l': segs})
+ig = [f for f in feats if f['properties'].get('ADM0_A3') == 'IND'][0]['geometry']
+polys = ig['coordinates'] if ig['type'] == 'MultiPolygon' else [ig['coordinates']]
 india = []
 for poly in polys:
     ring = poly[0]

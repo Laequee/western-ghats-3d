@@ -20,7 +20,7 @@ h1{font:800 clamp(22px,3.2vw,34px)/1.05 Archivo,sans-serif;margin:0;letter-spaci
 header p{margin:0;color:var(--mute);font-size:15px;max-width:60ch;flex:1 1 280px}
 header .row{margin-left:auto}
 main{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
-#stage{position:relative;overflow:hidden;cursor:grab;min-height:0;background:linear-gradient(180deg,var(--sky1),var(--haze) 70%)}
+#stage{--hz:62%;position:relative;overflow:hidden;cursor:grab;min-height:0;background:linear-gradient(180deg,var(--sky1) 0%,color-mix(in srgb,var(--sky1) 45%,var(--haze)) calc(var(--hz) - 14%),var(--haze) var(--hz),var(--haze) 100%)}
 #stage.pick{cursor:crosshair}
 canvas{display:block}
 #gl{width:100%;height:100%}
@@ -54,6 +54,13 @@ canvas{display:block}
 .landkey.full button{padding:7px 6px}
 .landkey.full small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:2px}
 .landline{display:flex;gap:9px;align-items:flex-start;margin:10px 0 2px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:14px;line-height:1.4}
+.ffile dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 4px;font-size:14px;line-height:1.4}
+.ffile dt{color:var(--mute);font-weight:600}
+.ffile dd{margin:0}
+.ffile .dyk{margin:8px 0 4px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:14px;line-height:1.45}
+.ffile .src{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.ffile .src a{color:inherit}
+.lnk{min-height:0;padding:0;border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;text-decoration:underline;cursor:pointer}
 .landline i{flex:none;width:14px;height:14px;border-radius:3px;margin-top:3px}
 .lb.pin{--c:var(--acc);font-weight:700;pointer-events:none}
 .lb.sel{color:#fff;z-index:2}
@@ -65,6 +72,10 @@ canvas{display:block}
 #read{left:12px;bottom:44px;padding:8px 12px;font-size:13px;min-width:200px;pointer-events:none;border-radius:8px}
 #read strong{font:700 20px/1.1 Archivo,sans-serif;display:block}
 #status{right:62px;top:12px;padding:4px 10px;font-size:13px;color:var(--mute);border-radius:6px}
+#camBtns{position:absolute;right:12px;top:60px;display:none;flex-direction:column;gap:6px}
+#camBtns button{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--panel);font-size:18px;line-height:1}
+@media(pointer:coarse),(max-width:860px){#camBtns{display:flex}}
+.ashort{display:none}
 #compass{position:absolute;right:12px;top:12px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--panel);display:grid;place-items:center}
 #compass svg{width:26px;height:26px;transition:none}
 #attrib{position:absolute;right:12px;bottom:6px;font-size:13px;color:#fff;text-shadow:0 1px 2px #000;max-width:min(560px,calc(100% - 24px));text-align:right;line-height:1.3}
@@ -93,15 +104,15 @@ canvas{display:block}
 .near button{min-height:34px;font-size:13px;padding:0 10px}
 .near button span{color:var(--mute);margin-left:4px}
 /* story */
-#storyBox{left:12px;top:12px;bottom:12px;width:min(380px,calc(100% - 24px));overflow-y:auto;scroll-snap-type:y proximity;padding:0 16px;scrollbar-width:thin}
-#storyBox section{min-height:72%;display:flex;flex-direction:column;justify-content:center;scroll-snap-align:center;padding:24px 0;opacity:.35;transition:opacity .4s}
+#storyBox{left:12px;top:12px;bottom:12px;width:min(380px,calc(100% - 24px));overflow-y:auto;scroll-padding-top:64px;padding:0 16px;scrollbar-width:thin}
+#storyBox section{min-height:72%;display:flex;flex-direction:column;justify-content:center;padding:24px 0;opacity:.35;transition:opacity .4s}
 #storyBox section.on{opacity:1}
 #storyBox section:first-of-type{padding-top:30%}
 #storyBox section:last-of-type{padding-bottom:40%}
 #storyBox h3{font:800 26px/1.1 Archivo,sans-serif;margin:0 0 8px}
 #storyBox p{margin:0;font-size:16px}
 #storyBox .n{font:700 13px Archivo,sans-serif;color:var(--acc);margin-bottom:4px}
-#storyBox .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;background:var(--panel);z-index:1;border-bottom:1px solid var(--line)}
+#storyBox .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;background:var(--bg);z-index:1;border-bottom:1px solid var(--line)}
 #storyBox .bar span{font-size:13px;color:var(--mute)}
 #storyProgBg{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--line)}
 #storyProg{display:block;height:3px;width:0;background:var(--acc)}
@@ -164,6 +175,10 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
   #storyBox section:first-of-type{padding-top:16px}
   #storyBox h3{font-size:22px}
   #rail{display:none}
+  .along{display:none}.ashort{display:inline}
+  header p{display:none}
+  header{flex-wrap:nowrap}
+  header h1{font-size:20px}
   #status{right:58px}
 }
 @media(prefers-reduced-motion:reduce){.lb.sel::before{animation:none}#storyBox section{transition:none}}
@@ -181,10 +196,11 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <div id="labels"></div>
     <div id="read" class="float" hidden><strong id="rElev"></strong><span id="rInfo"></span></div>
     <div id="status" class="float" hidden></div>
+    <div id="camBtns" aria-label="Turn and tilt"><button data-k="q" title="Turn left" aria-label="Turn left">&#x21BA;</button><button data-k="e" title="Turn right" aria-label="Turn right">&#x21BB;</button><button data-k="f" title="Tilt towards the horizon" aria-label="Tilt towards the horizon">&#x25B3;</button><button data-k="r" title="Look more straight down" aria-label="Look more straight down">&#x25BD;</button></div>
     <button id="compass" title="Turn to north-up" aria-label="Turn the view to north-up"><svg viewBox="-12 -12 24 24"><path d="M0-10 5 3 0 0-5 3Z" fill="#e2552d"/><path d="M0 10 5 3 0 0-5 3Z" fill="currentColor" opacity=".45"/></svg></button>
     <canvas id="mini" title="Click to fly there"></canvas>
     <div id="landKey" class="float landkey" hidden></div>
-    <div id="attrib" hidden>Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016); north of the peninsula colour-balanced with NASA Blue Marble</div>
+    <div id="attrib" hidden><span class="ashort">Imagery © <a href="https://s2maps.eu">EOX Sentinel-2 cloudless 2016</a>, NASA</span><span class="along">Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016); beyond India and colour balance: NASA Blue Marble</span></div>
     <div id="hint" class="float" hidden>Use two fingers to move the map</div>
     <div id="prof" class="float" hidden>
       <div class="row"><span id="profHead"></span><button id="profClear">Clear</button></div>
@@ -235,6 +251,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
           <button id="oLabels" aria-pressed="true">Labels</button>
           <button id="oLand" aria-pressed="true">Landform colours</button>
           <button id="oRegions" aria-pressed="true">Region names</button>
+          <button id="oCurve" aria-pressed="true">Earth curve</button>
           <button id="oHaze" aria-pressed="true">Sky and haze</button>
         </div>
       </section>
@@ -280,6 +297,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 <script src="data/context.js"></script>
 <script src="data/sat_context.js"></script>
 <script src="data/places.js"></script>
+<script src="data/facts.js"></script>
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>

@@ -19,10 +19,12 @@ OV.zz = b64i16(OV.z);
 // all-India context layer (lighter terrain around the detailed peninsula)
 const CTX = window.WG_CONTEXT || null;
 if (CTX) { CTX.zz = b64i16(CTX.z); CTX.mk = Uint8Array.from(atob(CTX.mask), c => c.charCodeAt(0)); }
+let WORLD = null;   // wide, coarse backdrop (loaded after the first frame)
+const inWorld = (lat, lon) => WORLD ? lat <= WORLD.north && lat >= WORLD.south && lon >= WORLD.west && lon <= WORLD.east : inCtx(lat, lon);
 const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >= CTX.west && lon <= CTX.east : inBox(lat, lon);
-const indiaAt = (lat, lon) => { if (!CTX) return 1; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return c < 0 || r < 0 || c >= CTX.w || r >= CTX.h ? 0 : CTX.mk[r * CTX.w + c]; };
+const indiaAt = (lat, lon, notForeign) => { if (!CTX) return 1; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); const v = c < 0 || r < 0 || c >= CTX.w || r >= CTX.h ? 2 : CTX.mk[r * CTX.w + c]; return notForeign ? v !== 2 : v === 1; };
 
-const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, haze: true, glow: false,
+const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, curve: true, haze: true, glow: false,
   cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city']) };
 const seaEff = () => Math.max(3, S.sea);
 const chunks = new Map();
@@ -35,6 +37,7 @@ function gridSample(z, w, h, x, y) {
 function elevAt(lat, lon) {
   const c = chunks.get(Math.floor(lat) + '_' + Math.floor(lon));
   if (c && c.z) { const n = c.n, st = 1 / (n - 1); return gridSample(c.z, n, n, (lon - Math.floor(lon)) / st, (Math.floor(lat) + 1 - lat) / st); }
+  if (WORLD && !inCtx(lat, lon)) return gridSample(WORLD.zz, WORLD.w, WORLD.h, (lon - WORLD.west) / WORLD.step, (WORLD.north - lat) / WORLD.step);
   if (CTX && !inBox(lat, lon)) return gridSample(CTX.zz, CTX.w, CTX.h, (lon - CTX.west) / CTX.step, (CTX.north - lat) / CTX.step);
   return gridSample(OV.zz, OV.w, OV.h, (lon - OV.west) / OV.step, (OV.north - lat) / OV.step);
 }
@@ -67,13 +70,17 @@ const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: t
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xdfe9ef, 20, 80);
-const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 120);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 160);
 const controls = new THREE.OrbitControls(camera, cv);
-controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxPolarAngle = Math.PI * 0.48;
+controls.enableDamping = true; controls.dampingFactor = 0.07; controls.maxPolarAngle = Math.PI * 0.48;
 controls.minDistance = 0.12; controls.maxDistance = 48; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
 controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to cursor)
 
-const U = { uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
+// Earth curvature: everything drops by R - sqrt(R^2 - d^2) with distance d from the orbit target,
+// with R the true radius of the Earth in scene units (1 unit = 1 degree of latitude).
+const R_E = 180 / Math.PI;
+const CURVE_GLSL = 'uniform vec2 uCC;uniform float uCurve;float cdrop(vec2 p){float d=length(p-uCC),R=' + R_E.toFixed(4) + ';return uCurve*(d<R?R-sqrt(R*R-d*d):R+(d-R)*4.);}\n';
+const U = { uCC: { value: new THREE.Vector2() }, uCurve: { value: 1 }, uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
   uBox: { value: new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south)) } };
 
 // ================= landform regions =================
@@ -83,8 +90,8 @@ const LAND = [null,
   { n: 'Western Ghats', g: 'm', c: [255, 80, 60], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
   { n: 'Deccan Plateau', g: 'p', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
   { n: 'Eastern Ghats', g: 'm', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
-  { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
-  { n: 'Eastern coastal plain', g: 'l', c: [170, 230, 80], one: 'The broad, flat east coast, built up by the deltas of the rivers that cross the plateau.', places: ['Coromandel Coast'] },
+  { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Kanara in the middle and Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
+  { n: 'Eastern coastal plain', g: 'l', c: [170, 230, 80], one: 'The broad, flat east coast: Utkal in Odisha, the Northern Circars in Andhra and the Coromandel Coast in Tamil Nadu, built up by river deltas.', places: ['Coromandel Coast'] },
   { n: 'Satpura Range', g: 'm', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] },
   { n: 'Mysore Plateau', g: 'p', sub: 2, c: [255, 150, 20], one: 'Also called the Karnataka or South Karnataka Plateau: a smaller, higher part of the southern Deccan, drained mainly by the Kaveri.', places: ['Mysore Plateau'] },
   { n: 'Telangana Plateau', g: 'p', sub: 2, c: [255, 228, 110], one: 'The lower, rolling northeastern Deccan, drained by the Godavari and Krishna.', places: ['Telangana Plateau'] },
@@ -183,7 +190,7 @@ const REG = (() => {
     for (let k = 0; k < LAND.length; k++) if (cnt[k] >= 6 && k !== ids[r * w + c]) { out[r * w + c] = k; break; }
   }
   const px = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) { px[i * 4] = out[i]; px[i * 4 + 1] = indiaAt(OV.north - Math.floor(i / w) * st, OV.west + (i % w) * st) ? 255 : 0; }
+  for (let i = 0; i < w * h; i++) { px[i * 4] = out[i]; px[i * 4 + 1] = indiaAt(OV.north - Math.floor(i / w) * st, OV.west + (i % w) * st, true) ? 255 : 0; }
   const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   return { ids: out, tex };
@@ -193,8 +200,8 @@ const CREG = CTX && (() => {
   const w = CTX.w, h = CTX.h, st = CTX.step, ids = new Uint8Array(w * h), px = new Uint8Array(w * h * 4);
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
     const i = r * w + c, lat = CTX.north - r * st, lon = CTX.west + c * st;
-    if (CTX.mk[i]) ids[i] = ctxClass(lat, lon, CTX.zz[i]);
-    px[i * 4] = ids[i]; px[i * 4 + 1] = CTX.mk[i] ? 255 : 0;
+    if (CTX.mk[i] === 1) ids[i] = ctxClass(lat, lon, CTX.zz[i]);
+    px[i * 4] = ids[i]; px[i * 4 + 1] = CTX.mk[i] === 2 ? 0 : 255;
   }
   const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
@@ -230,25 +237,40 @@ const satLoader = new THREE.TextureLoader();
 function makeSatTex(url, onload) {
   const t = satLoader.load(url, onload); t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
 }
+function dropAt(x, z) {
+  if (!S.curve) return 0;
+  const t = controls.target, d2 = (x - t.x) ** 2 + (z - t.z) ** 2, R = R_E;
+  return d2 < R * R ? R - Math.sqrt(R * R - d2) : R + (Math.sqrt(d2) - R) * 4;
+}
+function curveLines(m) {   // bend a built-in line/mesh material with the same drop
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uCC = U.uCC; sh.uniforms.uCurve = U.uCurve;
+    sh.vertexShader = CURVE_GLSL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 cw = modelMatrix*vec4(transformed,1.); transformed.y -= cdrop(cw.xz); }');
+  };
+  return m;
+}
 const OV_SATBOX = new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south));
 const ovSat = window.WG_SAT_OV ? makeSatTex(window.WG_SAT_OV, tex => { try { mbase.getContext('2d').drawImage(tex.image, 0, 0, mbase.width, mbase.height); } catch (e) { } }) : null;
+const FEAT = { uSat2: { value: null }, uSat2Box: { value: new THREE.Vector4() }, uFeat: { value: 0 } };   // shared by the detailed meshes
 function terrainMat(front, sat) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, polygonOffset: front, polygonOffsetFactor: front ? -1 : 0, polygonOffsetUnits: front ? -4 : 0 });
   m.userData.u = Object.assign({ uSat: { value: ovSat }, uSatBox: { value: OV_SATBOX }, uReg: { value: REG.tex }, uRegN: { value: new THREE.Vector2(OV.w, OV.h) },
-    uRegBox: { value: OV_SATBOX }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) } }, sat || {});
+    uRegBox: { value: OV_SATBOX }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) } }, FEAT, sat || {});
+  if (!m.userData.u.uSat2.value) m.userData.u.uSat2 = { value: m.userData.u.uSat.value };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, m.userData.u);
-    sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;varying float vElev;varying float vSlope;varying vec2 vW;\n' + sh.vertexShader
+    sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;varying float vElev;varying float vSlope;varying vec2 vW;\n' + CURVE_GLSL + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS,1.,-grad.y*uS));')
-      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, max(elev,uSea)*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz;');
-    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;uniform vec4 uRegBox;uniform vec4 uHole;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'vec4 rtx(vec2 i){return texture2D(uReg,(clamp(i,vec2(0.),uRegN-1.)+0.5)/uRegN);}\nfloat rid(vec4 t){return floor(t.r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/32.,0.25));}\nfloat rfam(float k){return floor(texture2D(uPalT,vec2((k+0.5)/32.,0.75)).r*255.+0.5);}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, max(elev,uSea)*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz; transformed.y -= cdrop(vW);');
+    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;uniform vec4 uRegBox;uniform vec4 uHole;uniform sampler2D uSat2;uniform vec4 uSat2Box;uniform float uFeat;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'vec4 rtx(vec2 i){return texture2D(uReg,(clamp(i,vec2(0.),uRegN-1.)+0.5)/uRegN);}\nfloat rid(vec4 t){return floor(t.r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/32.,0.25));}\nfloat rfam(float k){return floor(texture2D(uPalT,vec2((k+0.5)/32.,0.75)).r*255.+0.5);}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
         if(uHole.y>uHole.x && vW.x>uHole.x && vW.x<uHole.y && vW.y>uHole.z && vW.y<uHole.w) discard;
         vec3 col = rampE(vElev);
         if(uMode==1) col = rampS(vSlope);
         if(uMode==2) col = vec3(0.80,0.79,0.76);
-        if(uMode==4){ vec2 st = vec2((vW.x-uSatBox.x)/(uSatBox.y-uSatBox.x), (vW.y-uSatBox.z)/(uSatBox.w-uSatBox.z)); col = texture2D(uSat, st).rgb*1.3; }
+        if(uMode==4){ vec2 st = vec2((vW.x-uSatBox.x)/(uSatBox.y-uSatBox.x), (vW.y-uSatBox.z)/(uSatBox.w-uSatBox.z)); col = texture2D(uSat, st).rgb*1.3;
+          if(uFeat>0.){ float ed = min(min(vW.x-uBox.x, uBox.y-vW.x), min(vW.y-uBox.z, uBox.w-vW.y)); if(ed<uFeat){ vec2 s2 = vec2((vW.x-uSat2Box.x)/(uSat2Box.y-uSat2Box.x), (vW.y-uSat2Box.z)/(uSat2Box.w-uSat2Box.z)); col = mix(texture2D(uSat2, s2).rgb*1.3, col, smoothstep(0., uFeat, ed)); } } }
         if(vElev>uSea){
           vec2 g = vec2((vW.x-uRegBox.x)/(uRegBox.y-uRegBox.x), (vW.y-uRegBox.z)/(uRegBox.w-uRegBox.z))*(uRegN-1.), i0 = floor(g), f = g-i0;
           vec4 ta = rtx(i0), tb = rtx(i0+vec2(1.,0.)), tc = rtx(i0+vec2(0.,1.)), td = rtx(i0+vec2(1.,1.));
@@ -268,7 +290,7 @@ function terrainMat(front, sat) {
           float gy = dot(col, vec3(0.3,0.59,0.11));
           col = mix(mix(col, vec3(gy), 0.7)*0.8, col, ind);
         }
-        if(uMode==4 && uSea<3.5){ }
+        if(uMode==4 && uSea<3.5){ vec3 oc = mix(vec3(0.11,0.31,0.43), vec3(0.03,0.11,0.24), clamp(-vElev/350.,0.,1.)); col = mix(col, oc, 0.7*smoothstep(8.,90.,-vElev)); }
         else if(vElev<=uSea){ vec3 w = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); col = uMode==4 && vElev>3. ? mix(col, w, 0.78) : w; }
         else if(uMode==3){
           float t = vElev/100.; float d = abs(fract(t+0.5)-0.5)/max(fwidth(t),1e-4);
@@ -297,18 +319,35 @@ function buildGeom(z, w, h, stepDeg) {
 const ov = new THREE.Mesh(buildGeom(OV.zz, OV.w, OV.h, OV.step), ovMat);
 ov.frustumCulled = false; scene.add(ov);
 const W = (OV.east - OV.west) * COSL, H = OV.north - OV.south;
-let ctxMesh = null;
+let ctxMesh = null, worldMesh = null;
+function addWorld() {
+  const Wd = window.WG_WORLD; if (!Wd || worldMesh) return;
+  Wd.zz = b64i16(Wd.z); WORLD = Wd;
+  const WB = new THREE.Vector4(toX(Wd.west), toX(Wd.east), toZ(Wd.north), toZ(Wd.south)), ins = 0.08;
+  const none = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); none.needsUpdate = true;
+  const hole = CTX ? new THREE.Vector4(toX(CTX.west + ins), toX(CTX.east - ins), toZ(CTX.north - ins), toZ(CTX.south + ins)) : new THREE.Vector4(toX(OV.west + ins), toX(OV.east - ins), toZ(OV.north - ins), toZ(OV.south + ins));
+  const m = terrainMat(false, { uBox: { value: WB }, uSat: { value: window.WG_SAT_WORLD ? makeSatTex(window.WG_SAT_WORLD) : ovSat }, uSatBox: { value: WB },
+    uReg: { value: none }, uRegN: { value: new THREE.Vector2(1, 1) }, uRegBox: { value: WB }, uHole: { value: hole } });
+  worldMesh = new THREE.Mesh(buildGeom(Wd.zz, Wd.w, Wd.h, Wd.step), m);
+  if (ctxMesh && window.WG_SAT_WORLD) { const cu = ctxMesh.material.userData.u; cu.uSat2.value = m.userData.u.uSat.value; cu.uSat2Box.value.copy(WB); cu.uFeat.value = 0.5; }
+  worldMesh.position.set(toX((Wd.west + Wd.east) / 2), -0.004, toZ((Wd.north + Wd.south) / 2)); worldMesh.frustumCulled = false; scene.add(worldMesh);
+}
+function loadWorld() {   // after the first frames, so the map appears quickly
+  let n = 0; const done = () => { if (++n === 2) addWorld(); };
+  for (const f of ['data/world.js', 'data/sat_world.js']) { const sc = document.createElement('script'); sc.src = f; sc.onload = done; sc.onerror = done; document.body.appendChild(sc); }
+}
 if (CTX) {
   const CB = new THREE.Vector4(toX(CTX.west), toX(CTX.east), toZ(CTX.north), toZ(CTX.south)), ins = 0.03;
   const satC = window.WG_SAT_CTX ? makeSatTex(window.WG_SAT_CTX) : ovSat;
-  const m = terrainMat(false, { uBox: { value: CB }, uSat: { value: satC }, uSatBox: { value: CB }, uReg: { value: CREG.tex }, uRegN: { value: new THREE.Vector2(CTX.w, CTX.h) }, uRegBox: { value: CB },
+  FEAT.uSat2.value = satC; FEAT.uSat2Box.value.copy(CB); FEAT.uFeat.value = 0.22;
+  const m = terrainMat(false, { uSat2: { value: satC }, uSat2Box: { value: CB.clone() }, uFeat: { value: 0 }, uBox: { value: CB }, uSat: { value: satC }, uSatBox: { value: CB }, uReg: { value: CREG.tex }, uRegN: { value: new THREE.Vector2(CTX.w, CTX.h) }, uRegBox: { value: CB },
     uHole: { value: new THREE.Vector4(toX(OV.west + ins), toX(OV.east - ins), toZ(OV.north - ins), toZ(OV.south + ins)) } });
   ctxMesh = new THREE.Mesh(buildGeom(CTX.zz, CTX.w, CTX.h, CTX.step), m);
   ctxMesh.position.set(toX((CTX.west + CTX.east) / 2), -0.0012, toZ((CTX.north + CTX.south) / 2)); ctxMesh.frustumCulled = false; scene.add(ctxMesh);
 }
 const BW = CTX ? (CTX.east - CTX.west) * COSL : W, BH = CTX ? CTX.north - CTX.south : H;
 const base = new THREE.Mesh(new THREE.BoxGeometry(BW, 0.1, BH), new THREE.MeshStandardMaterial({ color: 0x24302b, roughness: 1 }));
-base.position.set(CTX ? toX((CTX.west + CTX.east) / 2) : 0, -0.08, CTX ? toZ((CTX.north + CTX.south) / 2) : 0); scene.add(base);
+base.position.set(CTX ? toX((CTX.west + CTX.east) / 2) : 0, -0.08, CTX ? toZ((CTX.north + CTX.south) / 2) : 0);   // kept for reference, not added: the curved world backdrop replaces it
 scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x3b3226, 0.5));
 const sun = new THREE.DirectionalLight(0xfff2de, 1.1); scene.add(sun); scene.add(sun.target);
 function setSun() {
@@ -326,10 +365,10 @@ function setHaze() {
 
 // ================= overlays =================
 const ovl = new THREE.Group(); scene.add(ovl);
-const riverMat = new THREE.LineBasicMaterial({ color: 0x3fa9e0, transparent: true, opacity: 0.9 });
-const lakeMat = new THREE.LineBasicMaterial({ color: 0x8fd3ff });
-const stateMat = new THREE.LineBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.75 });
-const indiaMat = new THREE.LineBasicMaterial({ color: 0xffe2a8 });
+const riverMat = curveLines(new THREE.LineBasicMaterial({ color: 0x3fa9e0, transparent: true, opacity: 0.9 }));
+const lakeMat = curveLines(new THREE.LineBasicMaterial({ color: 0x8fd3ff }));
+const stateMat = curveLines(new THREE.LineBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.75 }));
+const indiaMat = curveLines(new THREE.LineBasicMaterial({ color: 0xffe2a8 }));
 function setGlow(on) { S.glow = on; riverMat.color.set(on ? 0x8ff0ff : 0x3fa9e0); riverMat.opacity = on ? 1 : 0.9; }
 function drape(lines, step) {
   const pts = [];
@@ -430,22 +469,37 @@ const order = [...PLACES].sort((a, b) => RANK[a.t] - RANK[b.t]);
 let highlight = new Set(), selected = null;
 const pins = [];
 const v3 = new THREE.Vector3();
+const PANELS = ['landKey', 'card', 'storyBox', 'mini', 'attrib', 'compass', 'camBtns', 'status', 'read', 'prof'];
+let panelT = 0, panelR = [];
 function placeLabels() {
-  const w = stage.clientWidth, h = stage.clientHeight, dist = camera.position.distanceTo(controls.target), taken = [];
+  const w = stage.clientWidth, h = stage.clientHeight, dist = camera.position.distanceTo(controls.target);
+  const now = performance.now();
+  if (now - panelT > 250) {   // panel rectangles, refreshed four times a second
+    panelT = now; const sr = stage.getBoundingClientRect(); panelR = [];
+    for (const id of PANELS) { const e = $(id); if (!e || e.hidden || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width) panelR.push({ l: r.left - sr.left - 4, r: r.right - sr.left + 4, t: r.top - sr.top - 4, b: r.bottom - sr.top + 4 }); }
+  }
+  const taken = [...panelR], hit = r => taken.some(o => r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t);
   const first = [...pins, ...order.filter(p => p === selected || highlight.has(p.n))];
   for (const p of [...first, ...order.filter(p => p !== selected && !highlight.has(p.n))]) {
     const forced = p.t === 'pin' || p === selected || highlight.has(p.n);
     let show = forced || (S.labels && S.cats.has(p.t) && (p.t !== 'region' || S.regions));
     if (p.t === 'region' && dist < 2.2 && !forced) show = false;
     if (show) {
-      v3.set(toX(p.lon), (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004), toZ(p.lat)).project(camera);
+      const lx = toX(p.lon), lz = toZ(p.lat);
+      v3.set(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz).project(camera);
       if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) show = false;
     }
     if (show) {
       const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h, top = p.t === 'region' ? y - p.hgt / 2 : y - p.hgt;
-      const r = { l: x - p.w / 2, r: x + p.w / 2, t: top, b: top + p.hgt };
-      if (!forced && taken.some(o => r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t)) show = false;
-      else { taken.push(r); p.el.style.left = x + 'px'; p.el.style.top = y + 'px'; }
+      if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) p.mw = p.el.offsetWidth;
+      const pw = p.mw || p.w, r = { l: x - pw / 2, r: x + pw / 2, t: top, b: top + p.hgt };
+      let dy = 0;
+      if (forced) {   // highlighted labels must show: slide down a little to clear each other
+        for (let k = 0; k < 4 && hit({ ...r, t: r.t + dy, b: r.b + dy }); k++) dy += p.hgt * 0.8;
+        if (hit({ ...r, t: r.t + dy, b: r.b + dy })) dy = 0;
+      }
+      if (!forced && hit(r)) show = false;
+      else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = x + 'px'; p.el.style.top = (y + dy) + 'px'; }
     }
     p.el.style.display = show ? '' : 'none';
     if (p.t !== 'pin') p.el.classList.toggle('sel', p === selected || highlight.has(p.n));
@@ -475,14 +529,14 @@ function lerpView(a, b, t, arc) {
     pitch: Math.min(80, a.pitch + (b.pitch - a.pitch) * t + (lift > 0 ? Math.min(14, lift * 6) * bump : 0)) };
 }
 function flyTo(lat, lon, dist, az = 200, pitch = 42, instant = false) {
-  zoomVel = 0; goal = null; storyFollow = false;
+  zoomLn = null; goal = null; storyFollow = false;
   const to = { lat, lon, d: dist, az, pitch };
   if (instant || reduced.matches) { anim = null; applyView(to); return; }
   const from = getView(), span = Math.hypot(lat - from.lat, (lon - from.lon) * COSL);
   anim = { from, to, t0: performance.now(), dur: Math.min(3400, 900 + span * 240 + Math.abs(Math.log(dist / from.d)) * 260 + Math.abs(angDiff(from.az, az)) * 3) };
 }
-function approachGoal() {
-  const v = getView(), f = reduced.matches ? 1 : 0.085, g = goal;
+function approachGoal(dt) {
+  const v = getView(), f = reduced.matches ? 1 : 1 - Math.exp(-(storyFollow ? 6 : 5.3) * dt), g = goal;
   const nv = { lat: v.lat + (g.lat - v.lat) * f, lon: v.lon + (g.lon - v.lon) * f, d: Math.exp(Math.log(v.d) + (Math.log(g.d) - Math.log(v.d)) * f), az: v.az + angDiff(v.az, g.az) * f, pitch: v.pitch + (g.pitch - v.pitch) * f };
   applyView(nv);
   if (!storyFollow && Math.abs(g.lat - nv.lat) + Math.abs(g.lon - nv.lon) < 2e-4 && Math.abs(Math.log(g.d / nv.d)) < 2e-3 && Math.abs(angDiff(nv.az, g.az)) < 0.1 && Math.abs(g.pitch - nv.pitch) < 0.1) goal = null;
@@ -493,33 +547,68 @@ function nudge(e) {
   const mv = (ang, dist) => { g.lat += Math.cos(ang) * dist; g.lon += Math.sin(ang) * dist / COSL; };
   if (k === 'arrowup' || k === 'w') mv(b, st); else if (k === 'arrowdown' || k === 's') mv(b, -st);
   else if (k === 'arrowleft' || k === 'a') mv(b - Math.PI / 2, st); else if (k === 'arrowright' || k === 'd') mv(b + Math.PI / 2, st);
-  else if (k === 'q') g.az -= 7; else if (k === 'e') g.az += 7;
-  else if (k === 'r') g.pitch = Math.min(84, g.pitch + 5); else if (k === 'f') g.pitch = Math.max(8, g.pitch - 5);
+  else if (k === 'q') g.az -= e.big ? 30 : 7; else if (k === 'e') g.az += e.big ? 30 : 7;
+  else if (k === 'r') g.pitch = Math.min(84, g.pitch + (e.big ? 12 : 5)); else if (k === 'f') g.pitch = Math.max(8, g.pitch - (e.big ? 12 : 5));
   else if (k === '+' || k === '=') g.d = Math.max(controls.minDistance, g.d * 0.82); else if (k === '-' || k === '_') g.d = Math.min(controls.maxDistance, g.d / 0.82);
   else return false;
-  g.lat = Math.min(OV.north, Math.max(OV.south, g.lat)); g.lon = Math.min(OV.east, Math.max(OV.west, g.lon));
+  const B = CTX || OV; g.lat = Math.min(B.north, Math.max(B.south, g.lat)); g.lon = Math.min(B.east, Math.max(B.west, g.lon));
   goal = g; anim = null; storyFollow = false; return true;
 }
+$('camBtns').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) nudge({ key: b.dataset.k, big: true }); });
 const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 81.5, 36, 190, 60];
 const placeDist = p => p.t === 'region' ? 4 : p.t === 'city' ? 1.6 : 1.1;
 
-// smooth zoom towards the cursor
-let zoomVel = 0, zoomAnchor = null;
+// Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
+// ScrollZoomHandler); the zoom eases towards a target distance on a time constant, so it feels the
+// same at any frame rate, and the point under the cursor stays pinned even as the terrain stretch changes.
+let zoomLn = null, zoomAnchor = null, zoomTau = 0.09, lastWheel = 0, lastWheelXY = [0, 0], gestureScale = 1;
+const lnClamp = v => Math.min(Math.log(controls.maxDistance), Math.max(Math.log(controls.minDistance), v));
+function zoomBy(dLn, ev, tau) {
+  const now = performance.now();
+  if (!zoomAnchor || now - lastWheel > 220 || Math.hypot(ev.clientX - lastWheelXY[0], ev.clientY - lastWheelXY[1]) > 4) {
+    const hit = pick(ev); zoomAnchor = hit ? { lat: hit.lat, lon: hit.lon, m: elevAt(hit.lat, hit.lon) } : { lat: toLat(controls.target.z), lon: toLon(controls.target.x), m: null };
+  }
+  lastWheel = now; lastWheelXY = [ev.clientX, ev.clientY]; zoomTau = tau;
+  anim = null; goal = null; storyFollow = false;
+  zoomLn = lnClamp((zoomLn ?? Math.log(camera.position.distanceTo(controls.target))) + dLn);
+}
 stage.addEventListener('wheel', e => {
   if (e.target !== cv && !labelsEl.contains(e.target)) return;
-  e.preventDefault(); e.stopPropagation(); anim = null; goal = null; storyFollow = false;
-  const hit = pick(e);
-  zoomAnchor = hit ? new THREE.Vector3(toX(hit.lon), yAt(hit.lat, hit.lon), toZ(hit.lat)) : controls.target.clone();
-  zoomVel += Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100) * 0.16;
+  e.preventDefault(); e.stopPropagation();
+  let px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1); if (e.shiftKey) px /= 4;
+  const pinch = e.ctrlKey, wheel = !pinch && (Math.abs(px) >= 50 || Math.abs(px % 4.000244140625) < 1e-6 && px !== 0);
+  const dLn = pinch ? px / 100 : wheel ? Math.sign(px) * Math.min(Math.abs(px), 300) / 380 : px / 200;
+  zoomBy(dLn, e, wheel ? 0.09 : 0.035);
 }, { capture: true, passive: false });
-function applyZoom() {
-  if (Math.abs(zoomVel) < 0.0005 || !zoomAnchor) { zoomVel = 0; return; }
-  const s = Math.exp(zoomVel * 0.35), d = camera.position.distanceTo(controls.target) * s;
-  if ((d < controls.minDistance && s < 1) || (d > controls.maxDistance && s > 1)) { zoomVel = 0; return; }
-  camera.position.sub(zoomAnchor).multiplyScalar(s).add(zoomAnchor);
-  controls.target.sub(zoomAnchor).multiplyScalar(s).add(zoomAnchor);
-  zoomVel *= reduced.matches ? 0 : 0.78;
+// Safari sends trackpad pinch as gesture events
+stage.addEventListener('gesturestart', e => { e.preventDefault(); gestureScale = 1; });
+stage.addEventListener('gesturechange', e => { e.preventDefault(); zoomBy(-Math.log(e.scale / gestureScale), e, 0.035); gestureScale = e.scale; });
+function anchorPoint() {
+  if (!zoomAnchor) return controls.target.clone();
+  const x = toX(zoomAnchor.lon), z = toZ(zoomAnchor.lat), y = zoomAnchor.m === null ? controls.target.y : Math.max(zoomAnchor.m, seaEff()) * M2U * S.exag;
+  return new THREE.Vector3(x, y, z);
 }
+function applyZoom(dt) {
+  if (zoomLn === null) return;
+  const cur = Math.log(camera.position.distanceTo(controls.target)), gap = zoomLn - cur;
+  if (Math.abs(gap) < 0.002) { zoomLn = null; return; }
+  const step = Math.max(-0.69, Math.min(0.69, gap * (reduced.matches ? 1 : 1 - Math.exp(-dt / zoomTau)))), sc = Math.exp(step);
+  const A = anchorPoint(), d0 = dropAt(A.x, A.z), Ar = A.clone(); Ar.y -= d0;   // the anchor as rendered on the curved Earth
+  camera.position.sub(Ar).multiplyScalar(sc).add(Ar);
+  controls.target.sub(Ar).multiplyScalar(sc).add(Ar);
+  const lift = d0 - dropAt(A.x, A.z);   // the curve's centre moved with the target: keep the anchor where it was on screen
+  camera.position.y += lift; controls.target.y += lift;
+}
+// keep the orbit pivot on the ground after pans and zooms (moving the camera with it, so nothing jumps)
+function followGround(dt) {
+  if (anim || goal || zoomLn !== null || dragging) return;
+  const t = controls.target, gy = yAt(toLat(t.z), toLon(t.x)), dy = (gy - t.y) * (1 - Math.exp(-6 * dt));
+  if (Math.abs(dy) < 1e-6) return;
+  t.y += dy; camera.position.y += dy;
+}
+let dragging = false;
+controls.addEventListener('start', () => { dragging = true; zoomLn = null; });
+controls.addEventListener('end', () => { dragging = false; });
 cv.addEventListener('dblclick', e => {
   const ll = pick(e); if (!ll) return; const c = camState();
   flyTo(ll.lat, ll.lon, Math.max(0.3, c.d * 0.45), c.az, c.pitch);
@@ -550,9 +639,9 @@ function pick(ev) {
   ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const o = ray.ray.origin, d = ray.ray.direction, p = new THREE.Vector3();
-  const above = t => { p.copy(o).addScaledVector(d, t); const lat = toLat(p.z), lon = toLon(p.x); if (!inCtx(lat, lon)) return p.y > 0 ? 1 : -2; return p.y - yAt(lat, lon); };
+  const above = t => { p.copy(o).addScaledVector(d, t); const lat = toLat(p.z), lon = toLon(p.x); if (!inWorld(lat, lon)) return p.y > -dropAt(p.x, p.z) ? 1 : -2; return p.y + dropAt(p.x, p.z) - yAt(lat, lon); };
   let t0 = 0, t = 0.02;
-  while (t < 90) {
+  while (t < 150) {
     const a = above(t);
     if (a === -2) { if (d.y >= 0) return null; }
     else if (a < 0) { for (let i = 0; i < 18; i++) { const m = (t0 + t) / 2; if (above(m) < 0) t = m; else t0 = m; } p.copy(o).addScaledVector(d, t); return { lat: toLat(p.z), lon: toLon(p.x) }; }
@@ -607,11 +696,22 @@ function summit(lat, lon) {
   return best;
 }
 let cardLand = 0;
+const FACTS = window.WG_FACTS || {};
+function factFile(place) {
+  if (!place || place.t !== 'region') return '';
+  const k = placeLand[place.n], f = k && FACTS[LAND[k].n]; if (!f) return '';
+  const row = (h, v) => v ? `<dt>${h}</dt><dd>${esc(v)}</dd>` : '';
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
+  return `<div class="ffile"><div class="sec"><span>Fact file${LAND[k].n !== place.n ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
+    + row('Area', f.area) + row('Height', f.elev) + row('States', f.states) + row('Rivers', f.rivers) + row('Rocks', f.rock) + row('Soils', f.soil) + row('Known for', f.highlight)
+    + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
+    + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
+}
 function openCard(o) {
   if (o.place && o.place.t === 'peak') { const s = summit(o.lat, o.lon); o = { ...o, lat: s.lat, lon: s.lon }; }
   const { lat, lon } = o, st = cardStats(lat, lon), side = crestSide(lat, lon), cat = o.place ? CAT[o.place.t] : null;
   const fmt = n => Math.round(n).toLocaleString();
-  const wet = st.e <= seaEff();
+  const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const near = nearby(lat, lon, o.place);
   const lk = wet ? 0 : landAt(lat, lon); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
@@ -620,7 +720,8 @@ function openCard(o) {
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city on the ${st.e > 300 ? 'plateau' : 'lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
-    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${esc(LAND[lk].one)}</span></div>` : ''}
+    ${factFile(o.place)}
+    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
     <div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>
     <div class="stats">
@@ -635,6 +736,7 @@ function openCard(o) {
   $('card').hidden = false; $('card').scrollTop = 0;
   sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
+  const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
 }
 let selPin = null;
@@ -674,7 +776,7 @@ function clearProfile() {
 function drawProfileLine() {
   if (profLine) { scene.remove(profLine); profLine.geometry.dispose(); profLine = null; }
   if (!prof.a || !prof.b) return;
-  profLine = new THREE.LineSegments(drape([[[prof.a.lon, prof.a.lat], [prof.b.lon, prof.b.lat]]], 0.004), new THREE.LineBasicMaterial({ color: 0xe2552d, depthTest: false }));
+  profLine = new THREE.LineSegments(drape([[[prof.a.lon, prof.a.lat], [prof.b.lon, prof.b.lat]]], 0.004), curveLines(new THREE.LineBasicMaterial({ color: 0xe2552d, depthTest: false })));
   profLine.renderOrder = 5; profLine.frustumCulled = false; scene.add(profLine);
 }
 function computeProfile() {
@@ -703,7 +805,7 @@ function drawChart() {
     const p = pts[Math.round(d / prof.total * (pts.length - 1))], c = svg.querySelector('#pcur');
     c.setAttribute('x1', X(p.d)); c.setAttribute('x2', X(p.d)); c.setAttribute('visibility', 'visible');
     if (!profDot) { profDot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); profDot.renderOrder = 6; scene.add(profDot); }
-    profDot.visible = true; profDot.position.set(toX(p.lon), yAt(p.lat, p.lon), toZ(p.lat));
+    profDot.visible = true; profDot.position.set(toX(p.lon), yAt(p.lat, p.lon) - dropAt(toX(p.lon), toZ(p.lat)), toZ(p.lat));
     profDot.scale.setScalar(camera.position.distanceTo(profDot.position) * 0.006);
     showRead(p.lat, p.lon, `${p.d.toFixed(1)} km from A`);
   };
@@ -734,7 +836,7 @@ function showRead(lat, lon, extra) {
 let hoverQ = null, down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hoverQ = e; });
 cv.addEventListener('pointerleave', () => { hoverQ = null; $('read').hidden = true; });
-cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; anim = null; goal = null; storyFollow = false; });
+cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; anim = null; goal = null; storyFollow = false; zoomLn = null; });
 cv.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
   const ll = pick(e); if (!ll) return;
@@ -748,17 +850,17 @@ cv.addEventListener('pointerup', e => {
 let clickT; cv.addEventListener('dblclick', () => clearTimeout(clickT));
 
 // ================= mini-map + compass =================
-const mini = $('mini'), MW = 170, MH = Math.round(MW * H / W);
+const MB = CTX || OV, mini = $('mini'), MW = 150, MH = Math.round(MW * (MB.north - MB.south) / ((MB.east - MB.west) * COSL));
 mini.width = MW * 2; mini.height = MH * 2; mini.style.width = MW + 'px'; mini.style.height = MH + 'px';
 const mctx = mini.getContext('2d'), mimg = mctx.createImageData(mini.width, mini.height);
 for (let y = 0; y < mini.height; y++) for (let x = 0; x < mini.width; x++) {
-  const c = rampJS(gridSample(OV.zz, OV.w, OV.h, x / mini.width * (OV.w - 1), y / mini.height * (OV.h - 1))), i = (y * mini.width + x) * 4;
-  mimg.data[i] = c[0]; mimg.data[i + 1] = c[1]; mimg.data[i + 2] = c[2]; mimg.data[i + 3] = 255;
+  const la = MB.north - y / mini.height * (MB.north - MB.south), lo = MB.west + x / mini.width * (MB.east - MB.west), c = rampJS(elevAt(la, lo)), i = (y * mini.width + x) * 4, f = CTX && !indiaAt(la, lo, true) ? 0.45 : 1;
+  mimg.data[i] = c[0] * f + 40 * (1 - f); mimg.data[i + 1] = c[1] * f + 46 * (1 - f); mimg.data[i + 2] = c[2] * f + 50 * (1 - f); mimg.data[i + 3] = 255;
 }
 const mbase = document.createElement('canvas'); mbase.width = mini.width; mbase.height = mini.height; mbase.getContext('2d').putImageData(mimg, 0, 0);
 const compassSvg = $('compass').querySelector('svg');
 function drawMini() {
-  const s = 2, mx = x => (toLon(x) - OV.west) / (OV.east - OV.west) * MW * s, my = z => (OV.north - toLat(z)) / (OV.north - OV.south) * MH * s;
+  const s = 2, mx = x => (toLon(x) - MB.west) / (MB.east - MB.west) * MW * s, my = z => (MB.north - toLat(z)) / (MB.north - MB.south) * MH * s;
   const t = controls.target, c = camera.position, dist = c.distanceTo(t);
   const dir = new THREE.Vector2(t.x - c.x, t.z - c.z).normalize(), r = Math.max(0.25, Math.min(3, dist * 0.35));
   compassSvg.style.transform = `rotate(${-Math.atan2(dir.x, -dir.y) * 180 / Math.PI}deg)`;
@@ -770,7 +872,7 @@ function drawMini() {
   mctx.fillStyle = '#e2552d'; mctx.beginPath(); mctx.arc(mx(t.x), my(t.z), 5, 0, 7); mctx.fill(); mctx.stroke();
 }
 mini.addEventListener('click', e => {
-  const r = mini.getBoundingClientRect(), lon = OV.west + (e.clientX - r.left) / r.width * (OV.east - OV.west), lat = OV.north - (e.clientY - r.top) / r.height * (OV.north - OV.south);
+  const r = mini.getBoundingClientRect(), lon = MB.west + (e.clientX - r.left) / r.width * (MB.east - MB.west), lat = MB.north - (e.clientY - r.top) / r.height * (MB.north - MB.south);
   const c = camState(); flyTo(lat, lon, Math.min(c.d, 3), c.az, c.pitch);
 });
 
@@ -883,7 +985,9 @@ function plateauSvg(w, full) {
 const landRow = (k, full) => { const l = LAND[k]; return `<button data-k="${k}"${l.sub ? ' class="sub"' : ''}><i style="background:${landRgb(k)}"></i><span><b>${l.n}</b>${full ? `<small>${l.g === 'p' && l.rng ? `Mostly ${rngTxt(k)} up. ` : ''}${esc(l.one)}</small>` : ''}</span></button>`; };
 const landKeyHtml = full => GROUPS.map(([g, name, sub, ks]) => `<h5>${name}${sub ? ` <span>${sub}</span>` : ''}</h5>` + ks.filter(k => LAND[k]).map(k => landRow(k, full)).join('')).join('');
 $('landKey').innerHTML = `<button class="khead" aria-expanded="true">Landforms<span aria-hidden="true">▾</span></button><div class="kbody">${plateauSvg(184, false)}<p class="pcap">A plateau is high, flat land raised above its surroundings. Section across south India, height exaggerated.</p>${landKeyHtml(false)}</div>`;
-$('landKey').querySelector('.khead').onclick = e => { const k = $('landKey'), shut = k.classList.toggle('min'); e.currentTarget.setAttribute('aria-expanded', !shut); };
+let keyManual = false;
+const setKeyMin = m => { $('landKey').classList.toggle('min', m); $('landKey').querySelector('.khead').setAttribute('aria-expanded', !m); };
+$('landKey').querySelector('.khead').onclick = () => { keyManual = true; setKeyMin(!$('landKey').classList.contains('min')); };
 $('landLegend').innerHTML = '<h2>Landforms</h2>' + plateauSvg(286, true) + '<p class="note">A plateau is high, mostly flat land raised above its surroundings, usually with a steep edge on at least one side. This is a real section across south India at 13° N, with the height exaggerated about 60 times.</p>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the smaller plateaus and broken ranges. Boundaries are approximate, and plateau heights are the middle 80% of each area on this terrain model.</p>';
 let keyHover = 0;
 document.querySelectorAll('.landkey').forEach(el => {
@@ -892,14 +996,17 @@ document.querySelectorAll('.landkey').forEach(el => {
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = PLACES.find(q => q.n === LAND[+b.dataset.k].places[0]); if (p) { if (!S.land) $('oLand').click(); selectPlace(p, true); } });
 });
 const tog = (id, key, fn) => $(id).onclick = () => { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); fn && fn(); };
-tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oHaze', 'haze', setHaze);
+tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oCurve', 'curve'); tog('oHaze', 'haze', setHaze);
 
 function autoExag(d) { return Math.min(18, Math.max(3.5, 3.5 + 14.5 * Math.log(Math.max(1, d)) / Math.log(14))); }
 function setExag(v) {
   if (Math.abs(v - S.exag) / S.exag < 0.004) return;
-  const ratio = v / S.exag; S.exag = v; U.uS.value = M2U * v;
+  const old = S.exag; S.exag = v; U.uS.value = M2U * v;
   $('exagOut').textContent = (S.autoEx ? 'auto ' : '') + v.toFixed(v < 10 ? 1 : 0) + '×';
-  if (!anim) controls.target.y *= ratio;
+  if (!anim && !goal) {
+    const m = zoomLn !== null && zoomAnchor && zoomAnchor.m !== null ? Math.max(zoomAnchor.m, seaEff()) : controls.target.y / (M2U * old);
+    const dy = m * M2U * (v - old); controls.target.y += dy; camera.position.y += dy;
+  }
   rebuildOverlaysSoon();
 }
 $('exag').oninput = () => { S.autoEx = false; $('autoEx').setAttribute('aria-pressed', 'false'); setExag(+$('exag').value); };
@@ -913,12 +1020,12 @@ $('indiaView').onclick = () => { closeCard(); flyTo(...INDIA); };
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
 const off = { x: 0, y: 0 };
-function updateOffset() {
+function updateOffset(dt = 0.016) {
   const w = stage.clientWidth, h = stage.clientHeight, st = !$('storyBox').hidden, cd = !$('card').hidden;
   let tx = 0, ty = 0;
   if (narrow.matches) { const el = st ? $('storyBox') : cd ? $('card') : null; if (el) ty = Math.min(h * 0.6, el.offsetHeight + 8) / 2; }
   else { const el = st ? $('storyBox') : cd ? $('card') : null; if (el) tx = -(el.offsetWidth + 12) / 2; }
-  const k = reduced.matches ? 1 : 0.12;
+  const k = reduced.matches ? 1 : 1 - Math.exp(-7.7 * dt);
   off.x += (tx - off.x) * k; off.y += (ty - off.y) * k;
   if (Math.abs(off.x) < 0.5 && Math.abs(off.y) < 0.5 && !tx && !ty) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); return; }
   camera.setViewOffset(w, h, off.x, off.y, w, h);
@@ -933,26 +1040,42 @@ narrow.addEventListener('change', setTouchMode);
 const themeObs = new MutationObserver(setHaze); themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setHaze);
 let lastChunk = 0;
+let lastT = 0, hzPct = -1;
 function loop(now) {
   requestAnimationFrame(loop);
+  const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now;
+  { const want = inBox(toLat(controls.target.z), toLon(controls.target.x)) ? 0.16 : 0.7, mind = controls.minDistance; controls.minDistance = mind + (want - mind) * (1 - Math.exp(-2.5 * dt)); }
   if (anim) {
     const k = Math.min(1, (now - anim.t0) / anim.dur), e = k < .5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
     applyView(lerpView(anim.from, anim.to, e, true));
     if (k >= 1) anim = null;
-  } else if (goal) approachGoal();
-  applyZoom();
-  updateOffset();
+  } else if (goal) approachGoal(dt);
+  applyZoom(dt);
+  updateOffset(dt);
   controls.update();
+  followGround(dt);
   { // never let the camera dip into the terrain
     const cl = toLat(camera.position.z), cn = toLon(camera.position.x);
-    if (inCtx(cl, cn)) { const gy = yAt(cl, cn) + 0.012; if (camera.position.y < gy) camera.position.y = gy; }
+    const dd = camera.position.distanceTo(controls.target), clear = Math.max(0.012, 0.035 * dd);
+    if (inWorld(cl, cn)) { const gy = yAt(cl, cn) - dropAt(camera.position.x, camera.position.z) + clear; if (camera.position.y < gy) { const up = gy - camera.position.y; camera.position.y += up; controls.target.y += up; } }
   }
   const dist = camera.position.distanceTo(controls.target);
   U.uRegA.value = S.land ? Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))) : 0;
   { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
-  { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show; }
+  { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
+    if (!keyManual) { const m = dist < 2.6; if (m !== $('landKey').classList.contains('min')) setKeyMin(m); } }
   if (S.autoEx) { const ae = autoExag(dist); setExag(ae); $('exag').value = ae; }
-  scene.fog.near = S.haze ? dist * 1.1 : 1e4; scene.fog.far = S.haze ? dist * 4.2 + 6 : 2e4;
+  U.uCC.value.set(controls.target.x, controls.target.z); U.uCurve.value = S.curve ? 1 : 0;
+  { // fog becomes the atmosphere at the horizon; the sky gradient follows the horizon line
+    const hgt = Math.max(0.05, camera.position.y), hor = S.curve ? Math.sqrt(2 * R_E * hgt + hgt * hgt) : dist * 4.2 + 6;
+    scene.fog.near = S.haze ? Math.max(dist * 1.1, hor * 0.42) : 1e4; scene.fog.far = S.haze ? Math.max(dist * 1.1 + 1, hor * 1.04) : 2e4;
+    if (S.curve) {
+      const f = new THREE.Vector3(controls.target.x - camera.position.x, 0, controls.target.z - camera.position.z).normalize();
+      const hp = camera.position.clone().addScaledVector(f, hor); hp.y = camera.position.y - hgt - (R_E - Math.sqrt(Math.max(0, R_E * R_E - hor * hor))) * 0; hp.y = 0; hp.y -= dropAt(hp.x, hp.z); hp.project(camera);
+      const pct = Math.round(Math.min(98, Math.max(2, (1 - hp.y) / 2 * 100)));
+      if (pct !== hzPct) { hzPct = pct; stage.style.setProperty('--hz', pct + '%'); }
+    }
+  }
   if (hoverQ) { const ll = pick(hoverQ); hoverQ = null; if (ll) showRead(ll.lat, ll.lon); else $('read').hidden = true; }
   if (now - lastChunk > 400) { lastChunk = now; manageChunks(); }
   renderer.render(scene, camera); placeLabels(); drawMini();
@@ -969,5 +1092,6 @@ setSun(); setMode(ovSat ? 4 : 0); setHaze(); setTouchMode(); renderList(); build
 flyTo(...HOME, true);
 requestAnimationFrame(loop);
 $('load').remove();
+setTimeout(loadWorld, 300);
 if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && $('card').hidden && $('storyBox').hidden) flyTo(...HOME); }, 1400); }
 }

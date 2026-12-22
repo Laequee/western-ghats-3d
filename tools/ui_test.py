@@ -11,8 +11,10 @@ with sync_playwright() as pw:
     p = b.new_page(viewport={'width': 1400, 'height': 900})
     p.on('console', lambda m: m.type in ('error', 'warning') and errs.append(m.text))
     p.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
-    p.goto(url, wait_until='commit'); p.wait_for_timeout(4000)
+    p.goto(url, wait_until='commit'); p.wait_for_timeout(9000)
+    p.evaluate("document.getElementById('labels').style.visibility='hidden'")   # click the terrain, not a label
     p.mouse.click(560, 520); p.wait_for_timeout(2500)
+    p.evaluate("document.getElementById('labels').style.visibility=''")
     print('point card:', p.locator('#card h3').inner_text() if p.locator('#card').is_visible() else 'NOT OPEN')
     shot(p, 't1_point.png')
     p.locator('.lb.peak:visible').first.click(force=True); p.wait_for_timeout(3500)
