@@ -32,6 +32,17 @@ canvas{display:block}
 .lb.city{font-weight:500}
 .lb.region{transform:translate(-50%,-50%);padding:2px 4px;font:italic 600 clamp(14px,1.6vw,19px)/1.1 Archivo,sans-serif;color:rgba(255,255,255,.92);letter-spacing:.04em}
 .lb.region::after{display:none}
+.lb.region[style*="--rc"]{border-bottom:3px solid var(--rc);padding-bottom:1px}
+#landKey{left:12px;top:12px;padding:8px 8px 5px;width:200px}
+#landKey h4{margin:0 0 6px;font:600 13px/1.2 Archivo,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.landkey button{display:flex;gap:9px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:3px 6px;margin:0 0 1px;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.landkey button:hover,.landkey button.on{background:var(--soft)}
+.landkey button i{flex:none;width:14px;height:14px;border-radius:3px;margin-top:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.landkey button b{font-weight:600}
+.landkey.full button{padding:7px 6px}
+.landkey.full small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:2px}
+.landline{display:flex;gap:9px;align-items:flex-start;margin:10px 0 2px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:14px;line-height:1.4}
+.landline i{flex:none;width:14px;height:14px;border-radius:3px;margin-top:3px}
 .lb.pin{--c:var(--acc);font-weight:700;pointer-events:none}
 .lb.sel{color:#fff;z-index:2}
 .lb.sel::before{content:"";position:absolute;left:50%;bottom:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--acc);animation:pulse 1.6s ease-out infinite}
@@ -160,6 +171,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <div id="status" class="float" hidden></div>
     <button id="compass" title="Turn to north-up" aria-label="Turn the view to north-up"><svg viewBox="-12 -12 24 24"><path d="M0-10 5 3 0 0-5 3Z" fill="#e2552d"/><path d="M0 10 5 3 0 0-5 3Z" fill="currentColor" opacity=".45"/></svg></button>
     <canvas id="mini" title="Click to fly there"></canvas>
+    <div id="landKey" class="float landkey" hidden></div>
     <div id="attrib" hidden>Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)</div>
     <div id="hint" class="float" hidden>Use two fingers to move the map</div>
     <div id="prof" class="float" hidden>
@@ -202,12 +214,14 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
         </div>
       </section>
       <section id="legend"></section>
+      <section id="landLegend" class="landkey full"></section>
       <section>
         <h2>Overlays</h2>
         <div class="row">
           <button id="oRivers" aria-pressed="true">Rivers</button>
           <button id="oStates" aria-pressed="true">State lines</button>
           <button id="oLabels" aria-pressed="true">Labels</button>
+          <button id="oLand" aria-pressed="true">Landform colours</button>
           <button id="oRegions" aria-pressed="true">Region names</button>
           <button id="oHaze" aria-pressed="true">Sky and haze</button>
         </div>

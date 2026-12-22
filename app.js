@@ -17,7 +17,7 @@ const inBox = (lat, lon) => lat <= OV.north && lat >= OV.south && lon >= OV.west
 const b64i16 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); };
 OV.zz = b64i16(OV.z);
 
-const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, haze: true, glow: false,
+const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, haze: true, glow: false,
   cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city']) };
 const seaEff = () => Math.max(3, S.sea);
 const chunks = new Map();
@@ -69,6 +69,87 @@ controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to c
 
 const U = { uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
   uBox: { value: new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south)) } };
+
+// ================= landform regions =================
+// Classified from the terrain itself (crest line, height, distance from the coast), plus
+// hand-drawn outlines for the broken Eastern Ghats and the Satpura. Approximate by design.
+const LAND = [null,
+  { n: 'Western Ghats', c: [255, 92, 56], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
+  { n: 'Deccan Plateau', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau', 'Mysore Plateau', 'Telangana Plateau'] },
+  { n: 'Eastern Ghats', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
+  { n: 'Western coastal plain', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
+  { n: 'Eastern coastal plain', c: [150, 230, 80], one: 'The broad, flat east coast, built up by the deltas of the rivers that cross the plateau.', places: ['Coromandel Coast'] },
+  { n: 'Satpura Range', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] }];
+const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
+const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
+const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+const EG_POLYS = [
+  [[[81.3, 17.2], [82.2, 17.0], [83.1, 17.6], [83.9, 18.4], [84.6, 19.0], [84.6, 20.6], [83.6, 20.2], [82.8, 19.4], [82.2, 18.7], [81.5, 18.0]], 400],
+  [[[78.2, 14.9], [78.9, 14.7], [79.25, 15.4], [79.2, 16.3], [78.9, 16.6], [78.5, 16.4], [78.3, 15.7]], 380],
+  [[[78.7, 13.3], [79.6, 13.6], [79.7, 14.3], [79.4, 15.0], [79.0, 14.8], [78.9, 14.0]], 350],
+  [[[78.0, 11.1], [78.6, 11.1], [79.1, 12.3], [79.0, 12.9], [78.4, 12.8], [78.1, 11.8]], 650]];
+const SATPURA = [[73.8, 21.3], [75.5, 21.35], [76.5, 21.25], [78.0, 21.45], [79.0, 21.6], [80.6, 22.0], [81.3, 22.5], [81.3, 22.8], [77.8, 22.6], [76.5, 22.3], [75.0, 22.05], [73.8, 21.85]];
+const REG = (() => {
+  const w = OV.w, h = OV.h, z = OV.zz, st = OV.step, ids = new Uint8Array(w * h), run = Math.round(0.3 / st);
+  const coast = new Int32Array(h).fill(-1), ecoast = new Int32Array(h).fill(-1), crest = new Int32Array(h).fill(-1);
+  const land = (r, c) => z[r * w + c] > 3;
+  for (let r = 0; r < h; r++) {
+    const lat = OV.north - r * st;
+    for (let c = 0, n = 0; c < w; c++) { n = land(r, c) ? n + 1 : 0; if (n >= run) { coast[r] = c - run + 1; break; } }   // skip small islands
+    for (let c = w - 1, n = 0; c >= 0; c--) { n = land(r, c) ? n + 1 : 0; if (n >= run) { ecoast[r] = c + run - 1; break; } }
+    if (coast[r] < 0 || lat < 8.1 || lat > 21.3) continue;
+    let best = -1e9; for (let c = coast[r]; c < Math.min(w, coast[r] + Math.round(1.6 / st)); c++) if (z[r * w + c] > best) { best = z[r * w + c]; crest[r] = c; }
+  }
+  const cs = Int32Array.from(crest);
+  for (let r = 0; r < h; r++) { if (crest[r] < 0) continue; const a = []; for (let k = -12; k <= 12; k++) if (crest[r + k] >= 0) a.push(crest[r + k]); a.sort((p, q) => p - q); cs[r] = a[a.length >> 1]; }
+  const SOUTH = 11.62, east03 = Math.round(0.3 / st);
+  for (let r = 0; r < h; r++) {
+    const lat = OV.north - r * st, co = coast[r], cr = cs[r];
+    let firstWG = -1;
+    for (let c = 0; c < w; c++) {
+      const i = r * w + c, e = z[i]; if (e <= 3) continue;
+      const lon = OV.west + c * st; let k = 0;
+      if (co >= 0 && lat >= 8.1) {
+        if (lat >= SOUTH && lat <= 21.25 && cr >= 0) { if (c <= cr + east03 && e >= 300) k = 1; else if (c < cr && e < 300) k = 4; }
+        else if (lat < SOUTH && c <= co + Math.round(2.1 / st) && e >= 450) k = 1;
+      }
+      if (k === 1 && firstWG < 0) firstWG = c;
+      if (lat > 21 && inPoly(lon, lat, SATPURA)) k = e >= 400 ? 6 : 0;
+      if (k !== 1 && k !== 6) for (const [P, m] of EG_POLYS) if (e >= m && inPoly(lon, lat, P)) { k = 3; break; }
+      if (!k && lon >= 78 && e < 150 && lat <= 21.5 && ecoast[r] >= 0 && c >= ecoast[r] - Math.round(1.6 / st)) k = 5;
+      if (!k && e >= 250 && lat >= 11.5 && lat <= (lon < 76.5 ? 21.15 : 21.6) && !inPoly(lon, lat, SATPURA)) {
+        const eastOk = cr >= 0 ? c > cr : (lat >= SOUTH ? lon > 74.5 : co >= 0 && c > co + Math.round(1.0 / st));
+        if (eastOk) k = 2;
+      }
+      ids[i] = k;
+    }
+    if (lat < SOUTH && firstWG > 0) for (let c = 0; c < firstWG; c++) { const i = r * w + c; if (z[i] > 3 && !ids[i]) ids[i] = 4; }
+  }
+  // tidy speckle: a cell joins a clear majority of its 3x3 neighbourhood
+  const out = Uint8Array.from(ids), cnt = new Uint8Array(8);
+  for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
+    if (z[r * w + c] <= 3) continue; cnt.fill(0);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cnt[ids[(r + a) * w + c + b]]++;
+    for (let k = 0; k < 7; k++) if (cnt[k] >= 6 && k !== ids[r * w + c]) { out[r * w + c] = k; break; }
+  }
+  const px = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) px[i * 4] = out[i];
+  const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  return { ids: out, tex };
+})();
+const landAt = (lat, lon) => { if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
+const palData = new Uint8Array(64), palTex = new THREE.DataTexture(palData, 16, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+palTex.magFilter = palTex.minFilter = THREE.NearestFilter; palTex.generateMipmaps = false;
+let palKey = null;
+function setPalette(hi) {
+  const key = [...hi].sort().join(); if (key === palKey) return; palKey = key;
+  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.58 : 0.1) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); });
+  palTex.needsUpdate = true;
+  document.querySelectorAll('.landkey button').forEach(b => b.classList.toggle('on', hi.has(+b.dataset.k)));
+}
+setPalette(new Set());
+Object.assign(U, { uReg: { value: REG.tex }, uPalT: { value: palTex }, uRegN: { value: new THREE.Vector2(OV.w, OV.h) }, uRegA: { value: 1 } });
+
 // satellite imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), baked into data/ as JPEG data URLs
 const satLoader = new THREE.TextureLoader();
 function makeSatTex(url, onload) {
@@ -84,13 +165,21 @@ function terrainMat(front, sat) {
     sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;varying float vElev;varying float vSlope;varying vec2 vW;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS,1.,-grad.y*uS));')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, max(elev,uSea)*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz;');
-    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;varying float vElev;varying float vSlope;varying vec2 vW;\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'float rid(vec2 i){return floor(texture2D(uReg,(i+0.5)/uRegN).r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/16.,0.5));}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
         vec3 col = rampE(vElev);
         if(uMode==1) col = rampS(vSlope);
         if(uMode==2) col = vec3(0.80,0.79,0.76);
         if(uMode==4){ vec2 st = vec2((vW.x-uSatBox.x)/(uSatBox.y-uSatBox.x), (vW.y-uSatBox.z)/(uSatBox.w-uSatBox.z)); col = texture2D(uSat, st).rgb*1.3; }
+        if(uRegA>0.001 && vElev>uSea){
+          vec2 g = vec2((vW.x-uBox.x)/(uBox.y-uBox.x), (vW.y-uBox.z)/(uBox.w-uBox.z))*(uRegN-1.), i0 = floor(g), f = g-i0;
+          float ra = rid(i0), rb = rid(i0+vec2(1.,0.)), rc = rid(i0+vec2(0.,1.)), rd = rid(i0+vec2(1.,1.));
+          vec4 p = mix(mix(rpal(ra),rpal(rb),f.x), mix(rpal(rc),rpal(rd),f.x), f.y);
+          float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
+          col = col*(1.-p.a*uRegA) + p.rgb*uRegA;
+          if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA);
+        }
         if(uMode==4 && uSea<3.5){ }
         else if(vElev<=uSea){ vec3 w = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); col = uMode==4 && vElev>3. ? mix(col, w, 0.78) : w; }
         else if(uMode==3){
@@ -230,6 +319,7 @@ const RANK = { sel: -2, pin: -1, region: 0, pass: 1, peak: 2, heritage: 3, falls
 const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
+  if (p.t === 'region' && placeLand[p.n]) d.style.setProperty('--rc', landRgb(placeLand[p.n]));
   d.textContent = p.n; if (p.h) { const s = document.createElement('small'); s.textContent = p.h; d.appendChild(s); }
   d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = -1;
   labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? 24 : (p.h ? 38 : 25);
@@ -414,18 +504,21 @@ function summit(lat, lon) {
   for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const la = lat + i * 0.005, lo = lon + j * 0.005, e = elevAt(la, lo); if (e > best.e) best = { lat: la, lon: lo, e }; }
   return best;
 }
+let cardLand = 0;
 function openCard(o) {
   if (o.place && o.place.t === 'peak') { const s = summit(o.lat, o.lon); o = { ...o, lat: s.lat, lon: s.lon }; }
   const { lat, lon } = o, st = cardStats(lat, lon), side = crestSide(lat, lon), cat = o.place ? CAT[o.place.t] : null;
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff();
   const near = nearby(lat, lon, o.place);
+  const lk = wet ? 0 : landAt(lat, lon); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}`
     : `<i style="--c:var(--acc)"></i><b>Point on the terrain</b> · ${Math.round(near[0][1])} km ${bearing(near[0][0], o)} of ${esc(near[0][0].n)}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city on the ${st.e > 300 ? 'plateau' : 'lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
+    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}.</b> ${esc(LAND[lk].one)}</span></div>` : ''}
     <div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>
     <div class="stats">
@@ -444,7 +537,7 @@ function openCard(o) {
 }
 let selPin = null;
 function closeCard() {
-  $('card').hidden = true; selected = null;
+  $('card').hidden = true; selected = null; cardLand = 0;
   if (selPin) { selPin.el.remove(); pins.splice(pins.indexOf(selPin), 1); selPin = null; }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
 }
@@ -668,8 +761,17 @@ const legends = [
 function setMode(m) { S.mode = m; U.uMode.value = m; $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
 function setSea(v) { S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
+const landKeyHtml = full => LAND.map((l, k) => l ? `<button data-k="${k}"><i style="background:${landRgb(k)}"></i><span><b>${l.n}</b>${full ? `<small>${esc(l.one)}</small>` : ''}</span></button>` : '').join('');
+$('landKey').innerHTML = '<h4>Landforms</h4>' + landKeyHtml(false);
+$('landLegend').innerHTML = '<h2>Landforms</h2>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the broken Eastern Ghats. Boundaries are approximate.</p>';
+let keyHover = 0;
+document.querySelectorAll('.landkey').forEach(el => {
+  el.addEventListener('pointerover', e => { const b = e.target.closest('button'); keyHover = b ? +b.dataset.k : 0; });
+  el.addEventListener('pointerleave', () => keyHover = 0);
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = PLACES.find(q => q.n === LAND[+b.dataset.k].places[0]); if (p) { if (!S.land) $('oLand').click(); selectPlace(p, true); } });
+});
 const tog = (id, key, fn) => $(id).onclick = () => { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); fn && fn(); };
-tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oHaze', 'haze', setHaze);
+tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oHaze', 'haze', setHaze);
 
 function autoExag(d) { return Math.min(18, Math.max(3.5, 3.5 + 14.5 * Math.log(Math.max(1, d)) / Math.log(14))); }
 function setExag(v) {
@@ -724,6 +826,9 @@ function loop(now) {
     if (inBox(cl, cn)) { const gy = yAt(cl, cn) + 0.012; if (camera.position.y < gy) camera.position.y = gy; }
   }
   const dist = camera.position.distanceTo(controls.target);
+  U.uRegA.value = S.land ? Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))) : 0;
+  { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
+  { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show; }
   if (S.autoEx) { const ae = autoExag(dist); setExag(ae); $('exag').value = ae; }
   scene.fog.near = S.haze ? dist * 1.1 : 1e4; scene.fog.far = S.haze ? dist * 4.2 + 6 : 2e4;
   if (hoverQ) { const ll = pick(hoverQ); hoverQ = null; if (ll) showRead(ll.lat, ll.lon); else $('read').hidden = true; }
