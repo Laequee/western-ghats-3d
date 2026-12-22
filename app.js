@@ -122,7 +122,7 @@ const PLATEAU_POLYS = [
   [[[78.2, 24.5], [78.6, 23.6], [79.6, 23.7], [80.6, 24.3], [81.0, 25.2], [80.0, 25.8], [78.8, 25.9], [78.0, 25.4]], 11, 170],
   [[[80.6, 23.3], [82.5, 23.3], [82.8, 24.2], [82.4, 24.9], [81.2, 25.0], [80.6, 24.3]], 12, 250],
   [[[82.6, 22.2], [84.3, 21.9], [86.0, 22.0], [87.4, 22.5], [87.6, 23.5], [86.9, 24.6], [85.6, 24.9], [84.0, 24.6], [83.2, 24.0], [82.6, 23.2]], 13, 200],
-  [[[89.8, 25.1], [92.8, 25.1], [92.8, 26.1], [89.8, 26.1]], 14, 300]];
+  [[[89.8, 25.1], [92.8, 25.1], [92.8, 26.1], [89.8, 26.1]], 14, 700]];
 const ARAVALLI = [[72.6, 24.0], [73.4, 24.0], [74.6, 25.3], [75.8, 26.8], [77.3, 28.4], [77.1, 28.7], [75.3, 27.2], [74.0, 25.9], [72.9, 24.6]];
 const NE_HILLS = [[92.2, 22.0], [93.5, 21.9], [94.6, 23.5], [95.4, 25.0], [96.9, 27.2], [95.6, 27.4], [94.2, 26.3], [93.2, 25.7], [92.8, 25.0], [92.3, 24.0]];
 const EG_ODISHA = [[84.4, 19.0], [85.6, 19.8], [86.0, 20.6], [85.4, 21.6], [84.4, 21.2]];
@@ -219,6 +219,7 @@ const CREG = CTX && (() => {
     for (let b = 0; b < 900; b++) { acc += hh[b]; if (lo === null && acc >= n * 0.1) lo = b * 10; if (hi === null && acc >= n * 0.9) hi = b * 10; }
     LAND[k].rng = [r50(lo), Math.max(r50(lo) + 50, r50(hi))]; });
 })();
+const FACTS_EARLY = window.WG_FACTS || {};
 const rngTxt = k => LAND[k].rng ? `${LAND[k].rng[0].toLocaleString()}–${LAND[k].rng[1].toLocaleString()} m` : '';
 const landAt = (lat, lon) => { if (CREG && !inBox(lat, lon)) { if (!inCtx(lat, lon)) return 0; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return CREG.ids[r * CTX.w + c] || 0; } if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
 const palData = new Uint8Array(256), palTex = new THREE.DataTexture(palData, 32, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -251,23 +252,32 @@ function curveLines(m) {   // bend a built-in line/mesh material with the same d
   };
   return m;
 }
+const miniQ = []; let miniReady = false;
+function miniImage(img, B) {   // paint an imagery set into its own rectangle of the minimap
+  if (!miniReady) { miniQ.push([img, B]); return; }
+  try { const W2 = mbase.width, H2 = mbase.height, x0 = (B.west - MB.west) / (MB.east - MB.west) * W2, y0 = (MB.north - B.north) / (MB.north - MB.south) * H2;
+    const g = mbase.getContext('2d'); g.drawImage(img, x0, y0, (B.east - B.west) / (MB.east - MB.west) * W2, (B.north - B.south) / (MB.north - MB.south) * H2);
+    if (B === CTX && window._miniShade) g.drawImage(window._miniShade, 0, 0); } catch (e) { }
+}
 const OV_SATBOX = new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south));
-const ovSat = window.WG_SAT_OV ? makeSatTex(window.WG_SAT_OV, tex => { try { mbase.getContext('2d').drawImage(tex.image, 0, 0, mbase.width, mbase.height); } catch (e) { } }) : null;
-const FEAT = { uSat2: { value: null }, uSat2Box: { value: new THREE.Vector4() }, uFeat: { value: 0 } };   // shared by the detailed meshes
+const ovSat = window.WG_SAT_OV ? makeSatTex(window.WG_SAT_OV, tex => miniImage(tex.image, OV)) : null;
+const TILEMASK = new Uint8Array(40 * 40 * 4), tilesTex = new THREE.DataTexture(TILEMASK, 40, 40, THREE.RGBAFormat, THREE.UnsignedByteType); tilesTex.needsUpdate = true;
+const TILEOFF = { uTiles: { value: tilesTex }, uTileOn: { value: 0 } };
+const FEAT = { uSat2: { value: ovSat }, uSat2Box: { value: new THREE.Vector4() }, uFeat: { value: 0 } };   // shared by the detailed meshes
 function terrainMat(front, sat) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, polygonOffset: front, polygonOffsetFactor: front ? -1 : 0, polygonOffsetUnits: front ? -4 : 0 });
   m.userData.u = Object.assign({ uSat: { value: ovSat }, uSatBox: { value: OV_SATBOX }, uReg: { value: REG.tex }, uRegN: { value: new THREE.Vector2(OV.w, OV.h) },
-    uRegBox: { value: OV_SATBOX }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) } }, FEAT, sat || {});
-  if (!m.userData.u.uSat2.value) m.userData.u.uSat2 = { value: m.userData.u.uSat.value };
+    uRegBox: { value: OV_SATBOX }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) } }, TILEOFF, FEAT, sat || {});
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, m.userData.u);
     sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;uniform float uHc;varying float vElev;varying float vSlope;varying vec2 vW;\n' + CURVE_GLSL + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'float gk = elev>2500. ? uHc : 1.; vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS*gk,1.,-grad.y*uS*gk));')
       .replace('#include <begin_vertex>', 'float he = max(elev,uSea); he = he<2500. ? he : 2500.+(he-2500.)*uHc; vec3 transformed = vec3(position.x, he*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz; transformed.y -= cdrop(vW);');
-    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;uniform vec4 uRegBox;uniform vec4 uHole;uniform sampler2D uSat2;uniform vec4 uSat2Box;uniform float uFeat;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'vec4 rtx(vec2 i){return texture2D(uReg,(clamp(i,vec2(0.),uRegN-1.)+0.5)/uRegN);}\nfloat rid(vec4 t){return floor(t.r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/32.,0.25));}\nfloat rfam(float k){return floor(texture2D(uPalT,vec2((k+0.5)/32.,0.75)).r*255.+0.5);}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;uniform vec4 uRegBox;uniform vec4 uHole;uniform sampler2D uSat2;uniform vec4 uSat2Box;uniform float uFeat;uniform sampler2D uTiles;uniform float uTileOn;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'vec4 rtx(vec2 i){return texture2D(uReg,(clamp(i,vec2(0.),uRegN-1.)+0.5)/uRegN);}\nfloat rid(vec4 t){return floor(t.r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/32.,0.25));}\nfloat rfam(float k){return floor(texture2D(uPalT,vec2((k+0.5)/32.,0.75)).r*255.+0.5);}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
         if(uHole.y>uHole.x && vW.x>uHole.x && vW.x<uHole.y && vW.y>uHole.z && vW.y<uHole.w) discard;
+        if(uTileOn>0.){ vec2 ll = vec2(${LON0.toFixed(4)}+vW.x/${COSL.toFixed(6)}, ${LAT0.toFixed(4)}-vW.y); vec2 cf = fract(ll); if(min(min(cf.x,1.-cf.x),min(cf.y,1.-cf.y))>0.003 && texture2D(uTiles, (floor(ll)-vec2(60.,0.)+0.5)/40.).r>0.5) discard; }
         vec3 col = rampE(vElev);
         if(uMode==1) col = rampS(vSlope);
         if(uMode==2) col = vec3(0.80,0.79,0.76);
@@ -303,7 +313,7 @@ function terrainMat(front, sat) {
   };
   return m;
 }
-const ovMat = terrainMat(false);
+const ovMat = terrainMat(false, { uTileOn: { value: 1 } });
 
 function buildGeom(z, w, h, stepDeg) {
   const g = new THREE.PlaneGeometry(stepDeg * (w - 1) * COSL, stepDeg * (h - 1), w - 1, h - 1);
@@ -329,7 +339,7 @@ function addWorld() {
   const none = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType); none.needsUpdate = true;
   const hole = CTX ? new THREE.Vector4(toX(CTX.west + ins), toX(CTX.east - ins), toZ(CTX.north - ins), toZ(CTX.south + ins)) : new THREE.Vector4(toX(OV.west + ins), toX(OV.east - ins), toZ(OV.north - ins), toZ(OV.south + ins));
   const m = terrainMat(false, { uBox: { value: WB }, uSat: { value: window.WG_SAT_WORLD ? makeSatTex(window.WG_SAT_WORLD) : ovSat }, uSatBox: { value: WB },
-    uReg: { value: none }, uRegN: { value: new THREE.Vector2(1, 1) }, uRegBox: { value: WB }, uHole: { value: hole } });
+    uFeat: { value: 0 }, uReg: { value: none }, uRegN: { value: new THREE.Vector2(1, 1) }, uRegBox: { value: WB }, uHole: { value: hole } });
   worldMesh = new THREE.Mesh(buildGeom(Wd.zz, Wd.w, Wd.h, Wd.step), m);
   if (ctxMesh && window.WG_SAT_WORLD) { const cu = ctxMesh.material.userData.u; cu.uSat2.value = m.userData.u.uSat.value; cu.uSat2Box.value.copy(WB); cu.uFeat.value = 0.5; }
   worldMesh.position.set(toX((Wd.west + Wd.east) / 2), -0.004, toZ((Wd.north + Wd.south) / 2)); worldMesh.frustumCulled = false; scene.add(worldMesh);
@@ -340,7 +350,7 @@ function loadWorld() {   // after the first frames, so the map appears quickly
 }
 if (CTX) {
   const CB = new THREE.Vector4(toX(CTX.west), toX(CTX.east), toZ(CTX.north), toZ(CTX.south)), ins = 0.03;
-  const satC = window.WG_SAT_CTX ? makeSatTex(window.WG_SAT_CTX) : ovSat;
+  const satC = window.WG_SAT_CTX ? makeSatTex(window.WG_SAT_CTX, tex => { miniImage(tex.image, CTX); if (ovSat && ovSat.image) miniImage(ovSat.image, OV); }) : ovSat;
   FEAT.uSat2.value = satC; FEAT.uSat2Box.value.copy(CB); FEAT.uFeat.value = 0.22;
   const m = terrainMat(false, { uSat2: { value: satC }, uSat2Box: { value: CB.clone() }, uFeat: { value: 0 }, uBox: { value: CB }, uSat: { value: satC }, uSatBox: { value: CB }, uReg: { value: CREG.tex }, uRegN: { value: new THREE.Vector2(CTX.w, CTX.h) }, uRegBox: { value: CB },
     uHole: { value: new THREE.Vector4(toX(OV.west + ins), toX(OV.east - ins), toZ(OV.north - ins), toZ(OV.south + ins)) } });
@@ -444,6 +454,8 @@ function manageChunks() {
 }
 function status() {
   const n = [...chunks.values()].filter(c => c.mesh).length;
+  { const m = new Uint8Array(40 * 40 * 4); for (const [k, c] of chunks) if (c.mesh) { const [la, lo] = k.split('_').map(Number), i = ((la) * 40 + (lo - 60)) * 4; if (la >= 0 && la < 40 && lo >= 60 && lo < 100) m[i] = 255; }
+    if (m.some((v, i) => v !== TILEMASK[i])) { TILEMASK.set(m); tilesTex.needsUpdate = true; } }
   $('status').hidden = !n && !loading;
   $('status').textContent = loading ? `Loading detail… ${n} tiles ready` : `Detail: ${n} tiles at ~450 m`;
 }
@@ -461,7 +473,7 @@ const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
   if (p.t === 'region' && placeLand[p.n]) d.style.setProperty('--rc', landRgb(placeLand[p.n]));
-  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p' && LAND[lkk].rng) p.h2 = 'mostly ' + rngTxt(lkk) + ' up';
+  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p') { const f = FACTS_EARLY[LAND[lkk].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); p.h2 = m ? 'mostly ' + m[1] + ' m up' : LAND[lkk].rng ? 'mostly ' + rngTxt(lkk) + ' up' : ''; }
   d.textContent = p.n; if (p.h2) { const s = document.createElement('small'); s.textContent = p.h2; d.appendChild(s); } if (p.h) { const s = document.createElement('small'); s.textContent = p.h; d.appendChild(s); }
   d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = -1;
   labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25);
@@ -471,7 +483,15 @@ const order = [...PLACES].sort((a, b) => RANK[a.t] - RANK[b.t]);
 let highlight = new Set(), selected = null;
 const pins = [];
 const v3 = new THREE.Vector3();
-const _o = new THREE.Vector3(), _d = new THREE.Vector3();
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _lp = new THREE.Vector3();
+function hiddenByTerrain(x, z, p) {   // a few samples along the line of sight: is a ridge in the way?
+  const c = camera.position, y = yAt(p.lat, p.lon) + 0.004 - dropAt(x, z);
+  for (let i = 1; i <= 6; i++) {
+    const f = i / 7, sx = x + (c.x - x) * f, sz = z + (c.z - z) * f, sy = y + (c.y - y) * f, la = toLat(sz), lo = toLon(sx);
+    if (inWorld(la, lo) && yAt(la, lo) - dropAt(sx, sz) > sy + 0.002) return true;
+  }
+  return false;
+}
 function behindEarth(x, y, z) {   // does the line from the camera to this point pass through the Earth's sphere?
   const R = R_E, c = camera.position; _o.set(c.x - controls.target.x, c.y + R, c.z - controls.target.z); _d.set(x - c.x, y - c.y, z - c.z);
   const a = _d.dot(_d), b = 2 * _o.dot(_d), cc = _o.dot(_o) - R * R, disc = b * b - 4 * a * cc;
@@ -496,6 +516,7 @@ function placeLabels() {
       const lx = toX(p.lon), lz = toZ(p.lat);
       v3.set(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz).project(camera);
       if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) show = false;
+      else if (!forced && p.t !== 'pin' && (camera.position.distanceTo(_lp.set(lx, 0, lz)) > (scene.fog.near + scene.fog.far) / 2 || hiddenByTerrain(lx, lz, p))) show = false;
       else if (S.curve && behindEarth(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz)) show = false;
     }
     if (show) {
@@ -503,12 +524,13 @@ function placeLabels() {
       if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) { p.mw = p.el.offsetWidth; if (p.t !== 'pin') p.hgt = Math.max(p.hgt, p.el.offsetHeight); }
       const pw = p.mw || p.w, r = { l: x - pw / 2, r: x + pw / 2, t: top, b: top + p.hgt };
       let dy = 0;
+      if (forced) { const sh = Math.max(8 - r.l, 0) - Math.max(r.r - (w - 8), 0); r.l += sh; r.r += sh; p._sx = sh; } else p._sx = 0;
       if (forced) {   // highlighted labels must show: slide down a little to clear each other
         for (let k = 0; k < 4 && hit({ ...r, t: r.t + dy, b: r.b + dy }); k++) dy += p.hgt * 0.8;
         if (hit({ ...r, t: r.t + dy, b: r.b + dy })) dy = 0;
       }
       if (!forced && (hit(r) || r.l < 8 || r.r > w - 8 || r.t < 8 || r.b > h - 8)) show = false;
-      else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = x + 'px'; p.el.style.top = (y + dy) + 'px'; }
+      else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = (x + p._sx) + 'px'; p.el.style.top = (y + dy) + 'px'; }
     }
     p.el.style.display = show ? '' : 'none';
     if (p.t !== 'pin') p.el.classList.toggle('sel', p === selected || highlight.has(p.n));
@@ -564,8 +586,16 @@ function nudge(e) {
   goal = g; anim = null; storyFollow = false; return true;
 }
 $('camBtns').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) nudge({ key: b.dataset.k, big: true }); });
+const regionDistC = {};
+function regionDist(p) {   // frame a landform by how far its cells spread around the place point
+  if (regionDistC[p.n]) return regionDistC[p.n];
+  const k = placeLand[p.n]; let d = 4;
+  if (k) { let m = 0; const G = CTX || OV; for (let la = G.south; la <= G.north; la += 0.25) for (let lo = G.west; lo <= G.east; lo += 0.25) if (landAt(la, lo) === k) m = Math.max(m, Math.hypot(la - p.lat, (lo - p.lon) * COSL));
+    if (m) d = Math.min(22, Math.max(2.5, m * 1.9)); }
+  return regionDistC[p.n] = d;
+}
 const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 81.5, 36, 190, 60];
-const placeDist = p => p.t === 'region' ? 4 : p.t === 'city' ? 1.6 : 1.1;
+const placeDist = p => p.t === 'region' ? regionDist(p) : p.t === 'city' ? 1.6 : 1.1;
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
 // ScrollZoomHandler); the zoom eases towards a target distance on a time constant, so it feels the
@@ -672,8 +702,10 @@ function crestSide(lat, lon) {
   if (lat > 21 && lon < 78.5) return { k: 'west', t: '<b>Narmada–Tapi country.</b> Rivers here run west along rift valleys to the Arabian Sea.' };
   const coast = westCoast(lat, lon);
   if (coast === null || lat < 8.1) return null;
-  let best = -1e9, crest = coast;
-  for (let x = coast; x <= Math.min(OV.east, coast + 1.6); x += 0.01) { const e = elevAt(lat, x); if (e > best) { best = e; crest = x; } }
+  const crestAt = la => { const c0 = westCoast(la, lon); if (c0 === null) return null; let best = -1e9, cr = null, bestA = -1e9, crA = c0;
+    for (let x = c0; x <= Math.min(OV.east, c0 + 1.6); x += 0.01) { const e = elevAt(la, x); if (e > bestA) { bestA = e; crA = x; } if (landAt(la, x) === 1 && e > best) { best = e; cr = x; } }
+    return cr ?? crA; };
+  const cs = [-0.12, 0, 0.12].map(d => crestAt(lat + d)).filter(v => v !== null).sort((a, b) => a - b), crest = cs[Math.floor(cs.length / 2)];
   const dk = (lon - crest) * 111 * Math.cos(lat * Math.PI / 180);
   if (dk < -2) return { k: 'west', t: `<b>West of the Ghats crest</b>, about ${Math.round(-dk)} km. Water here generally drains west to the Arabian Sea.` };
   if (dk <= 2) return { k: 'crest', t: '<b>On the Ghats crest.</b> The divide between Arabian Sea and Bay of Bengal drainage runs close by.' };
@@ -741,7 +773,7 @@ function openCard(o) {
     ${isRegion ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
-      <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' : 'elevation here (model)'}</div>
+      <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ~450 m grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
       <div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>
       ${st.sea === null ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
@@ -802,7 +834,7 @@ function computeProfile() {
 }
 function drawChart() {
   const svg = $('profSvg'), w = svg.clientWidth, h = svg.clientHeight, pts = prof.pts; if (!pts.length || !w) return;
-  const sea = seaEff(), es = pts.map(p => p.e), lo = Math.min(0, ...es), hi = Math.max(200, ...es) * 1.08, L = 44, R = 8, T = 8, B = 20;
+  const sea = seaEff(), es = pts.map(p => p.e), lo = Math.min(0, ...es), hi = Math.max(200, ...es) * 1.08, L = 58, R = 8, T = 8, B = 20;
   const X = d => L + d / prof.total * (w - L - R), Y = e => T + (1 - (e - lo) / (hi - lo)) * (h - T - B);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(Math.max(p.e, sea > 3 ? sea : p.e)).toFixed(1)).join('');
   let gain = 0; for (let i = 1; i < pts.length; i++) gain += Math.max(0, pts[i].e - pts[i - 1].e);
@@ -874,11 +906,17 @@ for (let y = 0; y < mini.height; y++) for (let x = 0; x < mini.width; x++) {
   mimg.data[i] = c[0] * f + 40 * (1 - f); mimg.data[i + 1] = c[1] * f + 46 * (1 - f); mimg.data[i + 2] = c[2] * f + 50 * (1 - f); mimg.data[i + 3] = 255;
 }
 const mbase = document.createElement('canvas'); mbase.width = mini.width; mbase.height = mini.height; mbase.getContext('2d').putImageData(mimg, 0, 0);
+if (CTX) {   // grey veil over other countries, laid over the imagery
+  const sh = document.createElement('canvas'); sh.width = mini.width; sh.height = mini.height; const sx = sh.getContext('2d'), id = sx.createImageData(sh.width, sh.height);
+  for (let y = 0; y < sh.height; y++) for (let x = 0; x < sh.width; x++) if (!indiaAt(MB.north - y / sh.height * (MB.north - MB.south), MB.west + x / sh.width * (MB.east - MB.west), true)) { const i = (y * sh.width + x) * 4; id.data[i] = 40; id.data[i + 1] = 46; id.data[i + 2] = 50; id.data[i + 3] = 150; }
+  sx.putImageData(id, 0, 0); window._miniShade = sh;
+}
+miniReady = true; for (const [img, B] of miniQ.splice(0)) miniImage(img, B);
 const compassSvg = $('compass').querySelector('svg');
 function drawMini() {
   const s = 2, mx = x => (toLon(x) - MB.west) / (MB.east - MB.west) * MW * s, my = z => (MB.north - toLat(z)) / (MB.north - MB.south) * MH * s;
   const t = controls.target, c = camera.position, dist = c.distanceTo(t);
-  const dir = new THREE.Vector2(t.x - c.x, t.z - c.z).normalize(), r = Math.max(0.25, Math.min(3, dist * 0.35));
+  const dir = new THREE.Vector2(t.x - c.x, t.z - c.z).normalize(), r = Math.max(0.25, Math.min(14, dist * 0.42));
   compassSvg.style.transform = `rotate(${-Math.atan2(dir.x, -dir.y) * 180 / Math.PI}deg)`;
   if (narrow.matches) return;
   mctx.drawImage(mbase, 0, 0);
@@ -929,14 +967,14 @@ function goChapter(i) {
 function startStory() {
   closeCard(); clearProfile();
   saved = { mode: S.mode, sea: S.sea }; chap = -1;
-  $('storyBox').hidden = false; $('rail').hidden = narrow.matches; $('storyBtn').textContent = 'Close the story';
+  $('storyBox').hidden = false; $('rail').hidden = narrow.matches; $('storyBtn').querySelector('.sl').textContent = 'Close the story'; $('storyBtn').querySelector('.ss').textContent = 'Close';
   $('rail').style.left = ($('storyBox').offsetLeft + $('storyBox').offsetWidth + 10) + 'px';
   $('storyBox').scrollTop = 0; storyScroll();
   try { history.replaceState(null, '', '#story'); } catch (e) { } $('storyBox').focus?.();
 }
 function endStory() {
   if ($('storyBox').hidden) return;
-  $('storyBox').hidden = true; $('rail').hidden = true; $('storyBtn').textContent = 'Read the story';
+  $('storyBox').hidden = true; $('rail').hidden = true; $('storyBtn').querySelector('.sl').textContent = 'Read the story'; $('storyBtn').querySelector('.ss').textContent = 'Story';
   highlight = new Set(); setGlow(false); goal = null; storyFollow = false; if (saved) { setMode(saved.mode); setSea(saved.sea); }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
 }
@@ -949,16 +987,21 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) return;
   if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter(chap + (e.key.endsWith('Down') ? 1 : -1)); }
   else if (e.key === 'Escape') { if (!$('storyBox').hidden) endStory(); else closeCard(); }
-  else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest('button,a,[role=tab]') && e.key === ' ')) { if (nudge(e)) e.preventDefault(); }
+  else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && (e.target.closest('[role=tab]') || e.target.closest('button,a') && e.key === ' '))) { if (nudge(e)) e.preventDefault(); }
 });
 
 // ================= side panel =================
 document.querySelector('.tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.tabs button').forEach(x => { x.setAttribute('aria-selected', x === b); x.tabIndex = x === b ? 0 : -1; });
   document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== b.dataset.t);
   if (b.dataset.t === 'pTools') drawChart();
 };
+document.querySelector('.tabs').addEventListener('keydown', e => {   // arrow keys move between tabs
+  const bs = [...document.querySelectorAll('.tabs button')], i = bs.indexOf(document.activeElement); if (i < 0) return;
+  const j = e.key === 'ArrowRight' ? (i + 1) % bs.length : e.key === 'ArrowLeft' ? (i + bs.length - 1) % bs.length : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
+  if (j < 0) return; e.preventDefault(); bs[j].focus(); bs[j].click();
+});
 $('cats').innerHTML = Object.entries(CAT).map(([k, c]) => `<button class="chip" data-k="${k}" aria-pressed="true" style="--c:${c.c}"><i></i>${c.n}</button>`).join('');
 $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S.cats.has(k) ? S.cats.delete(k) : S.cats.add(k); b.setAttribute('aria-pressed', S.cats.has(k)); renderList(); };
 const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'city', 'region'];
@@ -1080,7 +1123,7 @@ function loop(now) {
   U.uRegA.value = S.land ? Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))) : 0;
   { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
   { const cb = !narrow.matches || ($('card').hidden && $('storyBox').hidden); if ($('camBtns').hidden === cb) $('camBtns').hidden = !cb; }
-  { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
+  { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden && $('prof').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
     if (!keyManual) { const m = dist < 2.6; if (m !== $('landKey').classList.contains('min')) setKeyMin(m); } }
   { // high, rugged ground nearby gets less stretch, so the Himalaya stay mountains and not needles
     const t = controls.target, la = toLat(t.z), lo = toLon(t.x), r = Math.min(3, 0.15 + dist * 0.12);

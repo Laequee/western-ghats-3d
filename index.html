@@ -34,7 +34,7 @@ canvas{display:block}
 .lb.region::after{display:none}
 .lb.region[style*="--rc"]{border-bottom:3px solid var(--rc);padding-bottom:1px}
 #landKey{left:12px;top:12px;padding:6px 8px 5px;width:202px;max-height:calc(100% - 112px);overflow-y:auto}
-#landKey .khead{display:flex;justify-content:space-between;width:100%;background:none;border:0;padding:2px 2px 4px;font:600 13px/1.2 Archivo,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+#landKey .khead{min-height:0;display:flex;justify-content:space-between;width:100%;background:none;border:0;padding:2px 2px 4px;font:600 13px/1.2 Archivo,sans-serif;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 #landKey.min .kbody{display:none}
 #landKey.min .khead span{display:inline-block;transform:rotate(-90deg)}
 .landkey h5{margin:8px 2px 3px;font:600 13px/1.25 Archivo,sans-serif;color:var(--ink)}
@@ -120,7 +120,7 @@ canvas{display:block}
 #rail{position:absolute;top:50%;transform:translateY(-50%);left:400px;display:flex;flex-direction:column;gap:8px;padding:8px 6px;border-radius:20px}
 #rail button{width:12px;height:12px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.55);border:1.5px solid rgba(0,0,0,.4)}
 #rail button[aria-current=true]{background:var(--acc);transform:scale(1.35)}
-#prof{left:12px;right:220px;bottom:12px;padding:10px 14px}
+#prof{left:12px;right:200px;bottom:44px;padding:10px 14px}
 #prof .row{justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}
 #prof strong{color:var(--ink);font:700 16px Archivo,sans-serif}
 #profSvg{width:100%;height:130px;display:block}
@@ -190,17 +190,17 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 <header>
   <h1>Western Ghats and the Deccan in 3D</h1>
   <p>A 1,600 km scarp along the Arabian Sea, and behind it a plateau that tilts east. Tap anything on the map to learn about it.</p>
-  <div class="row"><button id="storyBtn" class="primary"><span class="sl">Read the story</span><span class="ss">Story</span></button></div>
+  <div class="row"><button id="storyBtn" class="primary" style="flex:none;white-space:nowrap"><span class="sl">Read the story</span><span class="ss">Story</span></button></div>
 </header>
 <main>
   <div id="stage">
-    <canvas id="gl"></canvas>
+    <canvas id="gl" role="img" aria-label="3D map of India's landforms. Use the Explore list or search to open places; arrow keys or W A S D move, Q and E turn, R and F tilt."></canvas>
     <div id="labels"></div>
     <div id="read" class="float" hidden><strong id="rElev"></strong><span id="rInfo"></span></div>
     <div id="status" class="float" hidden></div>
     <div id="camBtns" aria-label="Turn and tilt"><button data-k="q" title="Turn left" aria-label="Turn left">&#x21BA;</button><button data-k="e" title="Turn right" aria-label="Turn right">&#x21BB;</button><button data-k="f" title="Tilt towards the horizon" aria-label="Tilt towards the horizon">&#x25B3;</button><button data-k="r" title="Look more straight down" aria-label="Look more straight down">&#x25BD;</button></div>
     <button id="compass" title="Turn to north-up" aria-label="Turn the view to north-up"><svg viewBox="-12 -12 24 24"><path d="M0-10 5 3 0 0-5 3Z" fill="#e2552d"/><path d="M0 10 5 3 0 0-5 3Z" fill="currentColor" opacity=".45"/></svg></button>
-    <canvas id="mini" title="Click to fly there"></canvas>
+    <canvas id="mini" title="Click to fly there" role="img" aria-label="Overview map of India showing where the view is"></canvas>
     <div id="landKey" class="float landkey" hidden></div>
     <div id="attrib" hidden><span class="ashort">Imagery © <a href="https://s2maps.eu">EOX Sentinel-2 cloudless 2016</a>, NASA</span><span class="along">Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016); beyond India and colour balance: NASA Blue Marble</span></div>
     <div id="hint" class="float" hidden>Use two fingers to move the map</div>
@@ -218,11 +218,11 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
   </div>
   <aside>
     <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-t="pExplore">Explore</button>
-      <button role="tab" aria-selected="false" data-t="pLayers">Layers</button>
-      <button role="tab" aria-selected="false" data-t="pTools">Tools</button>
+      <button role="tab" aria-selected="true" aria-controls="pExplore" id="tExplore" data-t="pExplore">Explore</button>
+      <button role="tab" aria-selected="false" aria-controls="pLayers" id="tLayers" tabindex="-1" data-t="pLayers">Layers</button>
+      <button role="tab" aria-selected="false" aria-controls="pTools" id="tTools" tabindex="-1" data-t="pTools">Tools</button>
     </div>
-    <div class="pane" id="pExplore">
+    <div class="pane" id="pExplore" role="tabpanel" aria-labelledby="tExplore">
       <section>
         <input type="search" id="q" placeholder="Search peaks, passes, towns…" aria-label="Search places">
       </section>
@@ -232,7 +232,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
       </section>
       <section><div id="list"></div></section>
     </div>
-    <div class="pane" id="pLayers" hidden>
+    <div class="pane" id="pLayers" role="tabpanel" aria-labelledby="tLayers" hidden>
       <section>
         <h2>Colour by</h2>
         <div class="seg" id="modes">
@@ -259,7 +259,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
       </section>
       <section>
         <label for="exag">Vertical exaggeration <output id="exagOut"></output></label>
-        <input type="range" id="exag" min="1" max="60" value="18">
+        <input type="range" id="exag" min="1" max="30" value="18">
         <label for="sea">Sea level rise <output id="seaOut"></output></label>
         <input type="range" id="sea" min="0" max="800" step="10" value="0">
         <label for="sunAz">Sun direction <output id="sunAzOut"></output></label>
@@ -274,7 +274,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
         <button id="indiaView">All of India</button>
       </section>
     </div>
-    <div class="pane" id="pTools" hidden>
+    <div class="pane" id="pTools" role="tabpanel" aria-labelledby="tTools" hidden>
       <section>
         <h2>Cross-section</h2>
         <p class="note">Click two points on the terrain to get a profile and the straight-line distance between them.</p>
