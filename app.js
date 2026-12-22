@@ -22,12 +22,13 @@ function despike(z, w, h) {
   for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
     const i = r * w + c; let k = 0;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (dr || dc) nb[k++] = z[i + dr * w + dc];
-    nb.sort(); const med = (nb[3] + nb[4]) / 2, v = z[i];
-    if (v > med + 400) z[i] = med + 400; else if (v < med - 200 && med > 0) z[i] = Math.max(0, med - 200);
+    nb.sort(); const med = (nb[3] + nb[4]) / 2, v = z[i], spread = nb[6] - nb[1];
+    if (Math.abs(v - med) > 80 && spread < 60) z[i] = med;   // a needle or pit on otherwise flat ground
+    else if (v > med + 400) z[i] = med + 400; else if (v < med - 200 && med > 0) z[i] = Math.max(0, med - 200);
   }
   return z;
 }
-OV.zz = despike(b64i16(OV.z), OV.w, OV.h);
+OV.zz = despike(despike(b64i16(OV.z), OV.w, OV.h), OV.w, OV.h);
 // all-India context layer (lighter terrain around the detailed peninsula)
 const CTX = window.WG_CONTEXT || null;
 if (CTX) { CTX.zz = despike(b64i16(CTX.z), CTX.w, CTX.h); CTX.mk = Uint8Array.from(atob(CTX.mask), c => c.charCodeAt(0)); }
@@ -124,6 +125,11 @@ const GROUPS = [['p', 'Plateaus', 'raised, mostly flat land', [2, 9, 7, 8, 10, 1
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
 const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
 const inPoly = (x, y, P) => { const bb = P._bb || (P._bb = P.reduce((b, [px, py]) => [Math.min(b[0], px), Math.max(b[1], px), Math.min(b[2], py), Math.max(b[3], py)], [1e9, -1e9, 1e9, -1e9])); if (x < bb[0] || x > bb[1] || y < bb[2] || y > bb[3]) return false; let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+// approximate outlines along the state borders (Krishna, Godavari, Penganga, Pranhita), for the Deccan sub-regions
+const TELANGANA = [[77.3, 17.0], [77.25, 17.6], [77.5, 18.4], [77.8, 19.2], [78.3, 19.85], [79.2, 19.55], [79.9, 19.0], [80.3, 18.7], [80.9, 18.2], [81.3, 17.8], [81.0, 17.2], [80.5, 17.0], [80.0, 16.8], [79.3, 16.5], [78.5, 16.15], [77.8, 16.2], [77.5, 16.5]];
+const MAHA_S = [[72, 15.75], [74.3, 16.0], [74.9, 16.55], [75.6, 17.1], [76.3, 17.35], [77.0, 17.7], [77.3, 18.0], [77.6, 18.5], [78.0, 19.2], [78.4, 19.75], [79.3, 19.65], [80.0, 19.1], [81, 18.9]];
+const MAHA_E = [[15, 80.6], [19.5, 80.6], [20.5, 80.4], [21.2, 80.7], [23, 80.5]];   // [lat, lon]
+const lerpPts = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return P[P.length - 1][1]; };
 const EG_POLYS = [
   [[[81.3, 17.2], [82.2, 17.0], [83.1, 17.6], [83.9, 18.4], [84.6, 19.0], [84.6, 20.6], [83.6, 20.2], [82.8, 19.4], [82.2, 18.7], [81.5, 18.0]], 400],
   [[[78.2, 14.9], [78.9, 14.7], [79.25, 15.4], [79.2, 16.3], [78.9, 16.6], [78.5, 16.4], [78.3, 15.7]], 380],
@@ -189,8 +195,8 @@ const REG = (() => {
       if (!indiaAt(lat, lon)) k = 0;
       if (k === 2) {   // Deccan sub-regions: Mysore by height (it stands higher), Telangana by an approximate outline
         if (lat < 15.2 && lon < 78.7 && e >= 600) k = 7;
-        else if (lat >= 15.8 && lat <= 19.9 && lon >= 77.5 && lon <= 81.3 && !(lon < 78.2 && lat > 18.6)) k = 8;
-        else if (lon < 80.5 && lat >= (lon < 75 ? 16.0 : lon < 77.5 ? 17.4 : 18.4)) k = 9;
+        else if (inPoly(lon, lat, TELANGANA)) k = 8;
+        else if (lon < lerpPts(MAHA_E, lat) && lat >= lerpPts(MAHA_S, lon)) k = 9;
       }
       ids[i] = k;
     }
@@ -232,7 +238,7 @@ const CREG = CTX && (() => {
     LAND[k].rng = [r50(lo), Math.max(r50(lo) + 50, r50(hi))]; });
 })();
 const FACTS_EARLY = window.WG_FACTS || {};
-const factRange = k => { const f = FACTS_EARLY[LAND[k].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); return m ? m[1] + ' m' : null; };
+const factRange = k => { const f = FACTS_EARLY[LAND[k].n], m = f && /(?:mostly|about) ([\d,]+–[\d,]+) m/.exec(f.elev); return m ? m[1] + ' m' : null; };
 const rngTxt = k => factRange(k) || (LAND[k].rng ? `${LAND[k].rng[0].toLocaleString()}–${LAND[k].rng[1].toLocaleString()} m` : '');
 const landAt = (lat, lon) => { if (CREG && !inBox(lat, lon)) { if (!inCtx(lat, lon)) return 0; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return CREG.ids[r * CTX.w + c] || 0; } if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
 const palData = new Uint8Array(256), palTex = new THREE.DataTexture(palData, 32, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -423,7 +429,7 @@ window.WG_TILE = (key, n, data) => {
   const c = chunks.get(key); loading = Math.max(0, loading - 1);
   if (!c || c.dead) return;
   const [la, lo] = key.split('_').map(Number);
-  c.z = despike(b64i16(data), n, n); c.n = n;
+  c.z = despike(despike(b64i16(data), n, n), n, n); c.n = n;
   c.mesh = new THREE.Mesh(buildGeom(c.z, n, n, 1 / (n - 1)), terrainMat(true));
   c.mesh.position.set(toX(lo + 0.5), 0, toZ(la + 0.5)); c.mesh.frustumCulled = false;
   scene.add(c.mesh); c.script.remove(); rebuildOverlaysSoon(); status();
@@ -718,7 +724,8 @@ function crestSide(lat, lon) {
   const coast = westCoast(lat, lon);
   if (coast === null || lat < 8.1) return null;
   const crestAt = la => { const c0 = westCoast(la, lon); if (c0 === null) return null; let best = -1e9, cr = null, bestA = -1e9, crA = c0;
-    for (let x = c0; x <= Math.min(OV.east, c0 + 1.6); x += 0.01) { const e = elevAt(la, x); if (e > bestA) { bestA = e; crA = x; } if (landAt(la, x) === 1 && e > best) { best = e; cr = x; } }
+    for (let x = c0; x <= Math.min(OV.east, c0 + 1.6); x += 0.01) { const e = elevAt(la, x); if (e > bestA) { bestA = e; crA = x; } }
+    for (let x = c0; x <= crA; x += 0.01) if (elevAt(la, x) >= 0.85 * bestA) { cr = x; break; }
     return cr ?? crA; };
   const cs = [-0.12, 0, 0.12].map(d => crestAt(lat + d)).filter(v => v !== null).sort((a, b) => a - b), crest = cs[Math.floor(cs.length / 2)];
   const dk = (lon - crest) * 111 * Math.cos(lat * Math.PI / 180);
@@ -761,10 +768,10 @@ let cardLand = 0;
 const FACTS = window.WG_FACTS || {};
 function factFile(place) {
   if (!place || place.t !== 'region') return '';
-  const k = placeLand[place.n], f = k && FACTS[LAND[k].n]; if (!f) return '';
+  const k = placeLand[place.n], f = FACTS[place.n] || (k && FACTS[LAND[k].n]); if (!f) return '';
   const row = (h, v) => v ? `<dt>${h}</dt><dd>${esc(v)}</dd>` : '';
   const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
-  return `<div class="ffile"><div class="sec"><span>Fact file${LAND[k].n !== place.n ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
+  return `<div class="ffile"><div class="sec"><span>Fact file${k && LAND[k].n !== place.n ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
     + row('Area', f.area) + row('Height', f.elev) + row('States', f.states) + row('Rivers', f.rivers) + row('Rocks', f.rock) + row('Soils', f.soil) + row('Known for', f.highlight)
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
@@ -788,13 +795,13 @@ function openCard(o) {
     ${isRegion ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
-      <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ~450 m grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
+      <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
       <div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>
       ${st.sea === null ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
     ${side && !wet && !isRegion ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
-    <div class="sec"><span>Nearby</span></div>
+    ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
   if (!isRegion) sectionSvg(lat, lon);
@@ -853,7 +860,7 @@ function drawChart() {
   const X = d => L + d / prof.total * (w - L - R), Y = e => T + (1 - (e - lo) / (hi - lo)) * (h - T - B);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(Math.max(p.e, sea > 3 ? sea : p.e)).toFixed(1)).join('');
   let gain = 0; for (let i = 1; i < pts.length; i++) gain += Math.max(0, pts[i].e - pts[i - 1].e);
-  const ticks = [0, 0.5, 1].map(f => lo + (hi / 1.08 - lo) * f).map(e => Math.round(e / 100) * 100 || 0);
+  const span = hi / 1.08 - lo, stp = [100, 200, 250, 500, 1000, 2000, 2500, 5000].find(v => v * 2 >= span) || 5000, ticks = [0, 1, 2].map(i => Math.ceil(lo / stp) * stp + i * stp || 0).filter(e => e <= hi);
   svg.innerHTML = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2552d" stop-opacity=".45"/><stop offset="1" stop-color="#e2552d" stop-opacity=".05"/></linearGradient></defs>`
     + ticks.map(e => `<line x1="${L}" x2="${w - R}" y1="${Y(e)}" y2="${Y(e)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 6}" y="${Y(e) + 4}" text-anchor="end">${e.toLocaleString()} m</text>`).join('')
     + (sea > 3 || lo < 0 ? `<line x1="${L}" x2="${w - R}" y1="${Y(Math.max(0, S.sea))}" y2="${Y(Math.max(0, S.sea))}" stroke="#3fa9e0" stroke-dasharray="4 3"/>` : '')
@@ -999,7 +1006,7 @@ $('storyBtn').onclick = () => $('storyBox').hidden ? startStory() : endStory();
 $('storyEnd').onclick = () => { endStory(); flyTo(...HOME); };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapter(+b.dataset.i); };
 addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('input')) return;
+  if (e.target.closest && e.target.closest('input')) { if (e.key === 'Escape' && e.target.id === 'q') { if (e.target.value) { e.target.value = ''; renderList(); } else { e.target.blur(); closeCard(); } } return; }
   if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter(chap + (e.key.endsWith('Down') ? 1 : -1)); }
   else if (e.key === 'Escape') { if (!$('storyBox').hidden) endStory(); else closeCard(); }
   else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && (e.target.closest('[role=tab]') || e.target.closest('button,a') && e.key === ' '))) { if (nudge(e)) e.preventDefault(); }
@@ -1119,7 +1126,7 @@ let lastT = 0, hzPct = -1, regA = 1;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now;
-  { const want = inBox(toLat(controls.target.z), toLon(controls.target.x)) ? 0.16 : 1.2, mind = controls.minDistance; controls.minDistance = mind + (want - mind) * (1 - Math.exp(-2.5 * dt)); }
+  { const want = inBox(toLat(controls.target.z), toLon(controls.target.x)) ? (S.mode === 4 ? 0.3 : 0.16) : 1.2, mind = controls.minDistance; controls.minDistance = mind + (want - mind) * (1 - Math.exp(-2.5 * dt)); }
   if (anim) {
     const k = Math.min(1, (now - anim.t0) / anim.dur), e = k < .5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
     applyView(lerpView(anim.from, anim.to, e, true));
