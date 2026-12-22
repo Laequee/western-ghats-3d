@@ -13,6 +13,7 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 ## What you can do
 
 - **A curved Earth.** The map sits on the true curve of the Earth, with the rest of Asia and the Indian Ocean around it in NASA Blue Marble imagery. Zoom out and the horizon bends away into haze, as it does from orbit. Turn it off under Layers → Earth curve.
+- **Named rivers.** Twelve major rivers, from the Indus to the Kaveri, are labelled, searchable and open a card; search also knows older and other names (Bombay, Madras, Cauvery, Kanchenjunga).
 - **Fact files.** Every landform card carries a short fact file (area, height, states, rivers, rocks, soils, what it is known for and one surprising fact), each with its sources.
 - **All of India.** The detailed Western Ghats and Deccan sit inside a lighter terrain and satellite map of the whole country, with the Himalaya, the Northern Plains, the Thar and the Northeast. Areas outside India are muted. Press *All of India* in Layers to see it whole.
 - **Plateaus made plain.** The key groups landforms into plateaus (warm colours: raised, mostly flat land), mountains and plains, and opens with a real cross-section across south India that shows what a plateau is. Each plateau label gives its typical height, worked out from the terrain: Deccan, Maharashtra, Mysore, Telangana, Malwa, Bundelkhand, Baghelkhand, Chota Nagpur and Meghalaya.

@@ -38,7 +38,7 @@ const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >=
 const indiaAt = (lat, lon, notForeign) => { if (!CTX) return 1; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); const v = c < 0 || r < 0 || c >= CTX.w || r >= CTX.h ? 2 : CTX.mk[r * CTX.w + c]; return notForeign ? v !== 2 : v === 1; };
 
 const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, curve: true, haze: true, glow: false,
-  cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city']) };
+  cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city', 'river']) };
 const seaEff = () => Math.max(3, S.sea);
 const chunks = new Map();
 
@@ -141,7 +141,7 @@ const PLATEAU_POLYS = [
   [[[80.6, 23.3], [82.5, 23.3], [82.8, 24.2], [82.4, 24.9], [81.2, 25.0], [80.6, 24.3]], 12, 250],
   [[[82.6, 22.2], [84.3, 21.9], [86.0, 22.0], [87.4, 22.5], [87.6, 23.5], [86.9, 24.6], [85.6, 24.9], [84.0, 24.6], [83.2, 24.0], [82.6, 23.2]], 13, 200],
   [[[89.8, 25.1], [92.8, 25.1], [92.8, 26.1], [89.8, 26.1]], 14, 700]];
-const ARAVALLI = [[72.6, 24.0], [73.4, 24.0], [74.6, 25.3], [75.8, 26.8], [77.3, 28.4], [77.1, 28.7], [75.3, 27.2], [74.0, 25.9], [72.9, 24.6]];
+const ARAVALLI = [[72.6, 24.0], [73.4, 24.0], [74.6, 25.3], [75.8, 26.8], [77.3, 28.4], [77.1, 28.7], [75.3, 27.2], [74.0, 25.9], [72.75, 24.9], [72.5, 24.7]];
 const NE_HILLS = [[92.2, 22.0], [93.5, 21.9], [94.6, 23.5], [95.4, 25.0], [96.9, 27.2], [95.6, 27.4], [94.2, 26.3], [93.2, 25.7], [92.8, 25.0], [92.3, 24.0]];
 const EG_ODISHA = [[84.4, 19.0], [85.6, 19.8], [86.0, 20.6], [85.4, 21.6], [84.4, 21.2]];
 const THAR = [[69.5, 24.4], [72.0, 24.6], [73.6, 25.6], [74.6, 27.3], [75.2, 28.6], [74.6, 29.8], [73.0, 30.3], [71.0, 28.5], [69.5, 27.0]];
@@ -154,7 +154,7 @@ function ctxClass(lat, lon, e) {
   if (e >= 300 && inPoly(lon, lat, EG_ODISHA)) return 3;
   if (lat >= 26.8 && e >= 700) return 15;
   if (e < 600 && inPoly(lon, lat, THAR)) return 18;
-  if (e < 300 && lon >= 73.3 && (lat >= 24 || (lon >= 86.6 && lat >= 21.5))) return 19;
+  if (e < 300 && lon >= 73.3 && (lat >= 24 || (lon >= 86.6 && lat >= 21.5)) && (lon < 89.7 || lat >= 25.9) && !inPoly(lon, lat, NE_HILLS)) return 19;
   if (e < 150 && lat >= 19 && lat < 22.5 && lon >= 84.4 && lon <= 87.6) return 5;
   return 0;
 }
@@ -203,11 +203,14 @@ const REG = (() => {
     if (lat < SOUTH && firstWG > 0) for (let c = 0; c < firstWG; c++) { const i = r * w + c; if (z[i] > 3 && !ids[i]) ids[i] = 4; }
   }
   // tidy speckle: a cell joins a clear majority of its 3x3 neighbourhood
-  const out = Uint8Array.from(ids), cnt = new Uint8Array(32);
-  for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
-    if (z[r * w + c] <= 3) continue; cnt.fill(0);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cnt[ids[(r + a) * w + c + b]]++;
-    for (let k = 0; k < LAND.length; k++) if (cnt[k] >= 6 && k !== ids[r * w + c]) { out[r * w + c] = k; break; }
+  let out = Uint8Array.from(ids); const cnt = new Uint8Array(32);
+  for (let pass = 0; pass < 3; pass++) {
+    const src = out; out = Uint8Array.from(src);
+    for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
+      if (z[r * w + c] <= 3) continue; cnt.fill(0);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cnt[src[(r + a) * w + c + b]]++;
+      for (let k = 0; k < LAND.length; k++) if (cnt[k] >= (pass ? 5 : 6) && k !== src[r * w + c]) { out[r * w + c] = k; break; }
+    }
   }
   const px = new Uint8Array(w * h * 4);
   for (let i = 0; i < w * h; i++) { px[i * 4] = out[i]; px[i * 4 + 1] = indiaAt(OV.north - Math.floor(i / w) * st, OV.west + (i % w) * st, true) ? 255 : 0; }
@@ -322,7 +325,7 @@ function terrainMat(front, sat) {
             float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
             float fa = ra>0.?rfam(ra):0., fb = rb>0.?rfam(rb):0., fc = rc>0.?rfam(rc):0., fd = rd>0.?rfam(rd):0.;
             float fmn = min(min(fa>0.?fa:99.,fb>0.?fb:99.),min(fc>0.?fc:99.,fd>0.?fd:99.)), fmx = max(max(fa,fb),max(fc,fd));
-            float ew = clamp(max(fwidth(g.x), fwidth(g.y))*3., 0., 1.);   // fade cell-sized edges when zoomed in
+            float ew = smoothstep(0.25, 0.7, max(fwidth(g.x), fwidth(g.y)));   // fade cell-sized edges when zoomed in
             if(fmn<99. && fmx>fmn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA*ew);
             else if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.3*uRegA*uRegA*ew);
           }
@@ -493,7 +496,7 @@ function status() {
 const CAT = {
   region: { n: 'Regions', one: 'Region', c: '#ffffff' }, peak: { n: 'Peaks', one: 'Peak', c: '#e2552d' }, pass: { n: 'Passes & gaps', one: 'Pass or gap', c: '#f2c14e' },
   hill: { n: 'Hill stations', one: 'Hill station', c: '#9be07a' }, falls: { n: 'Waterfalls', one: 'Waterfall', c: '#5cc8ff' }, dam: { n: 'Dams & reservoirs', one: 'Dam', c: '#2f8fd6' },
-  heritage: { n: 'Parks & heritage', one: 'Park or heritage site', c: '#c88cf0' }, city: { n: 'Cities', one: 'City', c: '#ffffff' }
+  heritage: { n: 'Parks & heritage', one: 'Park or heritage site', c: '#c88cf0' }, city: { n: 'Cities', one: 'City', c: '#ffffff' }, river: { n: 'Rivers', one: 'River', c: '#3fa9e0' }
 };
 const PLACES = window.WG_PLACES.filter(p => CAT[p.t] && inCtx(p.lat, p.lon));
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -806,10 +809,10 @@ function openCard(o) {
     ${isRegion ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
-      <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
-      <div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
-      <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>
-      ${st.sea === null ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
+      <div><strong>${wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
+      ${wet ? '' : `<div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
+      <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
+      ${st.sea === null || wet ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
     ${side && !wet && !isRegion ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
@@ -1039,7 +1042,7 @@ document.querySelector('.tabs').addEventListener('keydown', e => {   // arrow ke
 });
 $('cats').innerHTML = Object.entries(CAT).map(([k, c]) => `<button class="chip" data-k="${k}" aria-pressed="true" style="--c:${c.c}"><i></i>${c.n}</button>`).join('');
 $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S.cats.has(k) ? S.cats.delete(k) : S.cats.add(k); b.setAttribute('aria-pressed', S.cats.has(k)); renderList(); };
-const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'city', 'region'];
+const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city', 'region'];
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
   const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q)));
