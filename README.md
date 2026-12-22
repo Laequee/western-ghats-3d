@@ -4,9 +4,11 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 
 **Live:** https://laequee.github.io/western-ghats-3d/
 
-![Story mode: the Konkan with the sea raised 100 m](docs/story.png)
+![Satellite view: the monsoon chapter](docs/satellite.png)
 
 ## What you can do
+
+- **Satellite view.** A cloud-free Sentinel-2 mosaic draped on the 3D terrain. It is the default view, with sharper imagery (~170 m) streaming in as you zoom. The monsoon story chapter uses it to show green windward forest against the dry rain-shadow plateau.
 
 - **Tap anything.** Every peak, pass, waterfall, dam, park and city opens an infographic card with a short note, a live west–east cross-section through that point, and stats measured from the terrain:
   - elevation
@@ -16,9 +18,12 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
   - which side of the Ghats crest the point drains to
 
   Tap empty terrain to get the same card for any spot.
-- **Read the story.** Scroll through 13 chapters. The camera flies along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
+- **Read the story.** Scroll through 13 chapters. The camera is scrubbed by your scroll position: it holds still while you read, then glides to the next view as the next chapter comes in, with the sea level blending between chapters too. The tour runs along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
 - **Explore freely:**
   - Zoom towards the cursor; double-click to fly in.
+  - Long flights arc out and back in (zoom out, travel, zoom in), so you never lose your place.
+  - Fly with the keyboard: `W` `A` `S` `D` or arrows to move, `Q` `E` to turn, `R` `F` to tilt, `+` `-` to zoom.
+  - The camera never dips into the terrain.
   - Detail tiles (~450 m) stream in as you zoom.
   - Vertical exaggeration lowers itself automatically close up.
   - Colour by elevation, slope, plain relief or contours.
@@ -51,6 +56,7 @@ start index.html        # or open / xdg-open
 | `data/overview.js` | 0.02° (~2.2 km) elevation grid for the whole area |
 | `data/t_<lat>_<lon>.js` | 157 detail tiles, 1°×1° at 0.004° (~450 m) |
 | `data/overlay.js` | Rivers, lakes and state boundaries |
+| `data/sat_overview.js`, `data/s_<lat>_<lon>.js` | Satellite imagery: one overview and 157 detail textures, as JPEG data URLs |
 | `tools/` | Scripts that rebuild the data, plus a click-through UI test |
 
 ## Contributing
@@ -75,7 +81,14 @@ cd ..
 python tools/build_data.py .                # writes data/overview.js, data/overlay.js, data/t_*.js
 ```
 
-To widen or move the area, change `W, E, S, N` at the top of both scripts.
+Satellite imagery (after the terrain build, since it reads the tile list from `data/overview.js`):
+
+```
+python tools/fetch_sat.py sat10              # ~1,575 Sentinel-2 cloudless tiles, ~19 MB
+python tools/build_sat.py sat10 data         # writes data/sat_overview.js, data/s_*.js
+```
+
+To widen or move the area, change `W, E, S, N` at the top of all four scripts.
 
 UI test (needs `pip install playwright` and Chrome): serve the folder with `python -m http.server`, then run `python tools/ui_test.py http://127.0.0.1:8000/index.html out/`.
 
@@ -88,9 +101,18 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 ## Data and credits
 
 - **Elevation:** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen / Tilezen). Sources include SRTM (NASA, USGS), GMTED2010 and ETOPO1; see [the full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- **Satellite imagery:** [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0. The 2016 mosaic is used because later years carry a non-commercial licence.
 - **Rivers, lakes, state lines:** [Natural Earth](https://www.naturalearthdata.com/), public domain.
 - **3D:** [three.js](https://threejs.org/) r128 (MIT).
 - **Fonts:** Archivo and Inter from Google Fonts (OFL).
+
+## Inspiration
+
+- Google Earth: keyboard flying, and keeping the camera above the ground.
+- Mapbox GL `flyTo`, after van Wijk & Nuij's *Smooth and efficient zooming and panning* (2003): the zoom-out-and-in flight arc.
+- Scroll-scrubbed product pages and the Mapbox storytelling template: chapters that drive the camera.
+
+Why not Google satellite imagery? The Google Maps Platform terms do not allow tiles to be downloaded, cached or used outside Google's own map services, which a bundled open-source project would need.
 
 ## Licence
 

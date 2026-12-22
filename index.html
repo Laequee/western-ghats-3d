@@ -39,12 +39,14 @@ canvas{display:block}
 .lb.region.sel{color:#ffd7b8}
 @keyframes pulse{from{transform:scale(.6);opacity:1}to{transform:scale(2.4);opacity:0}}
 .float{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
-#read{left:12px;bottom:12px;padding:8px 12px;font-size:13px;min-width:200px;pointer-events:none;border-radius:8px}
+#read{left:12px;bottom:44px;padding:8px 12px;font-size:13px;min-width:200px;pointer-events:none;border-radius:8px}
 #read strong{font:700 20px/1.1 Archivo,sans-serif;display:block}
 #status{right:62px;top:12px;padding:4px 10px;font-size:13px;color:var(--mute);border-radius:6px}
 #compass{position:absolute;right:12px;top:12px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--panel);display:grid;place-items:center}
 #compass svg{width:26px;height:26px;transition:none}
-#mini{position:absolute;right:12px;bottom:12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#0b2f47;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#attrib{position:absolute;right:12px;bottom:6px;font-size:13px;color:#fff;text-shadow:0 1px 2px #000;max-width:calc(100% - 24px);text-align:right;line-height:1.3}
+#attrib a{color:inherit}
+#mini{position:absolute;right:12px;bottom:44px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#0b2f47;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute);background:var(--bg)}
 #hint{left:50%;top:12px;transform:translateX(-50%);padding:6px 12px;font-size:14px;border-radius:20px;white-space:nowrap}
 /* place card */
@@ -78,6 +80,8 @@ canvas{display:block}
 #storyBox .n{font:700 13px Archivo,sans-serif;color:var(--acc);margin-bottom:4px}
 #storyBox .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;background:var(--panel);z-index:1;border-bottom:1px solid var(--line)}
 #storyBox .bar span{font-size:13px;color:var(--mute)}
+#storyProgBg{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--line)}
+#storyProg{display:block;height:3px;width:0;background:var(--acc)}
 #rail{position:absolute;top:50%;transform:translateY(-50%);left:400px;display:flex;flex-direction:column;gap:8px;padding:8px 6px;border-radius:20px}
 #rail button{width:12px;height:12px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.55);border:1.5px solid rgba(0,0,0,.4)}
 #rail button[aria-current=true]{background:var(--acc);transform:scale(1.35)}
@@ -156,6 +160,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <div id="status" class="float" hidden></div>
     <button id="compass" title="Turn to north-up" aria-label="Turn the view to north-up"><svg viewBox="-12 -12 24 24"><path d="M0-10 5 3 0 0-5 3Z" fill="#e2552d"/><path d="M0 10 5 3 0 0-5 3Z" fill="currentColor" opacity=".45"/></svg></button>
     <canvas id="mini" title="Click to fly there"></canvas>
+    <div id="attrib" hidden>Imagery: <a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)</div>
     <div id="hint" class="float" hidden>Use two fingers to move the map</div>
     <div id="prof" class="float" hidden>
       <div class="row"><span id="profHead"></span><button id="profClear">Clear</button></div>
@@ -163,7 +168,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     </div>
     <article id="card" class="float" hidden aria-live="polite"></article>
     <div id="storyBox" class="float" hidden>
-      <div class="bar"><span id="storyPos"></span><button id="storyEnd">Skip to explore</button></div>
+      <div class="bar"><span id="storyPos"></span><button id="storyEnd">Skip to explore</button><i id="storyProgBg"><i id="storyProg"></i></i></div>
       <div id="chapters"></div>
     </div>
     <nav id="rail" hidden aria-label="Story chapters"></nav>
@@ -189,7 +194,8 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
       <section>
         <h2>Colour by</h2>
         <div class="seg" id="modes">
-          <button data-m="0" aria-pressed="true">Elevation</button>
+          <button data-m="4" aria-pressed="true">Satellite</button>
+          <button data-m="0" aria-pressed="false">Elevation</button>
           <button data-m="1" aria-pressed="false">Slope</button>
           <button data-m="2" aria-pressed="false">Shaded relief</button>
           <button data-m="3" aria-pressed="false">Elevation + contours</button>
@@ -235,14 +241,15 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
         <div><strong>~66 Ma</strong>age of the Deccan Traps lava flows</div>
         <div><strong>2012</strong>UNESCO World Heritage listing</div>
       </section>
-      <p class="note">Mouse: drag to orbit, right-drag to pan, scroll to zoom towards the cursor, double-click to fly in. Touch: two fingers move and zoom the map. Keys in the story: <kbd>↑</kbd> <kbd>↓</kbd>.</p>
-      <p class="note">Terrain: AWS Terrain Tiles (SRTM and other sources, zoom 9), resampled to a 0.02° overview and 0.004° detail tiles. Rivers, lakes and state lines: Natural Earth 1:10m. Displayed summits read slightly lower than surveyed heights. Card stats are measured live from this terrain.</p>
+      <p class="note">Mouse: drag to orbit, right-drag to pan, scroll to zoom towards the cursor, double-click to fly in. Touch: two fingers move and zoom the map. Keys: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to move, <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>R</kbd> <kbd>F</kbd> to tilt, <kbd>+</kbd> <kbd>−</kbd> to zoom; in the story, <kbd>↑</kbd> <kbd>↓</kbd> change chapter.</p>
+      <p class="note">Terrain: AWS Terrain Tiles (SRTM and other sources, zoom 9), resampled to a 0.02° overview and 0.004° detail tiles. Rivers, lakes and state lines: Natural Earth 1:10m. Imagery: Sentinel-2 cloudless 2016 by EOX IT Services GmbH, CC BY 4.0 (contains modified Copernicus Sentinel data 2016). Displayed summits read slightly lower than surveyed heights. Card stats are measured live from this terrain.</p>
       <p class="note"><a href="https://github.com/Laequee/western-ghats-3d">Source code and data on GitHub</a></p>
     </div>
   </aside>
 </main>
 <script src="data/overview.js"></script>
 <script src="data/overlay.js"></script>
+<script src="data/sat_overview.js"></script>
 <script src="data/places.js"></script>
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

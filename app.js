@@ -63,26 +63,36 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xdfe9ef, 20, 80);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 120);
 const controls = new THREE.OrbitControls(camera, cv);
-controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarAngle = Math.PI * 0.48;
+controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxPolarAngle = Math.PI * 0.48;
 controls.minDistance = 0.12; controls.maxDistance = 40; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
 controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to cursor)
 
 const U = { uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
   uBox: { value: new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south)) } };
-function terrainMat(front) {
+// satellite imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), baked into data/ as JPEG data URLs
+const satLoader = new THREE.TextureLoader();
+function makeSatTex(url, onload) {
+  const t = satLoader.load(url, onload); t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+}
+const OV_SATBOX = new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south));
+const ovSat = window.WG_SAT_OV ? makeSatTex(window.WG_SAT_OV, tex => { try { mbase.getContext('2d').drawImage(tex.image, 0, 0, mbase.width, mbase.height); } catch (e) { } }) : null;
+function terrainMat(front, sat) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, polygonOffset: front, polygonOffsetFactor: front ? -1 : 0, polygonOffsetUnits: front ? -4 : 0 });
+  m.userData.u = sat || { uSat: { value: ovSat }, uSatBox: { value: OV_SATBOX } };
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U);
+    Object.assign(sh.uniforms, U, m.userData.u);
     sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;varying float vElev;varying float vSlope;varying vec2 vW;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS,1.,-grad.y*uS));')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, max(elev,uSea)*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz;');
-    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;varying float vElev;varying float vSlope;varying vec2 vW;\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;varying float vElev;varying float vSlope;varying vec2 vW;\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
         vec3 col = rampE(vElev);
         if(uMode==1) col = rampS(vSlope);
         if(uMode==2) col = vec3(0.80,0.79,0.76);
-        if(vElev<=uSea){ col = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); }
+        if(uMode==4){ vec2 st = vec2((vW.x-uSatBox.x)/(uSatBox.y-uSatBox.x), (vW.y-uSatBox.z)/(uSatBox.w-uSatBox.z)); col = texture2D(uSat, st).rgb*1.3; }
+        if(uMode==4 && uSea<3.5){ }
+        else if(vElev<=uSea){ vec3 w = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); col = uMode==4 && vElev>3. ? mix(col, w, 0.78) : w; }
         else if(uMode==3){
           float t = vElev/100.; float d = abs(fract(t+0.5)-0.5)/max(fwidth(t),1e-4);
           float major = 1.-step(0.5, abs(mod(floor(t+0.5),5.)));
@@ -92,7 +102,7 @@ function terrainMat(front) {
   };
   return m;
 }
-const ovMat = terrainMat(false), dtMat = terrainMat(true);
+const ovMat = terrainMat(false);
 
 function buildGeom(z, w, h, stepDeg) {
   const g = new THREE.PlaneGeometry(stepDeg * (w - 1) * COSL, stepDeg * (h - 1), w - 1, h - 1);
@@ -161,7 +171,7 @@ window.WG_TILE = (key, n, data) => {
   if (!c || c.dead) return;
   const [la, lo] = key.split('_').map(Number);
   c.z = b64i16(data); c.n = n;
-  c.mesh = new THREE.Mesh(buildGeom(c.z, n, n, 1 / (n - 1)), dtMat);
+  c.mesh = new THREE.Mesh(buildGeom(c.z, n, n, 1 / (n - 1)), terrainMat(true));
   c.mesh.position.set(toX(lo + 0.5), 0, toZ(la + 0.5)); c.mesh.frustumCulled = false;
   scene.add(c.mesh); c.script.remove(); rebuildOverlaysSoon(); status();
 };
@@ -170,9 +180,22 @@ function loadChunk(key) {
   s.onerror = () => { loading = Math.max(0, loading - 1); chunks.delete(key); };
   chunks.set(key, { script: s }); loading++; document.body.appendChild(s);
 }
+let satLoading = 0;
+window.WG_SAT = (key, url) => {
+  satLoading = Math.max(0, satLoading - 1);
+  const c = chunks.get(key); if (!c || !c.mesh) return;
+  const [la, lo] = key.split('_').map(Number);
+  c.sat = makeSatTex(url, () => { if (!c.mesh) return; const u = c.mesh.material.userData.u; u.uSat.value = c.sat; u.uSatBox.value = new THREE.Vector4(toX(lo), toX(lo + 1), toZ(la + 1), toZ(la)); });
+  if (c.satScript) c.satScript.remove();
+};
+function loadSat(key, c) {
+  const s = document.createElement('script'); s.src = `data/s_${key}.js`;
+  s.onerror = () => { satLoading = Math.max(0, satLoading - 1); };
+  c.satScript = s; c.satReq = true; satLoading++; document.body.appendChild(s);
+}
 function dropChunk(key) {
   const c = chunks.get(key); if (!c) return;
-  if (c.mesh) { scene.remove(c.mesh); c.mesh.geometry.dispose(); } else c.dead = true;
+  if (c.mesh) { scene.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh.material.dispose(); if (c.sat) c.sat.dispose(); c.mesh = null; } else c.dead = true;
   chunks.delete(key);
 }
 function manageChunks() {
@@ -185,6 +208,7 @@ function manageChunks() {
   const keep = new Set(want.map(w => w[1])); let changed = false;
   for (const k of [...chunks.keys()]) if (!keep.has(k) && (chunks.size > 18 || dist >= 6)) { dropChunk(k); changed = true; }
   for (const [, k] of want) if (!chunks.has(k) && loading < 3) loadChunk(k);
+  if (S.mode === 4) for (const [, k] of want) { const c = chunks.get(k); if (c && c.mesh && !c.satReq && satLoading < 2) loadSat(k, c); }
   if (changed) rebuildOverlaysSoon();
   status();
 }
@@ -245,11 +269,45 @@ function camFor(lat, lon, dist, az, pitch) {
   const t = new THREE.Vector3(toX(lon), Math.max(0, elevAt(lat, lon)) * M2U * ex, toZ(lat)), a = az * Math.PI / 180, p = pitch * Math.PI / 180;
   return { t, c: t.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p)).multiplyScalar(dist)) };
 }
+// A view is {lat, lon, d, az, pitch}. Flights interpolate views, not raw positions, and arc out
+// on long hops: zoom out, travel, zoom in (after Mapbox flyTo / van Wijk & Nuij smooth zooming).
+let goal = null, storyFollow = false;
+const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
+function getView() { const c = camState(), t = controls.target; return { lat: toLat(t.z), lon: toLon(t.x), d: c.d, az: c.az, pitch: c.pitch }; }
+function applyView(v) { const r = camFor(v.lat, v.lon, v.d, v.az, v.pitch); controls.target.copy(r.t); camera.position.copy(r.c); }
+function lerpView(a, b, t, arc) {
+  const span = Math.hypot(b.lat - a.lat, (b.lon - a.lon) * COSL), tp = 0.5 - 0.5 * Math.cos(Math.PI * t), bump = Math.sin(Math.PI * t);
+  let d = Math.exp(Math.log(a.d) + (Math.log(b.d) - Math.log(a.d)) * t);
+  const lift = arc ? Math.max(0, span * 0.9 - Math.min(a.d, b.d) * 0.3) : 0;
+  d += lift * bump;
+  return { lat: a.lat + (b.lat - a.lat) * tp, lon: a.lon + (b.lon - a.lon) * tp, d, az: a.az + angDiff(a.az, b.az) * t,
+    pitch: Math.min(80, a.pitch + (b.pitch - a.pitch) * t + (lift > 0 ? Math.min(14, lift * 6) * bump : 0)) };
+}
 function flyTo(lat, lon, dist, az = 200, pitch = 42, instant = false) {
-  const to = camFor(lat, lon, dist, az, pitch); zoomVel = 0;
-  if (instant || reduced.matches) { anim = null; controls.target.copy(to.t); camera.position.copy(to.c); return; }
-  const span = camera.position.distanceTo(to.c);
-  anim = { from: { t: controls.target.clone(), c: camera.position.clone() }, to, t0: performance.now(), dur: Math.min(2600, 1100 + span * 90) };
+  zoomVel = 0; goal = null; storyFollow = false;
+  const to = { lat, lon, d: dist, az, pitch };
+  if (instant || reduced.matches) { anim = null; applyView(to); return; }
+  const from = getView(), span = Math.hypot(lat - from.lat, (lon - from.lon) * COSL);
+  anim = { from, to, t0: performance.now(), dur: Math.min(3400, 900 + span * 240 + Math.abs(Math.log(dist / from.d)) * 260 + Math.abs(angDiff(from.az, az)) * 3) };
+}
+function approachGoal() {
+  const v = getView(), f = reduced.matches ? 1 : 0.085, g = goal;
+  const nv = { lat: v.lat + (g.lat - v.lat) * f, lon: v.lon + (g.lon - v.lon) * f, d: Math.exp(Math.log(v.d) + (Math.log(g.d) - Math.log(v.d)) * f), az: v.az + angDiff(v.az, g.az) * f, pitch: v.pitch + (g.pitch - v.pitch) * f };
+  applyView(nv);
+  if (!storyFollow && Math.abs(g.lat - nv.lat) + Math.abs(g.lon - nv.lon) < 2e-4 && Math.abs(Math.log(g.d / nv.d)) < 2e-3 && Math.abs(angDiff(nv.az, g.az)) < 0.1 && Math.abs(g.pitch - nv.pitch) < 0.1) goal = null;
+}
+// keyboard flying (Google Earth style): arrows/WASD move, Q/E turn, R/F tilt, +/- zoom
+function nudge(e) {
+  const g = goal ? { ...goal } : getView(), b = (g.az + 180) * Math.PI / 180, st = g.d * 0.07, k = e.key.toLowerCase();
+  const mv = (ang, dist) => { g.lat += Math.cos(ang) * dist; g.lon += Math.sin(ang) * dist / COSL; };
+  if (k === 'arrowup' || k === 'w') mv(b, st); else if (k === 'arrowdown' || k === 's') mv(b, -st);
+  else if (k === 'arrowleft' || k === 'a') mv(b - Math.PI / 2, st); else if (k === 'arrowright' || k === 'd') mv(b + Math.PI / 2, st);
+  else if (k === 'q') g.az -= 7; else if (k === 'e') g.az += 7;
+  else if (k === 'r') g.pitch = Math.min(84, g.pitch + 5); else if (k === 'f') g.pitch = Math.max(8, g.pitch - 5);
+  else if (k === '+' || k === '=') g.d = Math.max(controls.minDistance, g.d * 0.82); else if (k === '-' || k === '_') g.d = Math.min(controls.maxDistance, g.d / 0.82);
+  else return false;
+  g.lat = Math.min(OV.north, Math.max(OV.south, g.lat)); g.lon = Math.min(OV.east, Math.max(OV.west, g.lon));
+  goal = g; anim = null; storyFollow = false; return true;
 }
 const HOME = [15.1, 78.3, 17, 205, 52];
 const placeDist = p => p.t === 'region' ? 4 : p.t === 'city' ? 1.6 : 1.1;
@@ -258,7 +316,7 @@ const placeDist = p => p.t === 'region' ? 4 : p.t === 'city' ? 1.6 : 1.1;
 let zoomVel = 0, zoomAnchor = null;
 stage.addEventListener('wheel', e => {
   if (e.target !== cv && !labelsEl.contains(e.target)) return;
-  e.preventDefault(); e.stopPropagation(); anim = null;
+  e.preventDefault(); e.stopPropagation(); anim = null; goal = null; storyFollow = false;
   const hit = pick(e);
   zoomAnchor = hit ? new THREE.Vector3(toX(hit.lon), yAt(hit.lat, hit.lon), toZ(hit.lat)) : controls.target.clone();
   zoomVel += Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 100) * 0.16;
@@ -481,7 +539,7 @@ function showRead(lat, lon, extra) {
 let hoverQ = null, down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hoverQ = e; });
 cv.addEventListener('pointerleave', () => { hoverQ = null; $('read').hidden = true; });
-cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; anim = null; });
+cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; anim = null; goal = null; storyFollow = false; });
 cv.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
   const ll = pick(e); if (!ll) return;
@@ -531,16 +589,25 @@ function applyChapter(i) {
   document.querySelectorAll('#chapters section').forEach(s => s.classList.toggle('on', +s.dataset.i === i));
   document.querySelectorAll('#rail button').forEach(b => b.setAttribute('aria-current', +b.dataset.i === i));
   $('storyPos').textContent = `Chapter ${i + 1} of ${STORY.length}`;
-  setMode(c.mode ?? saved.mode); setSea(c.sea ?? saved.sea); setGlow(!!c.glow);
+  setMode(c.mode ?? saved.mode); setGlow(!!c.glow);
   highlight = new Set(c.hl || []);
-  flyTo(...c.v);
 }
+const chapView = c => ({ lat: c.v[0], lon: c.v[1], d: c.v[2], az: c.v[3], pitch: c.v[4] });
+// The camera is scrubbed by the scroll position (Apple-style): it holds still while a chapter is
+// being read and travels between chapters as the next one scrolls in. The sea level scrubs too.
 function storyScroll() {
-  const box = $('storyBox'), mid = box.scrollTop + box.clientHeight / 2; let best = 0, bd = 1e9;
-  box.querySelectorAll('#chapters section').forEach((s, i) => { const d = Math.abs(s.offsetTop + s.offsetHeight / 2 - mid); if (d < bd) { bd = d; best = i; } });
-  if (box.scrollTop < 8) best = 0;
-  else if (box.scrollTop + box.clientHeight >= box.scrollHeight - 8) best = STORY.length - 1;
-  applyChapter(best);
+  const box = $('storyBox'), cs = [...box.querySelectorAll('#chapters section')].map(s => s.offsetTop + s.offsetHeight / 2), last = STORY.length - 1;
+  const mid = box.scrollTop + box.clientHeight / 2;
+  let i = 0, t = 0;
+  if (box.scrollTop < 8 || mid <= cs[0]) i = 0;
+  else if (box.scrollTop + box.clientHeight >= box.scrollHeight - 8 || mid >= cs[last]) i = last;
+  else { while (i < last - 1 && mid > cs[i + 1]) i++; t = (mid - cs[i]) / (cs[i + 1] - cs[i]); }
+  const raw = Math.min(1, Math.max(0, (t - 0.2) / 0.6)), k = raw * raw * (3 - 2 * raw), j = Math.min(i + 1, last);
+  applyChapter(k < 0.5 ? i : j);
+  const sa = STORY[i].sea ?? saved.sea, sb = STORY[j].sea ?? saved.sea, sea = Math.round(sa + (sb - sa) * k);
+  if (sea !== S.sea) setSea(sea);
+  goal = lerpView(chapView(STORY[i]), chapView(STORY[j]), k, true); storyFollow = true; anim = null;
+  $('storyProg').style.width = ((i + k) / last * 100).toFixed(1) + '%';
 }
 function goChapter(i) {
   const s = $('chapters').children[Math.max(0, Math.min(STORY.length - 1, i))]; if (!s) return;
@@ -557,7 +624,7 @@ function startStory() {
 function endStory() {
   if ($('storyBox').hidden) return;
   $('storyBox').hidden = true; $('rail').hidden = true; $('storyBtn').textContent = 'Read the story';
-  highlight = new Set(); setGlow(false); if (saved) { setMode(saved.mode); setSea(saved.sea); }
+  highlight = new Set(); setGlow(false); goal = null; storyFollow = false; if (saved) { setMode(saved.mode); setSea(saved.sea); }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
 }
 let storyRaf = 0;
@@ -569,6 +636,7 @@ addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) return;
   if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter(chap + (e.key.endsWith('Down') ? 1 : -1)); }
   else if (e.key === 'Escape') { if (!$('storyBox').hidden) endStory(); else closeCard(); }
+  else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && e.target.closest('button,a,[role=tab]') && e.key === ' ')) { if (nudge(e)) e.preventDefault(); }
 });
 
 // ================= side panel =================
@@ -594,9 +662,10 @@ const legends = [
   () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div>`,
   () => `<div class="ramp" style="background:${cssRamp(SLOPE, 35)}"></div><div class="ticks"><span>Flat</span><span>10°</span><span>20°</span><span>35°+</span></div>`,
   () => `<p class="note">Shading only, lit by the sun sliders below. Turn the sun low to bring out small ridges.</p>`,
-  () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div><p class="note">Thin lines every 100 m, bold every 500 m.</p>`
+  () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div><p class="note">Thin lines every 100 m, bold every 500 m.</p>`,
+  () => `<p class="note">Cloud-free Sentinel-2 mosaic, true colour, draped on the terrain. Sharper imagery (~170 m) streams in as you zoom. Note the green, forested windward slopes against the drier plateau in their rain shadow.</p>`
 ];
-function setMode(m) { S.mode = m; U.uMode.value = m; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
+function setMode(m) { S.mode = m; U.uMode.value = m; $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
 function setSea(v) { S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
 const tog = (id, key, fn) => $(id).onclick = () => { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); fn && fn(); };
@@ -643,13 +712,17 @@ let lastChunk = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   if (anim) {
-    let k = Math.min(1, (now - anim.t0) / anim.dur); k = k < .5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
-    controls.target.lerpVectors(anim.from.t, anim.to.t, k); camera.position.lerpVectors(anim.from.c, anim.to.c, k);
+    const k = Math.min(1, (now - anim.t0) / anim.dur), e = k < .5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
+    applyView(lerpView(anim.from, anim.to, e, true));
     if (k >= 1) anim = null;
-  }
+  } else if (goal) approachGoal();
   applyZoom();
   updateOffset();
   controls.update();
+  { // never let the camera dip into the terrain
+    const cl = toLat(camera.position.z), cn = toLon(camera.position.x);
+    if (inBox(cl, cn)) { const gy = yAt(cl, cn) + 0.012; if (camera.position.y < gy) camera.position.y = gy; }
+  }
   const dist = camera.position.distanceTo(controls.target);
   if (S.autoEx) { const ae = autoExag(dist); setExag(ae); $('exag').value = ae; }
   scene.fog.near = S.haze ? dist * 1.1 : 1e4; scene.fog.far = S.haze ? dist * 4.2 + 6 : 2e4;
@@ -665,7 +738,7 @@ function fromHash(instant) {
 }
 addEventListener('hashchange', () => fromHash(false));
 $('exagOut').textContent = 'auto 18×'; $('seaOut').textContent = '0 m';
-setSun(); setMode(0); setHaze(); setTouchMode(); renderList(); buildOverlays(); resize();
+setSun(); setMode(ovSat ? 4 : 0); setHaze(); setTouchMode(); renderList(); buildOverlays(); resize();
 flyTo(...HOME, true);
 requestAnimationFrame(loop);
 $('load').remove();
