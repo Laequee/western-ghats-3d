@@ -6,7 +6,7 @@
 <title>Western Ghats and Deccan in 3D</title>
 <meta name="claude:search" content="An interactive 3D terrain atlas of peninsular India's Western Ghats, Deccan Plateau and Eastern Ghats, built from real elevation data. Tap any peak, pass, waterfall, dam or spot on the terrain for an infographic card with a live west–east cross-section and measured stats, or scroll through a story that flies the camera along the range. Also has slope and contour views, rivers, a cross-section tool and a mini-map, like a physical relief atlas or GIS viewer.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M0 14 5 5l3 4 2-3 6 8z%22 fill=%22%23e2552d%22/%3E%3C/svg%3E">
-<meta name="description" content="Interactive 3D terrain atlas of the Western Ghats and the Deccan Plateau, from real elevation data.">
+<meta name="description" content="Interactive 3D atlas of India's landforms on a curved Earth: the Western Ghats, the Deccan and the other plateaus, the Himalaya and the plains, from real elevation and satellite data.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,700;0,800;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -24,6 +24,9 @@ main{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 3
 #stage.pick{cursor:crosshair}
 canvas{display:block}
 #gl{width:100%;height:100%}
+#stage.pick #labels .lb{pointer-events:none}
+.skip{position:absolute;left:-9999px;top:8px;z-index:50;background:var(--bg);padding:8px 12px;border-radius:8px}
+.skip:focus{left:8px}
 #labels{position:absolute;inset:0;pointer-events:none;z-index:0}
 .lb{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 13px/1.2 Inter,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.75);padding:4px 4px 9px;pointer-events:auto;cursor:pointer}
 .lb:hover{color:#ffe7c2}
@@ -187,9 +190,10 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 </style>
 </head>
 <body>
+<a class="skip" href="#q">Skip to search and place list</a>
 <header>
   <h1>Western Ghats and the Deccan in 3D</h1>
-  <p>A 1,600 km scarp along the Arabian Sea, and behind it a plateau that tilts east. Tap anything on the map to learn about it.</p>
+  <p>A 1,600 km scarp along the Arabian Sea, the plateau behind it, and the rest of India's landforms around them. Tap anything on the map to learn about it.</p>
   <div class="row"><button id="storyBtn" class="primary" style="flex:none;white-space:nowrap"><span class="sl">Read the story</span><span class="ss">Story</span></button></div>
 </header>
 <main>

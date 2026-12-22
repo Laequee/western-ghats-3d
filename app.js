@@ -15,10 +15,22 @@ const toX = lon => (lon - LON0) * COSL, toZ = lat => -(lat - LAT0);
 const toLon = x => x / COSL + LON0, toLat = z => -z + LAT0;
 const inBox = (lat, lon) => lat <= OV.north && lat >= OV.south && lon >= OV.west && lon <= OV.east;
 const b64i16 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); };
-OV.zz = b64i16(OV.z);
+// The elevation source has a few one-cell spikes and pits, mostly at reservoirs. Clamp any cell
+// that sits far above (400 m) or below (200 m) the median of its 3x3 neighbours.
+function despike(z, w, h) {
+  const nb = new Int16Array(8);
+  for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
+    const i = r * w + c; let k = 0;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (dr || dc) nb[k++] = z[i + dr * w + dc];
+    nb.sort(); const med = (nb[3] + nb[4]) / 2, v = z[i];
+    if (v > med + 400) z[i] = med + 400; else if (v < med - 200 && med > 0) z[i] = Math.max(0, med - 200);
+  }
+  return z;
+}
+OV.zz = despike(b64i16(OV.z), OV.w, OV.h);
 // all-India context layer (lighter terrain around the detailed peninsula)
 const CTX = window.WG_CONTEXT || null;
-if (CTX) { CTX.zz = b64i16(CTX.z); CTX.mk = Uint8Array.from(atob(CTX.mask), c => c.charCodeAt(0)); }
+if (CTX) { CTX.zz = despike(b64i16(CTX.z), CTX.w, CTX.h); CTX.mk = Uint8Array.from(atob(CTX.mask), c => c.charCodeAt(0)); }
 let WORLD = null;   // wide, coarse backdrop (loaded after the first frame)
 const inWorld = (lat, lon) => WORLD ? lat <= WORLD.north && lat >= WORLD.south && lon >= WORLD.west && lon <= WORLD.east : inCtx(lat, lon);
 const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >= CTX.west && lon <= CTX.east : inBox(lat, lon);
@@ -111,7 +123,7 @@ const LAND = [null,
 const GROUPS = [['p', 'Plateaus', 'raised, mostly flat land', [2, 9, 7, 8, 10, 11, 12, 13, 14]], ['m', 'Mountains and hills', '', [15, 1, 3, 6, 16, 17]], ['l', 'Plains and desert', 'low, flat land', [19, 4, 5, 18]]];
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
 const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
-const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+const inPoly = (x, y, P) => { const bb = P._bb || (P._bb = P.reduce((b, [px, py]) => [Math.min(b[0], px), Math.max(b[1], px), Math.min(b[2], py), Math.max(b[3], py)], [1e9, -1e9, 1e9, -1e9])); if (x < bb[0] || x > bb[1] || y < bb[2] || y > bb[3]) return false; let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
 const EG_POLYS = [
   [[[81.3, 17.2], [82.2, 17.0], [83.1, 17.6], [83.9, 18.4], [84.6, 19.0], [84.6, 20.6], [83.6, 20.2], [82.8, 19.4], [82.2, 18.7], [81.5, 18.0]], 400],
   [[[78.2, 14.9], [78.9, 14.7], [79.25, 15.4], [79.2, 16.3], [78.9, 16.6], [78.5, 16.4], [78.3, 15.7]], 380],
@@ -220,7 +232,8 @@ const CREG = CTX && (() => {
     LAND[k].rng = [r50(lo), Math.max(r50(lo) + 50, r50(hi))]; });
 })();
 const FACTS_EARLY = window.WG_FACTS || {};
-const rngTxt = k => LAND[k].rng ? `${LAND[k].rng[0].toLocaleString()}–${LAND[k].rng[1].toLocaleString()} m` : '';
+const factRange = k => { const f = FACTS_EARLY[LAND[k].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); return m ? m[1] + ' m' : null; };
+const rngTxt = k => factRange(k) || (LAND[k].rng ? `${LAND[k].rng[0].toLocaleString()}–${LAND[k].rng[1].toLocaleString()} m` : '');
 const landAt = (lat, lon) => { if (CREG && !inBox(lat, lon)) { if (!inCtx(lat, lon)) return 0; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return CREG.ids[r * CTX.w + c] || 0; } if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
 const palData = new Uint8Array(256), palTex = new THREE.DataTexture(palData, 32, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
 palTex.magFilter = palTex.minFilter = THREE.NearestFilter; palTex.generateMipmaps = false;
@@ -410,7 +423,7 @@ window.WG_TILE = (key, n, data) => {
   const c = chunks.get(key); loading = Math.max(0, loading - 1);
   if (!c || c.dead) return;
   const [la, lo] = key.split('_').map(Number);
-  c.z = b64i16(data); c.n = n;
+  c.z = despike(b64i16(data), n, n); c.n = n;
   c.mesh = new THREE.Mesh(buildGeom(c.z, n, n, 1 / (n - 1)), terrainMat(true));
   c.mesh.position.set(toX(lo + 0.5), 0, toZ(la + 0.5)); c.mesh.frustumCulled = false;
   scene.add(c.mesh); c.script.remove(); rebuildOverlaysSoon(); status();
@@ -456,7 +469,7 @@ function status() {
   const n = [...chunks.values()].filter(c => c.mesh).length;
   { const m = new Uint8Array(40 * 40 * 4); for (const [k, c] of chunks) if (c.mesh) { const [la, lo] = k.split('_').map(Number), i = ((la) * 40 + (lo - 60)) * 4; if (la >= 0 && la < 40 && lo >= 60 && lo < 100) m[i] = 255; }
     if (m.some((v, i) => v !== TILEMASK[i])) { TILEMASK.set(m); tilesTex.needsUpdate = true; } }
-  $('status').hidden = !n && !loading;
+  const t0 = controls.target; $('status').hidden = (!n && !loading) || !inBox(toLat(t0.z), toLon(t0.x)) || camera.position.distanceTo(t0) >= 6;
   $('status').textContent = loading ? `Loading detail… ${n} tiles ready` : `Detail: ${n} tiles at ~450 m`;
 }
 
@@ -473,7 +486,7 @@ const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
   if (p.t === 'region' && placeLand[p.n]) d.style.setProperty('--rc', landRgb(placeLand[p.n]));
-  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p') { const f = FACTS_EARLY[LAND[lkk].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); p.h2 = m ? 'mostly ' + m[1] + ' m up' : LAND[lkk].rng ? 'mostly ' + rngTxt(lkk) + ' up' : ''; }
+  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p') { const f = FACTS_EARLY[LAND[lkk].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); p.h2 = rngTxt(lkk) ? 'mostly ' + rngTxt(lkk) + ' up' : ''; }
   d.textContent = p.n; if (p.h2) { const s = document.createElement('small'); s.textContent = p.h2; d.appendChild(s); } if (p.h) { const s = document.createElement('small'); s.textContent = p.h; d.appendChild(s); }
   d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = -1;
   labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25);
@@ -504,6 +517,7 @@ function placeLabels() {
   const now = performance.now();
   if (now - panelT > 250) {   // panel rectangles, refreshed four times a second
     panelT = now; const sr = stage.getBoundingClientRect(); panelR = [];
+    $('read').style.bottom = $('prof').hidden ? '' : ($('prof').offsetHeight + 56) + 'px';
     for (const id of PANELS) { const e = $(id); if (!e || e.hidden || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width) panelR.push({ l: r.left - sr.left - 4, r: r.right - sr.left + 4, t: r.top - sr.top - 4, b: r.bottom - sr.top + 4 }); }
   }
   const taken = [...panelR], hit = r => taken.some(o => r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t);
@@ -590,6 +604,7 @@ const regionDistC = {};
 function regionDist(p) {   // frame a landform by how far its cells spread around the place point
   if (regionDistC[p.n]) return regionDistC[p.n];
   const k = placeLand[p.n]; let d = 4;
+  if (k && LAND[k].n !== p.n) return regionDistC[p.n] = p.r || 3.2;   // a named part of a landform (Konkan, Nilgiris)
   if (k) { let m = 0; const G = CTX || OV; for (let la = G.south; la <= G.north; la += 0.25) for (let lo = G.west; lo <= G.east; lo += 0.25) if (landAt(la, lo) === k) m = Math.max(m, Math.hypot(la - p.lat, (lo - p.lon) * COSL));
     if (m) d = Math.min(22, Math.max(2.5, m * 1.9)); }
   return regionDistC[p.n] = d;
@@ -735,7 +750,7 @@ function sectionSvg(lat, lon) {
     + `<text x="2" y="${h - 3}">West · ${Math.round((lon - a) * 111 * Math.cos(lat * Math.PI / 180))} km</text><text x="${w - 2}" y="${h - 3}" text-anchor="end">${Math.round((b - lon) * 111 * Math.cos(lat * Math.PI / 180))} km · East</text>`;
 }
 function nearby(lat, lon, self) {
-  return PLACES.filter(p => p !== self && p.t !== 'region').map(p => [p, km({ lat, lon }, p)]).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  return PLACES.filter(p => p !== self && p.t !== 'region').map(p => [p, km({ lat, lon }, p)]).filter(x => x[1] <= 150).sort((a, b) => a[1] - b[1]).slice(0, 3);
 }
 function summit(lat, lon) {
   let best = { lat, lon, e: elevAt(lat, lon) };
@@ -838,7 +853,7 @@ function drawChart() {
   const X = d => L + d / prof.total * (w - L - R), Y = e => T + (1 - (e - lo) / (hi - lo)) * (h - T - B);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(Math.max(p.e, sea > 3 ? sea : p.e)).toFixed(1)).join('');
   let gain = 0; for (let i = 1; i < pts.length; i++) gain += Math.max(0, pts[i].e - pts[i - 1].e);
-  const ticks = [0, 0.5, 1].map(f => lo + (hi / 1.08 - lo) * f).map(e => Math.round(e / 100) * 100);
+  const ticks = [0, 0.5, 1].map(f => lo + (hi / 1.08 - lo) * f).map(e => Math.round(e / 100) * 100 || 0);
   svg.innerHTML = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2552d" stop-opacity=".45"/><stop offset="1" stop-color="#e2552d" stop-opacity=".05"/></linearGradient></defs>`
     + ticks.map(e => `<line x1="${L}" x2="${w - R}" y1="${Y(e)}" y2="${Y(e)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 6}" y="${Y(e) + 4}" text-anchor="end">${e.toLocaleString()} m</text>`).join('')
     + (sea > 3 || lo < 0 ? `<line x1="${L}" x2="${w - R}" y1="${Y(Math.max(0, S.sea))}" y2="${Y(Math.max(0, S.sea))}" stroke="#3fa9e0" stroke-dasharray="4 3"/>` : '')
@@ -934,13 +949,13 @@ mini.addEventListener('click', e => {
 const STORY = window.WG_STORY || [];
 $('chapters').innerHTML = STORY.map((c, i) => `<section data-i="${i}"><div class="n">${i + 1} of ${STORY.length}</div><h3>${esc(c.h)}</h3><p>${esc(c.p)}</p></section>`).join('');
 $('rail').innerHTML = STORY.map((c, i) => `<button data-i="${i}" aria-label="Chapter ${i + 1}: ${esc(c.h)}"></button>`).join('');
-let chap = -1, saved = null;
+let chap = -1, saved = null, landDim = 1;
 function applyChapter(i) {
   if (i === chap) return; chap = i; const c = STORY[i];
   document.querySelectorAll('#chapters section').forEach(s => s.classList.toggle('on', +s.dataset.i === i));
   document.querySelectorAll('#rail button').forEach(b => b.setAttribute('aria-current', +b.dataset.i === i));
   $('storyPos').textContent = `Chapter ${i + 1} of ${STORY.length}`;
-  setMode(c.mode ?? saved.mode); setGlow(!!c.glow);
+  setMode(c.mode ?? saved.mode); setGlow(!!c.glow); landDim = c.land === false ? 0 : 1;
   highlight = new Set(c.hl || []);
 }
 const chapView = c => ({ lat: c.v[0], lon: c.v[1], d: c.v[2], az: c.v[3], pitch: c.v[4] });
@@ -1007,7 +1022,7 @@ $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'city', 'region'];
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
-  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q)));
+  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q)));
   $('list').innerHTML = items.map(([p, i]) => `<button data-i="${i}" style="--c:${CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c}"><i></i><b>${esc(p.n)}</b><span>${esc(p.h || CAT[p.t].one)}</span></button>`).join('') || '<p class="note">No places match.</p>';
 }
 $('q').addEventListener('input', renderList);
@@ -1015,7 +1030,7 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('
 $('list').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
 
 const legends = [
-  () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div>`,
+  () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m+</span></div>`,
   () => `<div class="ramp" style="background:${cssRamp(SLOPE, 35)}"></div><div class="ticks"><span>Flat</span><span>10°</span><span>20°</span><span>35°+</span></div>`,
   () => `<p class="note">Shading only, lit by the sun sliders below. Turn the sun low to bring out small ridges.</p>`,
   () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div><p class="note">Thin lines every 100 m, bold every 500 m.</p>`,
@@ -1100,7 +1115,7 @@ narrow.addEventListener('change', setTouchMode);
 const themeObs = new MutationObserver(setHaze); themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setHaze);
 let lastChunk = 0;
-let lastT = 0, hzPct = -1;
+let lastT = 0, hzPct = -1, regA = 1;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now;
@@ -1120,7 +1135,9 @@ function loop(now) {
     if (inWorld(cl, cn)) { const gy = yAt(cl, cn) - dropAt(camera.position.x, camera.position.z) + clear; if (camera.position.y < gy) { const up = gy - camera.position.y; camera.position.y += up; controls.target.y += up; } }
   }
   const dist = camera.position.distanceTo(controls.target);
-  U.uRegA.value = S.land ? Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))) : 0;
+  if (S.land && $('storyBox').hidden) landDim = 1;
+  regA += ((S.land ? landDim : 0) - regA) * (1 - Math.exp(-4 * dt));
+  U.uRegA.value = regA * (Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))));
   { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
   { const cb = !narrow.matches || ($('card').hidden && $('storyBox').hidden); if ($('camBtns').hidden === cb) $('camBtns').hidden = !cb; }
   { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden && $('prof').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
