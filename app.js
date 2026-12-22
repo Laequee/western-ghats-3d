@@ -221,8 +221,18 @@ const CREG = CTX && (() => {
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
     const i = r * w + c, lat = CTX.north - r * st, lon = CTX.west + c * st;
     if (CTX.mk[i] === 1) ids[i] = ctxClass(lat, lon, CTX.zz[i]);
-    px[i * 4] = ids[i]; px[i * 4 + 1] = CTX.mk[i] === 2 ? 0 : 255;
+    px[i * 4 + 1] = CTX.mk[i] === 2 ? 0 : 255;
   }
+  const cnt = new Uint8Array(32);
+  for (let pass = 0; pass < 2; pass++) {
+    const src = Uint8Array.from(ids);
+    for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
+      const i = r * w + c; if (CTX.mk[i] !== 1 || CTX.zz[i] <= 3) continue; cnt.fill(0);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cnt[src[i + a * w + b]]++;
+      for (let k = 1; k < LAND.length; k++) if (cnt[k] >= 5 && k !== src[i]) { ids[i] = k; break; }
+    }
+  }
+  for (let i = 0; i < w * h; i++) px[i * 4] = ids[i];
   const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   return { ids, tex };
@@ -296,7 +306,7 @@ function terrainMat(front, sat) {
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
         if(uHole.y>uHole.x && vW.x>uHole.x && vW.x<uHole.y && vW.y>uHole.z && vW.y<uHole.w) discard;
-        if(uTileOn>0.){ vec2 ll = vec2(${LON0.toFixed(4)}+vW.x/${COSL.toFixed(6)}, ${LAT0.toFixed(4)}-vW.y); vec2 cf = fract(ll); if(min(min(cf.x,1.-cf.x),min(cf.y,1.-cf.y))>0.003 && texture2D(uTiles, (floor(ll)-vec2(60.,0.)+0.5)/40.).r>0.5) discard; }
+        if(uTileOn>0.){ vec2 ll = vec2(${LON0.toFixed(4)}+vW.x/${COSL.toFixed(6)}, ${LAT0.toFixed(4)}-vW.y); vec2 cf = fract(ll), tc = floor(ll)-vec2(60.,0.); if(texture2D(uTiles, (tc+0.5)/40.).r>0.5){ vec2 nb = tc; float m = 1.; if(cf.x<0.003){ nb.x -= 1.; m = 0.; } else if(cf.x>0.997){ nb.x += 1.; m = 0.; } if(cf.y<0.003){ nb.y -= 1.; m = 0.; } else if(cf.y>0.997){ nb.y += 1.; m = 0.; } if(m>0.5 || texture2D(uTiles, (nb+0.5)/40.).r>0.5) discard; } }
         vec3 col = rampE(vElev);
         if(uMode==1) col = rampS(vSlope);
         if(uMode==2) col = vec3(0.80,0.79,0.76);
@@ -756,6 +766,7 @@ function sectionSvg(lat, lon) {
     + `<line x1="${ex}" x2="${ex}" y1="${ey}" y2="${h - 16}" stroke="#e2552d" stroke-dasharray="3 2"/><circle cx="${ex}" cy="${ey}" r="4.5" fill="#e2552d" stroke="#fff" stroke-width="1.5"/>`
     + `<text x="2" y="${h - 3}">West · ${Math.round((lon - a) * 111 * Math.cos(lat * Math.PI / 180))} km</text><text x="${w - 2}" y="${h - 3}" text-anchor="end">${Math.round((b - lon) * 111 * Math.cos(lat * Math.PI / 180))} km · East</text>`;
 }
+function nearestAny(lat, lon) { let best = null; for (const p of PLACES) if (p.t !== 'region') { const d = km({ lat, lon }, p); if (!best || d < best[1]) best = [p, d]; } return best; }
 function nearby(lat, lon, self) {
   return PLACES.filter(p => p !== self && p.t !== 'region').map(p => [p, km({ lat, lon }, p)]).filter(x => x[1] <= 150).sort((a, b) => a[1] - b[1]).slice(0, 3);
 }
@@ -785,7 +796,7 @@ function openCard(o) {
   const lk = wet ? 0 : landAt(lat, lon); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}`
-    : `<i style="--c:var(--acc)"></i><b>Point on the terrain</b> · ${Math.round(near[0][1])} km ${bearing(near[0][0], o)} of ${esc(near[0][0].n)}`;
+    : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city on the ${st.e > 300 ? 'plateau' : 'lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
@@ -860,7 +871,7 @@ function drawChart() {
   const X = d => L + d / prof.total * (w - L - R), Y = e => T + (1 - (e - lo) / (hi - lo)) * (h - T - B);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(Math.max(p.e, sea > 3 ? sea : p.e)).toFixed(1)).join('');
   let gain = 0; for (let i = 1; i < pts.length; i++) gain += Math.max(0, pts[i].e - pts[i - 1].e);
-  const span = hi / 1.08 - lo, stp = [100, 200, 250, 500, 1000, 2000, 2500, 5000].find(v => v * 2 >= span) || 5000, ticks = [0, 1, 2].map(i => Math.ceil(lo / stp) * stp + i * stp || 0).filter(e => e <= hi);
+  const span = hi / 1.08 - lo, stp = [100, 200, 250, 500, 1000, 2000, 2500, 5000].find(v => v * 3 >= span) || 5000, ticks = [0, 1, 2, 3].map(i => Math.ceil(lo / stp) * stp + i * stp || 0).filter(e => e <= hi);
   svg.innerHTML = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2552d" stop-opacity=".45"/><stop offset="1" stop-color="#e2552d" stop-opacity=".05"/></linearGradient></defs>`
     + ticks.map(e => `<line x1="${L}" x2="${w - R}" y1="${Y(e)}" y2="${Y(e)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 6}" y="${Y(e) + 4}" text-anchor="end">${e.toLocaleString()} m</text>`).join('')
     + (sea > 3 || lo < 0 ? `<line x1="${L}" x2="${w - R}" y1="${Y(Math.max(0, S.sea))}" y2="${Y(Math.max(0, S.sea))}" stroke="#3fa9e0" stroke-dasharray="4 3"/>` : '')
@@ -900,7 +911,7 @@ $('profClear').onclick = clearProfile;
 function showRead(lat, lon, extra) {
   const e = elevAt(lat, lon);
   $('read').hidden = false;
-  $('rElev').textContent = e <= seaEff() ? (S.sea > 0 && e > 3 ? 'Flooded' : 'Sea') + (e < 0 ? ` · ${Math.round(-e)} m deep` : '') : Math.round(e).toLocaleString() + ' m';
+  $('rElev').textContent = e <= seaEff() ? (S.sea > 0 && e > 3 ? 'Flooded' : 'Sea') + (e <= -499 ? ' · deeper than 500 m' : e < 0 ? ` · ${Math.round(-e)} m deep` : '') : Math.round(e).toLocaleString() + ' m';
   $('rInfo').textContent = `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E` + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (extra ? ' · ' + extra : '');
 }
 let hoverQ = null, down = null;
@@ -982,8 +993,10 @@ function storyScroll() {
   goal = lerpView(chapView(STORY[i]), chapView(STORY[j]), k, true); storyFollow = true; anim = null;
   $('storyProg').style.width = ((i + k) / last * 100).toFixed(1) + '%';
 }
+let chapTarget = null;
 function goChapter(i) {
-  const s = $('chapters').children[Math.max(0, Math.min(STORY.length - 1, i))]; if (!s) return;
+  i = Math.max(0, Math.min(STORY.length - 1, i)); chapTarget = i; clearTimeout(goChapter.t); goChapter.t = setTimeout(() => chapTarget = null, 1200);
+  const s = $('chapters').children[i]; if (!s) return;
   const box = $('storyBox'); box.scrollTo({ top: s.offsetTop - box.clientHeight / 2 + s.offsetHeight / 2, behavior: reduced.matches ? 'auto' : 'smooth' });
 }
 function startStory() {
@@ -1007,7 +1020,7 @@ $('storyEnd').onclick = () => { endStory(); flyTo(...HOME); };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapter(+b.dataset.i); };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) { if (e.key === 'Escape' && e.target.id === 'q') { if (e.target.value) { e.target.value = ''; renderList(); } else { e.target.blur(); closeCard(); } } return; }
-  if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter(chap + (e.key.endsWith('Down') ? 1 : -1)); }
+  if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter((chapTarget ?? chap) + (e.key.endsWith('Down') ? 1 : -1)); }
   else if (e.key === 'Escape') { if (!$('storyBox').hidden) endStory(); else closeCard(); }
   else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && (e.target.closest('[role=tab]') || e.target.closest('button,a') && e.key === ' '))) { if (nudge(e)) e.preventDefault(); }
 });
