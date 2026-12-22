@@ -58,7 +58,7 @@ canvas{display:block}
 .ffile dt{color:var(--mute);font-weight:600}
 .ffile dd{margin:0}
 .ffile .dyk{margin:8px 0 4px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:14px;line-height:1.45}
-.ffile .src{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.ffile .src{margin:4px 0 14px;font-size:13px;color:var(--mute)}
 .ffile .src a{color:inherit}
 .lnk{min-height:0;padding:0;border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;text-decoration:underline;cursor:pointer}
 .landline i{flex:none;width:14px;height:14px;border-radius:3px;margin-top:3px}
@@ -76,9 +76,10 @@ canvas{display:block}
 #camBtns button{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--panel);font-size:18px;line-height:1}
 @media(pointer:coarse),(max-width:860px){#camBtns{display:flex}}
 .ashort{display:none}
+.ss{display:none}
 #compass{position:absolute;right:12px;top:12px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--panel);display:grid;place-items:center}
 #compass svg{width:26px;height:26px;transition:none}
-#attrib{position:absolute;right:12px;bottom:6px;font-size:13px;color:#fff;text-shadow:0 1px 2px #000;max-width:min(560px,calc(100% - 24px));text-align:right;line-height:1.3}
+#attrib{position:absolute;right:12px;bottom:6px;font-size:13px;color:#fff;text-shadow:0 1px 2px #000;background:rgba(0,0,0,.32);padding:2px 8px;border-radius:6px;max-width:min(560px,calc(100% - 24px));text-align:right;line-height:1.3}
 #attrib a{color:inherit}
 #mini{position:absolute;right:12px;bottom:44px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#0b2f47;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 #load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute);background:var(--bg)}
@@ -105,14 +106,14 @@ canvas{display:block}
 .near button span{color:var(--mute);margin-left:4px}
 /* story */
 #storyBox{left:12px;top:12px;bottom:12px;width:min(380px,calc(100% - 24px));overflow-y:auto;scroll-padding-top:64px;padding:0 16px;scrollbar-width:thin}
-#storyBox section{min-height:72%;display:flex;flex-direction:column;justify-content:center;padding:24px 0;opacity:.35;transition:opacity .4s}
+#storyBox section{min-height:min(72vh,620px);display:flex;flex-direction:column;justify-content:center;padding:24px 0;opacity:.35;transition:opacity .4s}
 #storyBox section.on{opacity:1}
 #storyBox section:first-of-type{padding-top:30%}
 #storyBox section:last-of-type{padding-bottom:40%}
 #storyBox h3{font:800 26px/1.1 Archivo,sans-serif;margin:0 0 8px}
 #storyBox p{margin:0;font-size:16px}
 #storyBox .n{font:700 13px Archivo,sans-serif;color:var(--acc);margin-bottom:4px}
-#storyBox .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;background:var(--bg);z-index:1;border-bottom:1px solid var(--line)}
+#storyBox .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;background:light-dark(#fff,#0e1814);z-index:1;border-bottom:1px solid var(--line)}
 #storyBox .bar span{font-size:13px;color:var(--mute)}
 #storyProgBg{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--line)}
 #storyProg{display:block;height:3px;width:0;background:var(--acc)}
@@ -171,7 +172,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
   #mini{display:none}
   #card{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%;border-radius:14px 14px 10px 10px}
   #storyBox{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:46%}
-  #storyBox section{min-height:92%;justify-content:flex-start;padding-top:16px}
+  #storyBox section{min-height:40vh;justify-content:flex-start;padding-top:16px}
   #storyBox section:first-of-type{padding-top:16px}
   #storyBox h3{font-size:22px}
   #rail{display:none}
@@ -179,7 +180,8 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
   header p{display:none}
   header{flex-wrap:nowrap}
   header h1{font-size:20px}
-  #status{right:58px}
+  #status{display:none!important}
+  .sl{display:none}.ss{display:inline}
 }
 @media(prefers-reduced-motion:reduce){.lb.sel::before{animation:none}#storyBox section{transition:none}}
 </style>
@@ -188,7 +190,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 <header>
   <h1>Western Ghats and the Deccan in 3D</h1>
   <p>A 1,600 km scarp along the Arabian Sea, and behind it a plateau that tilts east. Tap anything on the map to learn about it.</p>
-  <div class="row"><button id="storyBtn" class="primary">Read the story</button></div>
+  <div class="row"><button id="storyBtn" class="primary"><span class="sl">Read the story</span><span class="ss">Story</span></button></div>
 </header>
 <main>
   <div id="stage">

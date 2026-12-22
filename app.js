@@ -41,7 +41,9 @@ function elevAt(lat, lon) {
   if (CTX && !inBox(lat, lon)) return gridSample(CTX.zz, CTX.w, CTX.h, (lon - CTX.west) / CTX.step, (CTX.north - lat) / CTX.step);
   return gridSample(OV.zz, OV.w, OV.h, (lon - OV.west) / OV.step, (OV.north - lat) / OV.step);
 }
-const yAt = (lat, lon) => Math.max(elevAt(lat, lon), seaEff()) * M2U * S.exag;
+let reliefK = 1, hcK = 1;   // reliefK: less stretch over high ground. hcK: above 2,500 m heights grow by this factor (1 = true shape; eases to 0.35 as exaggeration rises)
+const comp = e => e < 2500 ? e : 2500 + (e - 2500) * hcK;
+const yAt = (lat, lon) => comp(Math.max(elevAt(lat, lon), seaEff())) * M2U * S.exag;
 function slopeAt(lat, lon, d = 0.004) {
   const ex = (elevAt(lat, lon + d) - elevAt(lat, lon - d)) / (2 * d * 111000 * Math.cos(lat * Math.PI / 180)), ey = (elevAt(lat + d, lon) - elevAt(lat - d, lon)) / (2 * d * 111000);
   return Math.atan(Math.hypot(ex, ey)) * 180 / Math.PI;
@@ -80,7 +82,7 @@ controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to c
 // with R the true radius of the Earth in scene units (1 unit = 1 degree of latitude).
 const R_E = 180 / Math.PI;
 const CURVE_GLSL = 'uniform vec2 uCC;uniform float uCurve;float cdrop(vec2 p){float d=length(p-uCC),R=' + R_E.toFixed(4) + ';return uCurve*(d<R?R-sqrt(R*R-d*d):R+(d-R)*4.);}\n';
-const U = { uCC: { value: new THREE.Vector2() }, uCurve: { value: 1 }, uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
+const U = { uHc: { value: 1 }, uCC: { value: new THREE.Vector2() }, uCurve: { value: 1 }, uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
   uBox: { value: new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south)) } };
 
 // ================= landform regions =================
@@ -225,7 +227,7 @@ let palKey = null;
 function setPalette(hi) {
   hi = new Set(hi); LAND.forEach((l, i) => { if (l && l.sub && hi.has(l.sub)) hi.add(i); });
   const key = [...hi].sort().join(); if (key === palKey) return; palKey = key;
-  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.58 : 0.1) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); palData[(32 + i) * 4] = l.sub || i; });
+  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.4 : 0.08) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); palData[(32 + i) * 4] = l.sub || i; });
   palTex.needsUpdate = true;
   document.querySelectorAll('.landkey button').forEach(b => b.classList.toggle('on', hi.has(+b.dataset.k)));
 }
@@ -259,9 +261,9 @@ function terrainMat(front, sat) {
   if (!m.userData.u.uSat2.value) m.userData.u.uSat2 = { value: m.userData.u.uSat.value };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, m.userData.u);
-    sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;varying float vElev;varying float vSlope;varying vec2 vW;\n' + CURVE_GLSL + sh.vertexShader
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS,1.,-grad.y*uS));')
-      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, max(elev,uSea)*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz; transformed.y -= cdrop(vW);');
+    sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;uniform float uHc;varying float vElev;varying float vSlope;varying vec2 vW;\n' + CURVE_GLSL + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', 'float gk = elev>2500. ? uHc : 1.; vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS*gk,1.,-grad.y*uS*gk));')
+      .replace('#include <begin_vertex>', 'float he = max(elev,uSea); he = he<2500. ? he : 2500.+(he-2500.)*uHc; vec3 transformed = vec3(position.x, he*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz; transformed.y -= cdrop(vW);');
     sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;uniform vec4 uRegBox;uniform vec4 uHole;uniform sampler2D uSat2;uniform vec4 uSat2Box;uniform float uFeat;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'vec4 rtx(vec2 i){return texture2D(uReg,(clamp(i,vec2(0.),uRegN-1.)+0.5)/uRegN);}\nfloat rid(vec4 t){return floor(t.r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/32.,0.25));}\nfloat rfam(float k){return floor(texture2D(uPalT,vec2((k+0.5)/32.,0.75)).r*255.+0.5);}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
@@ -290,7 +292,7 @@ function terrainMat(front, sat) {
           float gy = dot(col, vec3(0.3,0.59,0.11));
           col = mix(mix(col, vec3(gy), 0.7)*0.8, col, ind);
         }
-        if(uMode==4 && uSea<3.5){ vec3 oc = mix(vec3(0.11,0.31,0.43), vec3(0.03,0.11,0.24), clamp(-vElev/350.,0.,1.)); col = mix(col, oc, 0.7*smoothstep(8.,90.,-vElev)); }
+        if(uMode==4 && uSea<3.5){ vec3 oc = mix(vec3(0.11,0.31,0.43), vec3(0.03,0.11,0.24), clamp(-vElev/350.,0.,1.)); col = mix(col, oc, smoothstep(3.,40.,-vElev)); }
         else if(vElev<=uSea){ vec3 w = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); col = uMode==4 && vElev>3. ? mix(col, w, 0.78) : w; }
         else if(uMode==3){
           float t = vElev/100.; float d = abs(fract(t+0.5)-0.5)/max(fwidth(t),1e-4);
@@ -469,7 +471,13 @@ const order = [...PLACES].sort((a, b) => RANK[a.t] - RANK[b.t]);
 let highlight = new Set(), selected = null;
 const pins = [];
 const v3 = new THREE.Vector3();
-const PANELS = ['landKey', 'card', 'storyBox', 'mini', 'attrib', 'compass', 'camBtns', 'status', 'read', 'prof'];
+const _o = new THREE.Vector3(), _d = new THREE.Vector3();
+function behindEarth(x, y, z) {   // does the line from the camera to this point pass through the Earth's sphere?
+  const R = R_E, c = camera.position; _o.set(c.x - controls.target.x, c.y + R, c.z - controls.target.z); _d.set(x - c.x, y - c.y, z - c.z);
+  const a = _d.dot(_d), b = 2 * _o.dot(_d), cc = _o.dot(_o) - R * R, disc = b * b - 4 * a * cc;
+  if (disc <= 0) return false; const t1 = (-b - Math.sqrt(disc)) / (2 * a); return t1 > 0.001 && t1 < 0.97;
+}
+const PANELS = ['rail', 'landKey', 'card', 'storyBox', 'mini', 'attrib', 'compass', 'camBtns', 'status', 'read', 'prof'];
 let panelT = 0, panelR = [];
 function placeLabels() {
   const w = stage.clientWidth, h = stage.clientHeight, dist = camera.position.distanceTo(controls.target);
@@ -488,17 +496,18 @@ function placeLabels() {
       const lx = toX(p.lon), lz = toZ(p.lat);
       v3.set(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz).project(camera);
       if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) show = false;
+      else if (S.curve && behindEarth(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz)) show = false;
     }
     if (show) {
       const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h, top = p.t === 'region' ? y - p.hgt / 2 : y - p.hgt;
-      if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) p.mw = p.el.offsetWidth;
+      if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) { p.mw = p.el.offsetWidth; if (p.t !== 'pin') p.hgt = Math.max(p.hgt, p.el.offsetHeight); }
       const pw = p.mw || p.w, r = { l: x - pw / 2, r: x + pw / 2, t: top, b: top + p.hgt };
       let dy = 0;
       if (forced) {   // highlighted labels must show: slide down a little to clear each other
         for (let k = 0; k < 4 && hit({ ...r, t: r.t + dy, b: r.b + dy }); k++) dy += p.hgt * 0.8;
         if (hit({ ...r, t: r.t + dy, b: r.b + dy })) dy = 0;
       }
-      if (!forced && hit(r)) show = false;
+      if (!forced && (hit(r) || r.l < 8 || r.r > w - 8 || r.t < 8 || r.b > h - 8)) show = false;
       else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = x + 'px'; p.el.style.top = (y + dy) + 'px'; }
     }
     p.el.style.display = show ? '' : 'none';
@@ -510,8 +519,8 @@ function placeLabels() {
 let anim = null;
 const camState = () => { const off = camera.position.clone().sub(controls.target), d = off.length(); return { d, az: Math.atan2(off.x, -off.z) * 180 / Math.PI, pitch: Math.asin(off.y / d) * 180 / Math.PI }; };
 function camFor(lat, lon, dist, az, pitch) {
-  const ex = S.autoEx ? autoExag(dist) : S.exag;
-  const t = new THREE.Vector3(toX(lon), Math.max(0, elevAt(lat, lon)) * M2U * ex, toZ(lat)), a = az * Math.PI / 180, p = pitch * Math.PI / 180;
+  const ex = S.autoEx ? Math.max(2, autoExag(dist) * reliefK) : S.exag;
+  const k0 = hcK; hcK = hcFor(ex); const t = new THREE.Vector3(toX(lon), comp(Math.max(0, elevAt(lat, lon))) * M2U * ex, toZ(lat)); hcK = k0; const a = az * Math.PI / 180, p = pitch * Math.PI / 180;
   return { t, c: t.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(p), Math.sin(p), -Math.cos(a) * Math.cos(p)).multiplyScalar(dist)) };
 }
 // A view is {lat, lon, d, az, pitch}. Flights interpolate views, not raw positions, and arc out
@@ -519,7 +528,7 @@ function camFor(lat, lon, dist, az, pitch) {
 let goal = null, storyFollow = false;
 const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
 function getView() { const c = camState(), t = controls.target; return { lat: toLat(t.z), lon: toLon(t.x), d: c.d, az: c.az, pitch: c.pitch }; }
-function applyView(v) { const r = camFor(v.lat, v.lon, v.d, v.az, v.pitch); controls.target.copy(r.t); camera.position.copy(r.c); }
+function applyView(v) { if (v.d < controls.minDistance) controls.minDistance = Math.max(0.12, v.d); const r = camFor(v.lat, v.lon, v.d, v.az, v.pitch); controls.target.copy(r.t); camera.position.copy(r.c); }
 function lerpView(a, b, t, arc) {
   const span = Math.hypot(b.lat - a.lat, (b.lon - a.lon) * COSL), tp = 0.5 - 0.5 * Math.cos(Math.PI * t), bump = Math.sin(Math.PI * t);
   let d = Math.exp(Math.log(a.d) + (Math.log(b.d) - Math.log(a.d)) * t);
@@ -585,7 +594,7 @@ stage.addEventListener('gesturestart', e => { e.preventDefault(); gestureScale =
 stage.addEventListener('gesturechange', e => { e.preventDefault(); zoomBy(-Math.log(e.scale / gestureScale), e, 0.035); gestureScale = e.scale; });
 function anchorPoint() {
   if (!zoomAnchor) return controls.target.clone();
-  const x = toX(zoomAnchor.lon), z = toZ(zoomAnchor.lat), y = zoomAnchor.m === null ? controls.target.y : Math.max(zoomAnchor.m, seaEff()) * M2U * S.exag;
+  const x = toX(zoomAnchor.lon), z = toZ(zoomAnchor.lat), y = zoomAnchor.m === null ? controls.target.y : comp(Math.max(zoomAnchor.m, seaEff())) * M2U * S.exag;
   return new THREE.Vector3(x, y, z);
 }
 function applyZoom(dt) {
@@ -602,9 +611,15 @@ function applyZoom(dt) {
 // keep the orbit pivot on the ground after pans and zooms (moving the camera with it, so nothing jumps)
 function followGround(dt) {
   if (anim || goal || zoomLn !== null || dragging) return;
-  const t = controls.target, gy = yAt(toLat(t.z), toLon(t.x)), dy = (gy - t.y) * (1 - Math.exp(-6 * dt));
-  if (Math.abs(dy) < 1e-6) return;
-  t.y += dy; camera.position.y += dy;
+  if (zoomAnchor && performance.now() - lastWheel < 600) return;   // let the zoom settle first
+  const t = controls.target, gy = yAt(toLat(t.z), toLon(t.x)), gap = gy - t.y;
+  if (Math.abs(gap) < 1e-5) return;
+  const dir = t.clone().sub(camera.position), len = dir.length(); dir.normalize();
+  if (dir.y < -0.2) {   // slide the pivot along the line of sight onto the ground: nothing moves on screen
+    let s = gap / dir.y * (1 - Math.exp(-6 * dt)); s = Math.max(-len * 0.3, Math.min(len * 0.3, s));
+    if (len + s > controls.minDistance && len + s < controls.maxDistance) { t.addScaledVector(dir, s); return; }
+  }
+  const dy = gap * (1 - Math.exp(-6 * dt)); t.y += dy; camera.position.y += dy;   // looking along the horizon: lift both
 }
 let dragging = false;
 controls.addEventListener('start', () => { dragging = true; zoomLn = null; });
@@ -718,23 +733,24 @@ function openCard(o) {
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}`
     : `<i style="--c:var(--acc)"></i><b>Point on the terrain</b> · ${Math.round(near[0][1])} km ${bearing(near[0][0], o)} of ${esc(near[0][0].n)}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city on the ${st.e > 300 ? 'plateau' : 'lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
+  const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
     ${factFile(o.place)}
     ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
-    <div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
-    <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>
-    <div class="stats">
+    ${isRegion ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
+    <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
+    ${isRegion ? '' : `<div class="stats">
       <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' : 'elevation here (model)'}</div>
       <div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>
       ${st.sea === null ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
-    </div>
-    ${side && !wet ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
+    </div>`}
+    ${side && !wet && !isRegion ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     <div class="sec"><span>Nearby</span></div>
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
-  sectionSvg(lat, lon);
+  if (!isRegion) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
@@ -999,13 +1015,14 @@ const tog = (id, key, fn) => $(id).onclick = () => { S[key] = !S[key]; $(id).set
 tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oCurve', 'curve'); tog('oHaze', 'haze', setHaze);
 
 function autoExag(d) { return Math.min(18, Math.max(3.5, 3.5 + 14.5 * Math.log(Math.max(1, d)) / Math.log(14))); }
+function hcFor(ex) { return 1 - 0.65 * Math.min(1, Math.max(0, (ex - 3) / 6)); }
 function setExag(v) {
   if (Math.abs(v - S.exag) / S.exag < 0.004) return;
-  const old = S.exag; S.exag = v; U.uS.value = M2U * v;
+  const old = S.exag, oldK = hcK; S.exag = v; U.uS.value = M2U * v; hcK = U.uHc.value = hcFor(v);
   $('exagOut').textContent = (S.autoEx ? 'auto ' : '') + v.toFixed(v < 10 ? 1 : 0) + '×';
   if (!anim && !goal) {
-    const m = zoomLn !== null && zoomAnchor && zoomAnchor.m !== null ? Math.max(zoomAnchor.m, seaEff()) : controls.target.y / (M2U * old);
-    const dy = m * M2U * (v - old); controls.target.y += dy; camera.position.y += dy;
+    const m = zoomLn !== null && zoomAnchor && zoomAnchor.m !== null ? Math.max(zoomAnchor.m, seaEff()) : (() => { const c = controls.target.y / (M2U * old); return c < 2500 || oldK === 0 ? c : 2500 + (c - 2500) / oldK; })();
+    const k1 = hcK; hcK = oldK; const y0 = comp(m) * M2U * old; hcK = k1; const dy = comp(m) * M2U * v - y0; controls.target.y += dy; camera.position.y += dy;
   }
   rebuildOverlaysSoon();
 }
@@ -1044,7 +1061,7 @@ let lastT = 0, hzPct = -1;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now;
-  { const want = inBox(toLat(controls.target.z), toLon(controls.target.x)) ? 0.16 : 0.7, mind = controls.minDistance; controls.minDistance = mind + (want - mind) * (1 - Math.exp(-2.5 * dt)); }
+  { const want = inBox(toLat(controls.target.z), toLon(controls.target.x)) ? 0.16 : 1.2, mind = controls.minDistance; controls.minDistance = mind + (want - mind) * (1 - Math.exp(-2.5 * dt)); }
   if (anim) {
     const k = Math.min(1, (now - anim.t0) / anim.dur), e = k < .5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
     applyView(lerpView(anim.from, anim.to, e, true));
@@ -1062,16 +1079,21 @@ function loop(now) {
   const dist = camera.position.distanceTo(controls.target);
   U.uRegA.value = S.land ? Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))) : 0;
   { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
+  { const cb = !narrow.matches || ($('card').hidden && $('storyBox').hidden); if ($('camBtns').hidden === cb) $('camBtns').hidden = !cb; }
   { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
     if (!keyManual) { const m = dist < 2.6; if (m !== $('landKey').classList.contains('min')) setKeyMin(m); } }
-  if (S.autoEx) { const ae = autoExag(dist); setExag(ae); $('exag').value = ae; }
+  { // high, rugged ground nearby gets less stretch, so the Himalaya stay mountains and not needles
+    const t = controls.target, la = toLat(t.z), lo = toLon(t.x), r = Math.min(3, 0.15 + dist * 0.12);
+    let em = 0; for (const [a, c] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) em = Math.max(em, elevAt(la + a, lo + c / COSL));
+    const want = 1 / (1 + Math.max(0, em - 1500) / 3000); reliefK += (want - reliefK) * (1 - Math.exp(-2 * dt)); }
+  if (S.autoEx) { const ae = Math.max(2, autoExag(dist) * reliefK); setExag(ae); $('exag').value = ae; }
   U.uCC.value.set(controls.target.x, controls.target.z); U.uCurve.value = S.curve ? 1 : 0;
   { // fog becomes the atmosphere at the horizon; the sky gradient follows the horizon line
     const hgt = Math.max(0.05, camera.position.y), hor = S.curve ? Math.sqrt(2 * R_E * hgt + hgt * hgt) : dist * 4.2 + 6;
-    scene.fog.near = S.haze ? Math.max(dist * 1.1, hor * 0.42) : 1e4; scene.fog.far = S.haze ? Math.max(dist * 1.1 + 1, hor * 1.04) : 2e4;
+    scene.fog.near = S.haze ? Math.max(dist * 1.1, hor * 0.42) : 1e4; scene.fog.far = S.haze ? Math.max(scene.fog.near + Math.max(6, hor * 0.5), hor * 1.04) : 2e4;
     if (S.curve) {
       const f = new THREE.Vector3(controls.target.x - camera.position.x, 0, controls.target.z - camera.position.z).normalize();
-      const hp = camera.position.clone().addScaledVector(f, hor); hp.y = camera.position.y - hgt - (R_E - Math.sqrt(Math.max(0, R_E * R_E - hor * hor))) * 0; hp.y = 0; hp.y -= dropAt(hp.x, hp.z); hp.project(camera);
+      const hp = camera.position.clone().addScaledVector(f, hor); hp.y = 0; hp.y -= dropAt(hp.x, hp.z); hp.project(camera);
       const pct = Math.round(Math.min(98, Math.max(2, (1 - hp.y) / 2 * 100)));
       if (pct !== hzPct) { hzPct = pct; stage.style.setProperty('--hz', pct + '%'); }
     }

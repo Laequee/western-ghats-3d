@@ -119,6 +119,8 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 
 ## Accuracy notes
 
+- Heights are stretched so the terrain reads at any zoom. When the stretch is strong, heights above 2,500 m are compressed and the stretch eases off over high ground, so the Himalaya stay recognisable instead of turning into needles. Set the exaggeration by hand under Layers for a true-shape view (no compression at 3× or less).
+
 - Heights come from a resampled grid, so summits read lower than surveyed heights, often by a few hundred metres. Peak cards show the surveyed height next to the model summit.
 - The crest-side line on each card is an estimate from the terrain: the highest ground within about 175 km inland of the west coast at that latitude. It is not a surveyed watershed.
 - State lines are Natural Earth's 1:10m boundaries, for orientation only.
