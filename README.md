@@ -1,0 +1,97 @@
+# Western Ghats and the Deccan in 3D
+
+An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Deccan Plateau, the Eastern Ghats and both coasts, built from real elevation data and running in any modern browser.
+
+**Live:** https://laequee.github.io/western-ghats-3d/
+
+![Story mode: the Konkan with the sea raised 100 m](docs/story.png)
+
+## What you can do
+
+- **Tap anything.** Every peak, pass, waterfall, dam, park and city opens an infographic card with a short note, a live west–east cross-section through that point, and stats measured from the terrain:
+  - elevation
+  - local relief within 10 km
+  - steepest slope nearby
+  - distance to the Arabian Sea
+  - which side of the Ghats crest the point drains to
+
+  Tap empty terrain to get the same card for any spot.
+- **Read the story.** Scroll through 13 chapters. The camera flies along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
+- **Explore freely:**
+  - Zoom towards the cursor; double-click to fly in.
+  - Detail tiles (~450 m) stream in as you zoom.
+  - Vertical exaggeration lowers itself automatically close up.
+  - Colour by elevation, slope, plain relief or contours.
+  - Move the sun, raise the sea, and toggle rivers, state lines and haze.
+- **Cross-sections.** Click two points for an elevation profile with distance, high point and total climb, or use one of the ready-made sections.
+- **Share a place.** Links like `#palghat-gap` or `#anamudi` open straight to that card; `#story` opens the story.
+
+On a phone, one finger scrolls the page and two fingers move the map. The card and the story slide up from the bottom.
+
+<p><img src="docs/card.png" width="62%" alt="Place card for Anamudi"> <img src="docs/phone.png" width="30%" alt="Phone layout"></p>
+
+## Run it
+
+No build step and no server needed: clone the repo and open `index.html` in a browser. All data loads through plain `<script>` tags, so it works from `file://` too.
+
+```
+git clone https://github.com/Laequee/western-ghats-3d.git
+cd western-ghats-3d
+start index.html        # or open / xdg-open
+```
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | Page layout and styles |
+| `app.js` | All the behaviour (three.js r128 from cdnjs, plain script) |
+| `data/places.js` | Places and their notes. **Edit this to add or correct places.** |
+| `data/story.js` | Story chapters: text, camera view, layers. **Edit this to improve the story.** |
+| `data/overview.js` | 0.02° (~2.2 km) elevation grid for the whole area |
+| `data/t_<lat>_<lon>.js` | 157 detail tiles, 1°×1° at 0.004° (~450 m) |
+| `data/overlay.js` | Rivers, lakes and state boundaries |
+| `tools/` | Scripts that rebuild the data, plus a click-through UI test |
+
+## Contributing
+
+Corrections and additions are welcome, especially to `data/places.js` and `data/story.js`:
+
+- Keep notes short (one to three sentences) and stick to well-established facts. Add a source in your pull request description.
+- Coordinates are decimal degrees. Peak cards snap to the highest point within about 3 km, so a close position is enough.
+- New place types need an entry in `CAT` in `app.js`.
+
+## Rebuilding the data
+
+Python 3 with `numpy` and `Pillow`:
+
+```
+python tools/fetch_tiles.py tiles9          # ~410 zoom-9 terrain tiles, ~33 MB
+mkdir ne && cd ne
+curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_rivers_lake_centerlines.geojson
+curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces_lines.geojson
+curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_lakes.geojson
+cd ..
+python tools/build_data.py .                # writes data/overview.js, data/overlay.js, data/t_*.js
+```
+
+To widen or move the area, change `W, E, S, N` at the top of both scripts.
+
+UI test (needs `pip install playwright` and Chrome): serve the folder with `python -m http.server`, then run `python tools/ui_test.py http://127.0.0.1:8000/index.html out/`.
+
+## Accuracy notes
+
+- Heights come from a resampled grid, so summits read lower than surveyed heights, often by a few hundred metres. Peak cards show the surveyed height next to the model summit.
+- The crest-side line on each card is an estimate from the terrain: the highest ground within about 175 km inland of the west coast at that latitude. It is not a surveyed watershed.
+- State lines are Natural Earth's 1:10m boundaries, for orientation only.
+
+## Data and credits
+
+- **Elevation:** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen / Tilezen). Sources include SRTM (NASA, USGS), GMTED2010 and ETOPO1; see [the full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- **Rivers, lakes, state lines:** [Natural Earth](https://www.naturalearthdata.com/), public domain.
+- **3D:** [three.js](https://threejs.org/) r128 (MIT).
+- **Fonts:** Archivo and Inter from Google Fonts (OFL).
+
+## Licence
+
+Code is MIT-licensed (see `LICENSE`). The derived data files keep the terms of their sources listed above.

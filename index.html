@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Western Ghats and Deccan in 3D</title>
+<meta name="claude:search" content="An interactive 3D terrain atlas of peninsular India's Western Ghats, Deccan Plateau and Eastern Ghats, built from real elevation data. Tap any peak, pass, waterfall, dam or spot on the terrain for an infographic card with a live west–east cross-section and measured stats, or scroll through a story that flies the camera along the range. Also has slope and contour views, rivers, a cross-section tool and a mini-map, like a physical relief atlas or GIS viewer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M0 14 5 5l3 4 2-3 6 8z%22 fill=%22%23e2552d%22/%3E%3C/svg%3E">
+<meta name="description" content="Interactive 3D terrain atlas of the Western Ghats and the Deccan Plateau, from real elevation data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,500;0,700;0,800;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1411);--ink:light-dark(#14201b,#e8efe9);--mute:light-dark(#53625b,#9db0a6);--panel:light-dark(rgba(255,255,255,.95),rgba(14,24,20,.93));--line:light-dark(#d9e1dc,#24352e);--soft:light-dark(#f1f5f2,#15221d);--acc:#e2552d;--sky1:light-dark(#9fc6e4,#06101a);--haze:light-dark(#dfe9ef,#16242c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font:800 clamp(22px,3.2vw,34px)/1.05 Archivo,sans-serif;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--mute);font-size:15px;max-width:60ch;flex:1 1 280px}
+header .row{margin-left:auto}
+main{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
+#stage{position:relative;overflow:hidden;cursor:grab;min-height:0;background:linear-gradient(180deg,var(--sky1),var(--haze) 70%)}
+#stage.pick{cursor:crosshair}
+canvas{display:block}
+#gl{width:100%;height:100%}
+#labels{position:absolute;inset:0;pointer-events:none;z-index:0}
+.lb{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 13px/1.2 Inter,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.75);padding:4px 4px 9px;pointer-events:auto;cursor:pointer}
+.lb:hover{color:#ffe7c2}
+.lb::after{content:"";position:absolute;left:50%;bottom:2px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--c,#fff);box-shadow:0 0 0 1.5px rgba(0,0,0,.65)}
+.lb small{display:block;font-weight:400;font-size:11.5px;opacity:.9;text-align:center}
+.lb.city{font-weight:500}
+.lb.region{transform:translate(-50%,-50%);padding:2px 4px;font:italic 600 clamp(14px,1.6vw,19px)/1.1 Archivo,sans-serif;color:rgba(255,255,255,.92);letter-spacing:.04em}
+.lb.region::after{display:none}
+.lb.pin{--c:var(--acc);font-weight:700;pointer-events:none}
+.lb.sel{color:#fff;z-index:2}
+.lb.sel::before{content:"";position:absolute;left:50%;bottom:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--acc);animation:pulse 1.6s ease-out infinite}
+.lb.region.sel::before{display:none}
+.lb.region.sel{color:#ffd7b8}
+@keyframes pulse{from{transform:scale(.6);opacity:1}to{transform:scale(2.4);opacity:0}}
+.float{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
+#read{left:12px;bottom:12px;padding:8px 12px;font-size:13px;min-width:200px;pointer-events:none;border-radius:8px}
+#read strong{font:700 20px/1.1 Archivo,sans-serif;display:block}
+#status{right:62px;top:12px;padding:4px 10px;font-size:13px;color:var(--mute);border-radius:6px}
+#compass{position:absolute;right:12px;top:12px;width:40px;height:40px;padding:0;border-radius:50%;background:var(--panel);display:grid;place-items:center}
+#compass svg{width:26px;height:26px;transition:none}
+#mini{position:absolute;right:12px;bottom:12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:#0b2f47;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute);background:var(--bg)}
+#hint{left:50%;top:12px;transform:translateX(-50%);padding:6px 12px;font-size:14px;border-radius:20px;white-space:nowrap}
+/* place card */
+#card{left:12px;top:12px;width:min(350px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;padding:16px 16px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#card .top{display:flex;align-items:flex-start;gap:8px}
+#card h3{font:800 24px/1.1 Archivo,sans-serif;margin:0;flex:1}
+#card .x{min-height:32px;width:32px;padding:0;border-radius:50%;flex:none;font-size:18px;line-height:1}
+.kind{font-size:13px;color:var(--mute);margin:4px 0 10px}
+.kind i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+.kind b{color:var(--ink);font-weight:600}
+#card p.note{color:var(--ink);font-size:15px;margin:0 0 12px}
+.sec{font-size:12.5px;color:var(--mute);margin:0 0 2px;display:flex;justify-content:space-between}
+#cardSec{width:100%;height:96px;display:block;margin-bottom:10px}
+#cardSec text{font:11px Inter,sans-serif;fill:var(--mute)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}
+.stats div{font-size:12.5px;color:var(--mute);line-height:1.3}
+.stats strong{display:block;font:700 19px/1.15 Archivo,sans-serif;color:var(--ink)}
+.side{font-size:13.5px;padding:8px 10px;border-radius:8px;background:var(--soft);margin-bottom:12px}
+.side b{color:var(--acc)}
+.near{display:flex;flex-wrap:wrap;gap:6px}
+.near button{min-height:34px;font-size:13px;padding:0 10px}
+.near button span{color:var(--mute);margin-left:4px}
+/* story */
+#storyBox{left:12px;top:12px;bottom:12px;width:min(380px,calc(100% - 24px));overflow-y:auto;scroll-snap-type:y proximity;padding:0 16px;scrollbar-width:thin}
+#storyBox section{min-height:72%;display:flex;flex-direction:column;justify-content:center;scroll-snap-align:center;padding:24px 0;opacity:.35;transition:opacity .4s}
+#storyBox section.on{opacity:1}
+#storyBox section:first-of-type{padding-top:30%}
+#storyBox section:last-of-type{padding-bottom:40%}
+#storyBox h3{font:800 26px/1.1 Archivo,sans-serif;margin:0 0 8px}
+#storyBox p{margin:0;font-size:16px}
+#storyBox .n{font:700 13px Archivo,sans-serif;color:var(--acc);margin-bottom:4px}
+#storyBox .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;background:var(--panel);z-index:1;border-bottom:1px solid var(--line)}
+#storyBox .bar span{font-size:13px;color:var(--mute)}
+#rail{position:absolute;top:50%;transform:translateY(-50%);left:400px;display:flex;flex-direction:column;gap:8px;padding:8px 6px;border-radius:20px}
+#rail button{width:12px;height:12px;min-height:0;padding:0;border-radius:50%;background:rgba(255,255,255,.55);border:1.5px solid rgba(0,0,0,.4)}
+#rail button[aria-current=true]{background:var(--acc);transform:scale(1.35)}
+#prof{left:12px;right:220px;bottom:12px;padding:10px 14px}
+#prof .row{justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}
+#prof strong{color:var(--ink);font:700 16px Archivo,sans-serif}
+#profSvg{width:100%;height:130px;display:block}
+#profSvg text{font:12px Inter,sans-serif;fill:var(--mute)}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;min-height:46px;font-weight:600}
+.tabs button[aria-selected=true]{border-bottom-color:var(--acc);color:var(--acc)}
+.pane{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:18px;flex:1}
+.pane[hidden]{display:none}
+h2{font:700 15px/1.2 Archivo,sans-serif;margin:0 0 8px}
+label{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px;margin:0}
+input[type=search]{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:0 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.chip{min-height:36px;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.chip[aria-pressed=false]{opacity:.55}
+.chip[aria-pressed=true]{background:var(--soft);color:var(--ink);border-color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#list{display:grid;gap:2px}
+#list button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;min-height:38px;border-color:transparent}
+#list button:hover{border-color:var(--line);background:var(--soft)}
+#list span{color:var(--mute);font-size:13px;white-space:nowrap}
+#list i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+#list b{font-weight:500;margin-right:auto}
+.ramp{height:10px;border-radius:5px}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.facts div{font-size:13px;color:var(--mute)}
+.facts strong{display:block;font:700 21px/1.1 Archivo,sans-serif;color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin:0}
+.note a{color:inherit}
+kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+[hidden]{display:none!important}
+@media(max-width:860px){
+  body{overflow:auto;height:auto}
+  header{padding:12px 16px}
+  header p{font-size:14px}
+  main{grid-template-columns:1fr;grid-template-rows:72vh auto}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  .pane{overflow:visible}
+  #prof{right:12px}
+  #mini{display:none}
+  #card{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%;border-radius:14px 14px 10px 10px}
+  #storyBox{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:46%}
+  #storyBox section{min-height:92%;justify-content:flex-start;padding-top:16px}
+  #storyBox section:first-of-type{padding-top:16px}
+  #storyBox h3{font-size:22px}
+  #rail{display:none}
+  #status{right:58px}
+}
+@media(prefers-reduced-motion:reduce){.lb.sel::before{animation:none}#storyBox section{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Western Ghats and the Deccan in 3D</h1>
+  <p>A 1,600 km scarp along the Arabian Sea, and behind it a plateau that tilts east. Tap anything on the map to learn about it.</p>
+  <div class="row"><button id="storyBtn" class="primary">Read the story</button></div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <div id="labels"></div>
+    <div id="read" class="float" hidden><strong id="rElev"></strong><span id="rInfo"></span></div>
+    <div id="status" class="float" hidden></div>
+    <button id="compass" title="Turn to north-up" aria-label="Turn the view to north-up"><svg viewBox="-12 -12 24 24"><path d="M0-10 5 3 0 0-5 3Z" fill="#e2552d"/><path d="M0 10 5 3 0 0-5 3Z" fill="currentColor" opacity=".45"/></svg></button>
+    <canvas id="mini" title="Click to fly there"></canvas>
+    <div id="hint" class="float" hidden>Use two fingers to move the map</div>
+    <div id="prof" class="float" hidden>
+      <div class="row"><span id="profHead"></span><button id="profClear">Clear</button></div>
+      <svg id="profSvg"></svg>
+    </div>
+    <article id="card" class="float" hidden aria-live="polite"></article>
+    <div id="storyBox" class="float" hidden>
+      <div class="bar"><span id="storyPos"></span><button id="storyEnd">Skip to explore</button></div>
+      <div id="chapters"></div>
+    </div>
+    <nav id="rail" hidden aria-label="Story chapters"></nav>
+    <div id="load">Loading terrain…</div>
+  </div>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="pExplore">Explore</button>
+      <button role="tab" aria-selected="false" data-t="pLayers">Layers</button>
+      <button role="tab" aria-selected="false" data-t="pTools">Tools</button>
+    </div>
+    <div class="pane" id="pExplore">
+      <section>
+        <input type="search" id="q" placeholder="Search peaks, passes, towns…" aria-label="Search places">
+      </section>
+      <section>
+        <h2>Show on map</h2>
+        <div class="row" id="cats"></div>
+      </section>
+      <section><div id="list"></div></section>
+    </div>
+    <div class="pane" id="pLayers" hidden>
+      <section>
+        <h2>Colour by</h2>
+        <div class="seg" id="modes">
+          <button data-m="0" aria-pressed="true">Elevation</button>
+          <button data-m="1" aria-pressed="false">Slope</button>
+          <button data-m="2" aria-pressed="false">Shaded relief</button>
+          <button data-m="3" aria-pressed="false">Elevation + contours</button>
+        </div>
+      </section>
+      <section id="legend"></section>
+      <section>
+        <h2>Overlays</h2>
+        <div class="row">
+          <button id="oRivers" aria-pressed="true">Rivers</button>
+          <button id="oStates" aria-pressed="true">State lines</button>
+          <button id="oLabels" aria-pressed="true">Labels</button>
+          <button id="oRegions" aria-pressed="true">Region names</button>
+          <button id="oHaze" aria-pressed="true">Sky and haze</button>
+        </div>
+      </section>
+      <section>
+        <label for="exag">Vertical exaggeration <output id="exagOut"></output></label>
+        <input type="range" id="exag" min="1" max="60" value="18">
+        <label for="sea">Sea level rise <output id="seaOut"></output></label>
+        <input type="range" id="sea" min="0" max="800" step="10" value="0">
+        <label for="sunAz">Sun direction <output id="sunAzOut"></output></label>
+        <input type="range" id="sunAz" min="0" max="359" value="300">
+        <label for="sunAlt">Sun height <output id="sunAltOut"></output></label>
+        <input type="range" id="sunAlt" min="5" max="85" value="38">
+      </section>
+      <section class="row">
+        <button id="autoEx" aria-pressed="true">Auto exaggeration</button>
+        <button id="spin" aria-pressed="false">Auto-rotate</button>
+        <button id="reset">Reset view</button>
+      </section>
+    </div>
+    <div class="pane" id="pTools" hidden>
+      <section>
+        <h2>Cross-section</h2>
+        <p class="note">Click two points on the terrain to get a profile and the straight-line distance between them.</p>
+        <div class="row" style="margin-top:10px"><button id="profBtn" aria-pressed="false">Draw a cross-section</button></div>
+        <div class="row" style="margin-top:8px" id="presets"></div>
+      </section>
+      <section class="facts">
+        <div><strong>2,695 m</strong>Anamudi, highest point in India south of the Himalaya</div>
+        <div><strong>~1,600 km</strong>length of the Western Ghats</div>
+        <div><strong>~66 Ma</strong>age of the Deccan Traps lava flows</div>
+        <div><strong>2012</strong>UNESCO World Heritage listing</div>
+      </section>
+      <p class="note">Mouse: drag to orbit, right-drag to pan, scroll to zoom towards the cursor, double-click to fly in. Touch: two fingers move and zoom the map. Keys in the story: <kbd>↑</kbd> <kbd>↓</kbd>.</p>
+      <p class="note">Terrain: AWS Terrain Tiles (SRTM and other sources, zoom 9), resampled to a 0.02° overview and 0.004° detail tiles. Rivers, lakes and state lines: Natural Earth 1:10m. Displayed summits read slightly lower than surveyed heights. Card stats are measured live from this terrain.</p>
+      <p class="note"><a href="https://github.com/Laequee/western-ghats-3d">Source code and data on GitHub</a></p>
+    </div>
+  </aside>
+</main>
+<script src="data/overview.js"></script>
+<script src="data/overlay.js"></script>
+<script src="data/places.js"></script>
+<script src="data/story.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
