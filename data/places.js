@@ -13,7 +13,7 @@ window.WG_PLACES = [
   { t: 'region', n: 'Nilgiris', lat: 11.48, lon: 76.55, note: 'A high massif where the Western and Eastern Ghats meet, at the heart of the Nilgiri Biosphere Reserve, India\'s first, set up in 1986.' },
   { t: 'region', n: 'Cardamom Hills', lat: 9.65, lon: 77.2, note: 'Southern hills on the Kerala–Tamil Nadu border, named for the spice grown under their forest shade.' },
   { t: 'region', n: 'Satpura Range', lat: 21.8, lon: 77.6, note: 'A range across central India, standing between the rift valleys of the Narmada to the north and the Tapi to the south.' },
-  { t: 'region', n: 'Mysore Plateau', lat: 12.9, lon: 76.6, note: 'The southern Deccan, mostly 600 to 900 m high, drained mainly by the Kaveri and its tributaries.' },
+  { t: 'region', n: 'Mysore Plateau', lat: 12.9, lon: 76.6, note: 'Also called the Karnataka or South Karnataka Plateau. A smaller, higher sub-region of the Deccan, mostly 600 to 900 m, where Bengaluru and Mysuru sit. Drained mainly by the Kaveri and its tributaries.' },
   { t: 'region', n: 'Telangana Plateau', lat: 18.3, lon: 79.0, note: 'The lower, rolling northeastern Deccan, drained by the Godavari and Krishna.' },
   { t: 'region', n: 'Arabian Sea', lat: 13.5, lon: 73.2, note: 'The southwest monsoon arrives from here. The Ghats force its moist air upward, and the windward slopes get some of the heaviest rain in India.' },
   { t: 'region', n: 'Bay of Bengal', lat: 15.0, lon: 82.6, note: 'Where almost all the Deccan\'s big rivers end, because the plateau tilts east.' },

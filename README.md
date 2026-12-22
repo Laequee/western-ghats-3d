@@ -10,7 +10,7 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 
 ## What you can do
 
-- **See the landforms.** The Western Ghats, Deccan Plateau, Eastern Ghats, both coastal plains and the Satpura Range are shaded on the terrain in their own colours. Hover the key to light one up, click it to fly there. Tapping any point says which landform it is in. The regions are worked out from the terrain (crest line, height, distance from the coast) plus hand-drawn outlines for the broken Eastern Ghats, so their edges are approximate.
+- **See the landforms.** The Western Ghats, Deccan Plateau (with its sub-regions, the higher Mysore Plateau and the Telangana Plateau), Eastern Ghats, both coastal plains and the Satpura Range are shaded on the terrain in their own colours. Hover the key to light one up, click it to fly there. Tapping any point says which landform it is in. The regions are worked out from the terrain (crest line, height, distance from the coast) plus hand-drawn outlines for the broken Eastern Ghats, so their edges are approximate.
 - **Satellite view.** A cloud-free Sentinel-2 mosaic draped on the 3D terrain. It is the default view, with sharper imagery (~170 m) streaming in as you zoom. The monsoon story chapter uses it to show green windward forest against the dry rain-shadow plateau.
 
 - **Tap anything.** Every peak, pass, waterfall, dam, park and city opens an infographic card with a short note, a live west–east cross-section through that point, and stats measured from the terrain:

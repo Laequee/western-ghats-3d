@@ -75,11 +75,14 @@ const U = { uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { val
 // hand-drawn outlines for the broken Eastern Ghats and the Satpura. Approximate by design.
 const LAND = [null,
   { n: 'Western Ghats', c: [255, 92, 56], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
-  { n: 'Deccan Plateau', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau', 'Mysore Plateau', 'Telangana Plateau'] },
+  { n: 'Deccan Plateau', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
   { n: 'Eastern Ghats', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
   { n: 'Western coastal plain', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
   { n: 'Eastern coastal plain', c: [150, 230, 80], one: 'The broad, flat east coast, built up by the deltas of the rivers that cross the plateau.', places: ['Coromandel Coast'] },
-  { n: 'Satpura Range', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] }];
+  { n: 'Satpura Range', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] },
+  // sub-regions of the Deccan Plateau (sub: parent id)
+  { n: 'Mysore Plateau', sub: 2, c: [255, 150, 20], one: 'Also called the Karnataka or South Karnataka Plateau: a smaller, higher part of the southern Deccan, mostly 600 to 900 m, drained mainly by the Kaveri.', places: ['Mysore Plateau'] },
+  { n: 'Telangana Plateau', sub: 2, c: [255, 226, 110], one: 'The lower, rolling northeastern Deccan, drained by the Godavari and Krishna.', places: ['Telangana Plateau'] }];
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
 const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
 const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
@@ -121,16 +124,20 @@ const REG = (() => {
         const eastOk = cr >= 0 ? c > cr : (lat >= SOUTH ? lon > 74.5 : co >= 0 && c > co + Math.round(1.0 / st));
         if (eastOk) k = 2;
       }
+      if (k === 2) {   // Deccan sub-regions: Mysore by height (it stands higher), Telangana by an approximate outline
+        if (lat < 15.2 && lon < 78.7 && e >= 600) k = 7;
+        else if (lat >= 15.8 && lat <= 19.9 && lon >= 77.3 && lon <= 81.3) k = 8;
+      }
       ids[i] = k;
     }
     if (lat < SOUTH && firstWG > 0) for (let c = 0; c < firstWG; c++) { const i = r * w + c; if (z[i] > 3 && !ids[i]) ids[i] = 4; }
   }
   // tidy speckle: a cell joins a clear majority of its 3x3 neighbourhood
-  const out = Uint8Array.from(ids), cnt = new Uint8Array(8);
+  const out = Uint8Array.from(ids), cnt = new Uint8Array(16);
   for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
     if (z[r * w + c] <= 3) continue; cnt.fill(0);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cnt[ids[(r + a) * w + c + b]]++;
-    for (let k = 0; k < 7; k++) if (cnt[k] >= 6 && k !== ids[r * w + c]) { out[r * w + c] = k; break; }
+    for (let k = 0; k < LAND.length; k++) if (cnt[k] >= 6 && k !== ids[r * w + c]) { out[r * w + c] = k; break; }
   }
   const px = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) px[i * 4] = out[i];
   const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -142,6 +149,7 @@ const palData = new Uint8Array(64), palTex = new THREE.DataTexture(palData, 16, 
 palTex.magFilter = palTex.minFilter = THREE.NearestFilter; palTex.generateMipmaps = false;
 let palKey = null;
 function setPalette(hi) {
+  hi = new Set(hi); LAND.forEach((l, i) => { if (l && l.sub && hi.has(l.sub)) hi.add(i); });
   const key = [...hi].sort().join(); if (key === palKey) return; palKey = key;
   LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.58 : 0.1) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); });
   palTex.needsUpdate = true;
@@ -178,7 +186,10 @@ function terrainMat(front, sat) {
           vec4 p = mix(mix(rpal(ra),rpal(rb),f.x), mix(rpal(rc),rpal(rd),f.x), f.y);
           float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
           col = col*(1.-p.a*uRegA) + p.rgb*uRegA;
-          if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA);
+          float fa = ra>6.5?2.:ra, fb = rb>6.5?2.:rb, fc = rc>6.5?2.:rc, fd = rd>6.5?2.:rd;
+          float fmn = min(min(fa>0.?fa:99.,fb>0.?fb:99.),min(fc>0.?fc:99.,fd>0.?fd:99.)), fmx = max(max(fa,fb),max(fc,fd));
+          if(fmn<99. && fmx>fmn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA);
+          else if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.3*uRegA*uRegA);
         }
         if(uMode==4 && uSea<3.5){ }
         else if(vElev<=uSea){ vec3 w = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); col = uMode==4 && vElev>3. ? mix(col, w, 0.78) : w; }
@@ -518,7 +529,7 @@ function openCard(o) {
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city on the ${st.e > 300 ? 'plateau' : 'lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
-    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}.</b> ${esc(LAND[lk].one)}</span></div>` : ''}
+    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${esc(LAND[lk].one)}</span></div>` : ''}
     <div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>
     <div class="stats">
@@ -761,7 +772,8 @@ const legends = [
 function setMode(m) { S.mode = m; U.uMode.value = m; $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
 function setSea(v) { S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
-const landKeyHtml = full => LAND.map((l, k) => l ? `<button data-k="${k}"><i style="background:${landRgb(k)}"></i><span><b>${l.n}</b>${full ? `<small>${esc(l.one)}</small>` : ''}</span></button>` : '').join('');
+const KEY_ORDER = [1, 2, 7, 8, 3, 4, 5, 6];
+const landKeyHtml = full => KEY_ORDER.map(k => [LAND[k], k]).map(([l, k]) => l ? `<button data-k="${k}"${l.sub ? ' class="sub"' : ''}><i style="background:${landRgb(k)}"></i><span><b>${l.n}</b>${full ? `<small>${esc(l.one)}</small>` : ''}</span></button>` : '').join('');
 $('landKey').innerHTML = '<h4>Landforms</h4>' + landKeyHtml(false);
 $('landLegend').innerHTML = '<h2>Landforms</h2>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the broken Eastern Ghats. Boundaries are approximate.</p>';
 let keyHover = 0;
