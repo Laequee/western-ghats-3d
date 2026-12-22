@@ -16,6 +16,11 @@ const toLon = x => x / COSL + LON0, toLat = z => -z + LAT0;
 const inBox = (lat, lon) => lat <= OV.north && lat >= OV.south && lon >= OV.west && lon <= OV.east;
 const b64i16 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); };
 OV.zz = b64i16(OV.z);
+// all-India context layer (lighter terrain around the detailed peninsula)
+const CTX = window.WG_CONTEXT || null;
+if (CTX) { CTX.zz = b64i16(CTX.z); CTX.mk = Uint8Array.from(atob(CTX.mask), c => c.charCodeAt(0)); }
+const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >= CTX.west && lon <= CTX.east : inBox(lat, lon);
+const indiaAt = (lat, lon) => { if (!CTX) return 1; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return c < 0 || r < 0 || c >= CTX.w || r >= CTX.h ? 0 : CTX.mk[r * CTX.w + c]; };
 
 const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, haze: true, glow: false,
   cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city']) };
@@ -30,6 +35,7 @@ function gridSample(z, w, h, x, y) {
 function elevAt(lat, lon) {
   const c = chunks.get(Math.floor(lat) + '_' + Math.floor(lon));
   if (c && c.z) { const n = c.n, st = 1 / (n - 1); return gridSample(c.z, n, n, (lon - Math.floor(lon)) / st, (Math.floor(lat) + 1 - lat) / st); }
+  if (CTX && !inBox(lat, lon)) return gridSample(CTX.zz, CTX.w, CTX.h, (lon - CTX.west) / CTX.step, (CTX.north - lat) / CTX.step);
   return gridSample(OV.zz, OV.w, OV.h, (lon - OV.west) / OV.step, (OV.north - lat) / OV.step);
 }
 const yAt = (lat, lon) => Math.max(elevAt(lat, lon), seaEff()) * M2U * S.exag;
@@ -64,7 +70,7 @@ scene.fog = new THREE.Fog(0xdfe9ef, 20, 80);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 120);
 const controls = new THREE.OrbitControls(camera, cv);
 controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxPolarAngle = Math.PI * 0.48;
-controls.minDistance = 0.12; controls.maxDistance = 40; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
+controls.minDistance = 0.12; controls.maxDistance = 48; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
 controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to cursor)
 
 const U = { uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { value: 0 },
@@ -74,15 +80,26 @@ const U = { uS: { value: M2U * S.exag }, uSea: { value: seaEff() }, uMode: { val
 // Classified from the terrain itself (crest line, height, distance from the coast), plus
 // hand-drawn outlines for the broken Eastern Ghats and the Satpura. Approximate by design.
 const LAND = [null,
-  { n: 'Western Ghats', c: [255, 92, 56], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
-  { n: 'Deccan Plateau', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
-  { n: 'Eastern Ghats', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
-  { n: 'Western coastal plain', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
-  { n: 'Eastern coastal plain', c: [150, 230, 80], one: 'The broad, flat east coast, built up by the deltas of the rivers that cross the plateau.', places: ['Coromandel Coast'] },
-  { n: 'Satpura Range', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] },
-  // sub-regions of the Deccan Plateau (sub: parent id)
-  { n: 'Mysore Plateau', sub: 2, c: [255, 150, 20], one: 'Also called the Karnataka or South Karnataka Plateau: a smaller, higher part of the southern Deccan, mostly 600 to 900 m, drained mainly by the Kaveri.', places: ['Mysore Plateau'] },
-  { n: 'Telangana Plateau', sub: 2, c: [255, 226, 110], one: 'The lower, rolling northeastern Deccan, drained by the Godavari and Krishna.', places: ['Telangana Plateau'] }];
+  { n: 'Western Ghats', g: 'm', c: [255, 80, 60], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
+  { n: 'Deccan Plateau', g: 'p', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
+  { n: 'Eastern Ghats', g: 'm', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
+  { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
+  { n: 'Eastern coastal plain', g: 'l', c: [170, 230, 80], one: 'The broad, flat east coast, built up by the deltas of the rivers that cross the plateau.', places: ['Coromandel Coast'] },
+  { n: 'Satpura Range', g: 'm', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] },
+  { n: 'Mysore Plateau', g: 'p', sub: 2, c: [255, 150, 20], one: 'Also called the Karnataka or South Karnataka Plateau: a smaller, higher part of the southern Deccan, drained mainly by the Kaveri.', places: ['Mysore Plateau'] },
+  { n: 'Telangana Plateau', g: 'p', sub: 2, c: [255, 228, 110], one: 'The lower, rolling northeastern Deccan, drained by the Godavari and Krishna.', places: ['Telangana Plateau'] },
+  { n: 'Maharashtra Plateau', g: 'p', sub: 2, c: [232, 200, 50], one: 'The northwestern Deccan, built of flat-lying Deccan Traps lava that weathers into fertile black soil.', places: ['Maharashtra Plateau'] },
+  { n: 'Malwa Plateau', g: 'p', c: [214, 140, 70], one: 'A lava plateau north of the Narmada, the northern reach of the Deccan Traps, around Indore, Ujjain and Bhopal.', places: ['Malwa Plateau'] },
+  { n: 'Bundelkhand', g: 'p', c: [196, 166, 116], one: 'A rocky upland of very old granite between the Malwa and the Ganga plain.', places: ['Bundelkhand'] },
+  { n: 'Baghelkhand', g: 'p', c: [210, 122, 92], one: 'An upland around Rewa, between the Son valley and the Ganga plain.', places: ['Baghelkhand'] },
+  { n: 'Chota Nagpur Plateau', g: 'p', c: [200, 108, 40], one: 'An old, mineral-rich plateau, mostly in Jharkhand, holding much of India\'s coal and iron ore.', places: ['Chota Nagpur Plateau'] },
+  { n: 'Meghalaya Plateau', g: 'p', c: [248, 176, 120], one: 'A detached block of the old peninsular plateau, cut off by the Garo–Rajmahal gap.', places: ['Meghalaya Plateau'] },
+  { n: 'Himalaya', g: 'm', c: [110, 150, 255], one: 'The highest mountains on Earth, still rising as India pushes into Asia.', places: ['Himalaya'] },
+  { n: 'Aravalli Range', g: 'm', c: [220, 70, 160], one: 'Among the oldest mountains on Earth, now worn down to low ridges between Delhi and Gujarat.', places: ['Aravalli Range'] },
+  { n: 'North-eastern hills', g: 'm', c: [130, 110, 220], one: 'The Purvanchal: forested ranges along the Myanmar border.', places: ['North-eastern hills'] },
+  { n: 'Thar Desert', g: 'l', c: [250, 225, 160], one: 'The Great Indian Desert, a dry sandy plain in the far west.', places: ['Thar Desert'] },
+  { n: 'Northern Plains', g: 'l', c: [80, 205, 110], one: 'The Indo-Gangetic plain: vast, flat and fertile, built from Himalayan silt.', places: ['Northern Plains'] }];
+const GROUPS = [['p', 'Plateaus', 'raised, mostly flat land', [2, 9, 7, 8, 10, 11, 12, 13, 14]], ['m', 'Mountains and hills', '', [15, 1, 3, 6, 16, 17]], ['l', 'Plains and desert', 'low, flat land', [19, 4, 5, 18]]];
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
 const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
 const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
@@ -91,6 +108,29 @@ const EG_POLYS = [
   [[[78.2, 14.9], [78.9, 14.7], [79.25, 15.4], [79.2, 16.3], [78.9, 16.6], [78.5, 16.4], [78.3, 15.7]], 380],
   [[[78.7, 13.3], [79.6, 13.6], [79.7, 14.3], [79.4, 15.0], [79.0, 14.8], [78.9, 14.0]], 350],
   [[[78.0, 11.1], [78.6, 11.1], [79.1, 12.3], [79.0, 12.9], [78.4, 12.8], [78.1, 11.8]], 650]];
+const PLATEAU_POLYS = [
+  [[[73.8, 22.3], [76.5, 22.45], [78.0, 22.9], [78.6, 23.4], [78.2, 24.5], [77.0, 25.0], [75.6, 25.2], [74.6, 24.9], [74.0, 24.0], [73.6, 23.2]], 10, 350],
+  [[[78.2, 24.5], [78.6, 23.6], [79.6, 23.7], [80.6, 24.3], [81.0, 25.2], [80.0, 25.8], [78.8, 25.9], [78.0, 25.4]], 11, 170],
+  [[[80.6, 23.3], [82.5, 23.3], [82.8, 24.2], [82.4, 24.9], [81.2, 25.0], [80.6, 24.3]], 12, 250],
+  [[[82.6, 22.2], [84.3, 21.9], [86.0, 22.0], [87.4, 22.5], [87.6, 23.5], [86.9, 24.6], [85.6, 24.9], [84.0, 24.6], [83.2, 24.0], [82.6, 23.2]], 13, 200],
+  [[[89.8, 25.1], [92.8, 25.1], [92.8, 26.1], [89.8, 26.1]], 14, 300]];
+const ARAVALLI = [[72.6, 24.0], [73.4, 24.0], [74.6, 25.3], [75.8, 26.8], [77.3, 28.4], [77.1, 28.7], [75.3, 27.2], [74.0, 25.9], [72.9, 24.6]];
+const NE_HILLS = [[92.2, 22.0], [93.5, 21.9], [94.6, 23.5], [95.4, 25.0], [96.9, 27.2], [95.6, 27.4], [94.2, 26.3], [93.2, 25.7], [92.8, 25.0], [92.3, 24.0]];
+const EG_ODISHA = [[84.4, 19.0], [85.6, 19.8], [86.0, 20.6], [85.4, 21.6], [84.4, 21.2]];
+const THAR = [[69.5, 24.4], [72.0, 24.6], [73.6, 25.6], [74.6, 27.3], [75.2, 28.6], [74.6, 29.8], [73.0, 30.3], [71.0, 28.5], [69.5, 27.0]];
+function ctxClass(lat, lon, e) {
+  if (e <= 3) return 0;
+  if (lat > 21 && inPoly(lon, lat, SATPURA)) return e >= 400 ? 6 : 0;
+  for (const [P, k, m] of PLATEAU_POLYS) if (e >= m && inPoly(lon, lat, P)) return k;
+  if (e >= 400 && inPoly(lon, lat, ARAVALLI)) return 16;
+  if (e >= 400 && inPoly(lon, lat, NE_HILLS)) return 17;
+  if (e >= 300 && inPoly(lon, lat, EG_ODISHA)) return 3;
+  if (lat >= 26.8 && e >= 700) return 15;
+  if (e < 600 && inPoly(lon, lat, THAR)) return 18;
+  if (e < 300 && lon >= 73.3 && (lat >= 24 || (lon >= 86.6 && lat >= 21.5))) return 19;
+  if (e < 150 && lat >= 19 && lat < 22.5 && lon >= 84.4 && lon <= 87.6) return 5;
+  return 0;
+}
 const SATPURA = [[73.8, 21.3], [75.5, 21.35], [76.5, 21.25], [78.0, 21.45], [79.0, 21.6], [80.6, 22.0], [81.3, 22.5], [81.3, 22.8], [77.8, 22.6], [76.5, 22.3], [75.0, 22.05], [73.8, 21.85]];
 const REG = (() => {
   const w = OV.w, h = OV.h, z = OV.zz, st = OV.step, ids = new Uint8Array(w * h), run = Math.round(0.3 / st);
@@ -124,39 +164,66 @@ const REG = (() => {
         const eastOk = cr >= 0 ? c > cr : (lat >= SOUTH ? lon > 74.5 : co >= 0 && c > co + Math.round(1.0 / st));
         if (eastOk) k = 2;
       }
+      if (!k && lat > 21.5 && !inPoly(lon, lat, SATPURA)) for (const [P, kk, m] of PLATEAU_POLYS) if (e >= m && inPoly(lon, lat, P)) { k = kk; break; }
+      if (!indiaAt(lat, lon)) k = 0;
       if (k === 2) {   // Deccan sub-regions: Mysore by height (it stands higher), Telangana by an approximate outline
         if (lat < 15.2 && lon < 78.7 && e >= 600) k = 7;
-        else if (lat >= 15.8 && lat <= 19.9 && lon >= 77.3 && lon <= 81.3) k = 8;
+        else if (lat >= 15.8 && lat <= 19.9 && lon >= 77.5 && lon <= 81.3 && !(lon < 78.2 && lat > 18.6)) k = 8;
+        else if (lon < 80.5 && lat >= (lon < 75 ? 16.0 : lon < 77.5 ? 17.4 : 18.4)) k = 9;
       }
       ids[i] = k;
     }
     if (lat < SOUTH && firstWG > 0) for (let c = 0; c < firstWG; c++) { const i = r * w + c; if (z[i] > 3 && !ids[i]) ids[i] = 4; }
   }
   // tidy speckle: a cell joins a clear majority of its 3x3 neighbourhood
-  const out = Uint8Array.from(ids), cnt = new Uint8Array(16);
+  const out = Uint8Array.from(ids), cnt = new Uint8Array(32);
   for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
     if (z[r * w + c] <= 3) continue; cnt.fill(0);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cnt[ids[(r + a) * w + c + b]]++;
     for (let k = 0; k < LAND.length; k++) if (cnt[k] >= 6 && k !== ids[r * w + c]) { out[r * w + c] = k; break; }
   }
-  const px = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) px[i * 4] = out[i];
+  const px = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) { px[i * 4] = out[i]; px[i * 4 + 1] = indiaAt(OV.north - Math.floor(i / w) * st, OV.west + (i % w) * st) ? 255 : 0; }
   const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   return { ids: out, tex };
 })();
-const landAt = (lat, lon) => { if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
-const palData = new Uint8Array(64), palTex = new THREE.DataTexture(palData, 16, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+// the same for the whole country, on the coarser context grid
+const CREG = CTX && (() => {
+  const w = CTX.w, h = CTX.h, st = CTX.step, ids = new Uint8Array(w * h), px = new Uint8Array(w * h * 4);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    const i = r * w + c, lat = CTX.north - r * st, lon = CTX.west + c * st;
+    if (CTX.mk[i]) ids[i] = ctxClass(lat, lon, CTX.zz[i]);
+    px[i * 4] = ids[i]; px[i * 4 + 1] = CTX.mk[i] ? 255 : 0;
+  }
+  const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  return { ids, tex };
+})();
+// typical height of each landform (10th to 90th percentile of its cells), for the key and labels
+(() => {
+  const hist = LAND.map(() => new Uint32Array(900)), add = (k, e) => { if (k && e > 0) hist[k][Math.min(899, Math.floor(e / 10))]++; };
+  for (let i = 0; i < REG.ids.length; i++) add(REG.ids[i], OV.zz[i]);
+  if (CREG) for (let r = 0; r < CTX.h; r++) for (let c = 0; c < CTX.w; c++) { const i = r * CTX.w + c, lat = CTX.north - r * CTX.step, lon = CTX.west + c * CTX.step; if (!inBox(lat, lon)) add(CREG.ids[i], CTX.zz[i]); }
+  const r50 = v => Math.round(v / 50) * 50;
+  hist.forEach((hh, k) => { if (!k) return; const n = hh.reduce((a, b) => a + b, 0); if (!n) return; let acc = 0, lo = null, hi = null;
+    for (let b = 0; b < 900; b++) { acc += hh[b]; if (lo === null && acc >= n * 0.1) lo = b * 10; if (hi === null && acc >= n * 0.9) hi = b * 10; }
+    LAND[k].rng = [r50(lo), Math.max(r50(lo) + 50, r50(hi))]; });
+})();
+const rngTxt = k => LAND[k].rng ? `${LAND[k].rng[0].toLocaleString()}–${LAND[k].rng[1].toLocaleString()} m` : '';
+const landAt = (lat, lon) => { if (CREG && !inBox(lat, lon)) { if (!inCtx(lat, lon)) return 0; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return CREG.ids[r * CTX.w + c] || 0; } if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
+const palData = new Uint8Array(256), palTex = new THREE.DataTexture(palData, 32, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
 palTex.magFilter = palTex.minFilter = THREE.NearestFilter; palTex.generateMipmaps = false;
 let palKey = null;
 function setPalette(hi) {
   hi = new Set(hi); LAND.forEach((l, i) => { if (l && l.sub && hi.has(l.sub)) hi.add(i); });
   const key = [...hi].sort().join(); if (key === palKey) return; palKey = key;
-  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.58 : 0.1) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); });
+  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.58 : 0.1) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); palData[(32 + i) * 4] = l.sub || i; });
   palTex.needsUpdate = true;
   document.querySelectorAll('.landkey button').forEach(b => b.classList.toggle('on', hi.has(+b.dataset.k)));
 }
 setPalette(new Set());
-Object.assign(U, { uReg: { value: REG.tex }, uPalT: { value: palTex }, uRegN: { value: new THREE.Vector2(OV.w, OV.h) }, uRegA: { value: 1 } });
+Object.assign(U, { uPalT: { value: palTex }, uRegA: { value: 1 } });
 
 // satellite imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0), baked into data/ as JPEG data URLs
 const satLoader = new THREE.TextureLoader();
@@ -167,29 +234,39 @@ const OV_SATBOX = new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), t
 const ovSat = window.WG_SAT_OV ? makeSatTex(window.WG_SAT_OV, tex => { try { mbase.getContext('2d').drawImage(tex.image, 0, 0, mbase.width, mbase.height); } catch (e) { } }) : null;
 function terrainMat(front, sat) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, polygonOffset: front, polygonOffsetFactor: front ? -1 : 0, polygonOffsetUnits: front ? -4 : 0 });
-  m.userData.u = sat || { uSat: { value: ovSat }, uSatBox: { value: OV_SATBOX } };
+  m.userData.u = Object.assign({ uSat: { value: ovSat }, uSatBox: { value: OV_SATBOX }, uReg: { value: REG.tex }, uRegN: { value: new THREE.Vector2(OV.w, OV.h) },
+    uRegBox: { value: OV_SATBOX }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) } }, sat || {});
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U, m.userData.u);
     sh.vertexShader = 'attribute float elev;attribute vec2 grad;uniform float uS;uniform float uSea;varying float vElev;varying float vSlope;varying vec2 vW;\n' + sh.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = elev<=uSea ? vec3(0.,1.,0.) : normalize(vec3(-grad.x*uS,1.,-grad.y*uS));')
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, max(elev,uSea)*uS, position.z); vElev=elev; vSlope=degrees(atan(length(grad)/111000.)); vW=(modelMatrix*vec4(transformed,1.)).xz;');
-    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'float rid(vec2 i){return floor(texture2D(uReg,(i+0.5)/uRegN).r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/16.,0.5));}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uSea;uniform int uMode;uniform vec4 uBox;uniform sampler2D uSat;uniform vec4 uSatBox;uniform sampler2D uReg;uniform sampler2D uPalT;uniform vec2 uRegN;uniform float uRegA;uniform vec4 uRegBox;uniform vec4 uHole;varying float vElev;varying float vSlope;varying vec2 vW;\n' + 'vec4 rtx(vec2 i){return texture2D(uReg,(clamp(i,vec2(0.),uRegN-1.)+0.5)/uRegN);}\nfloat rid(vec4 t){return floor(t.r*255.+0.5);}\nvec4 rpal(float k){return texture2D(uPalT,vec2((k+0.5)/32.,0.25));}\nfloat rfam(float k){return floor(texture2D(uPalT,vec2((k+0.5)/32.,0.75)).r*255.+0.5);}\n' + glRamp('rampE', RAMP) + '\n' + glRamp('rampS', SLOPE) + '\n' + sh.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
         if(vW.x<uBox.x||vW.x>uBox.y||vW.y<uBox.z||vW.y>uBox.w) discard;
+        if(uHole.y>uHole.x && vW.x>uHole.x && vW.x<uHole.y && vW.y>uHole.z && vW.y<uHole.w) discard;
         vec3 col = rampE(vElev);
         if(uMode==1) col = rampS(vSlope);
         if(uMode==2) col = vec3(0.80,0.79,0.76);
         if(uMode==4){ vec2 st = vec2((vW.x-uSatBox.x)/(uSatBox.y-uSatBox.x), (vW.y-uSatBox.z)/(uSatBox.w-uSatBox.z)); col = texture2D(uSat, st).rgb*1.3; }
-        if(uRegA>0.001 && vElev>uSea){
-          vec2 g = vec2((vW.x-uBox.x)/(uBox.y-uBox.x), (vW.y-uBox.z)/(uBox.w-uBox.z))*(uRegN-1.), i0 = floor(g), f = g-i0;
-          float ra = rid(i0), rb = rid(i0+vec2(1.,0.)), rc = rid(i0+vec2(0.,1.)), rd = rid(i0+vec2(1.,1.));
-          vec4 p = mix(mix(rpal(ra),rpal(rb),f.x), mix(rpal(rc),rpal(rd),f.x), f.y);
-          float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
-          col = col*(1.-p.a*uRegA) + p.rgb*uRegA;
-          float fa = ra>6.5?2.:ra, fb = rb>6.5?2.:rb, fc = rc>6.5?2.:rc, fd = rd>6.5?2.:rd;
-          float fmn = min(min(fa>0.?fa:99.,fb>0.?fb:99.),min(fc>0.?fc:99.,fd>0.?fd:99.)), fmx = max(max(fa,fb),max(fc,fd));
-          if(fmn<99. && fmx>fmn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA);
-          else if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.3*uRegA*uRegA);
+        if(vElev>uSea){
+          vec2 g = vec2((vW.x-uRegBox.x)/(uRegBox.y-uRegBox.x), (vW.y-uRegBox.z)/(uRegBox.w-uRegBox.z))*(uRegN-1.), i0 = floor(g), f = g-i0;
+          vec4 ta = rtx(i0), tb = rtx(i0+vec2(1.,0.)), tc = rtx(i0+vec2(0.,1.)), td = rtx(i0+vec2(1.,1.));
+          if(uRegA>0.001){
+            float ra = rid(ta), rb = rid(tb), rc = rid(tc), rd = rid(td);
+            vec4 p = mix(mix(rpal(ra),rpal(rb),f.x), mix(rpal(rc),rpal(rd),f.x), f.y);
+            col = col*(1.-p.a*uRegA) + p.rgb*uRegA;
+            float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
+            float fa = ra>0.?rfam(ra):0., fb = rb>0.?rfam(rb):0., fc = rc>0.?rfam(rc):0., fd = rd>0.?rfam(rd):0.;
+            float fmn = min(min(fa>0.?fa:99.,fb>0.?fb:99.),min(fc>0.?fc:99.,fd>0.?fd:99.)), fmx = max(max(fa,fb),max(fc,fd));
+            float ew = clamp(max(fwidth(g.x), fwidth(g.y))*3., 0., 1.);   // fade cell-sized edges when zoomed in
+            if(fmn<99. && fmx>fmn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA*ew);
+            else if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.3*uRegA*uRegA*ew);
+          }
+          // outside India: muted, so the country reads as the subject
+          float ind = mix(mix(ta.g,tb.g,f.x), mix(tc.g,td.g,f.x), f.y);
+          float gy = dot(col, vec3(0.3,0.59,0.11));
+          col = mix(mix(col, vec3(gy), 0.7)*0.8, col, ind);
         }
         if(uMode==4 && uSea<3.5){ }
         else if(vElev<=uSea){ vec3 w = mix(vec3(0.20,0.46,0.62), vec3(0.06,0.22,0.38), clamp((uSea-vElev)/400.,0.,1.)); col = uMode==4 && vElev>3. ? mix(col, w, 0.78) : w; }
@@ -220,8 +297,18 @@ function buildGeom(z, w, h, stepDeg) {
 const ov = new THREE.Mesh(buildGeom(OV.zz, OV.w, OV.h, OV.step), ovMat);
 ov.frustumCulled = false; scene.add(ov);
 const W = (OV.east - OV.west) * COSL, H = OV.north - OV.south;
-const base = new THREE.Mesh(new THREE.BoxGeometry(W, 0.1, H), new THREE.MeshStandardMaterial({ color: 0x24302b, roughness: 1 }));
-base.position.y = -0.08; scene.add(base);
+let ctxMesh = null;
+if (CTX) {
+  const CB = new THREE.Vector4(toX(CTX.west), toX(CTX.east), toZ(CTX.north), toZ(CTX.south)), ins = 0.03;
+  const satC = window.WG_SAT_CTX ? makeSatTex(window.WG_SAT_CTX) : ovSat;
+  const m = terrainMat(false, { uBox: { value: CB }, uSat: { value: satC }, uSatBox: { value: CB }, uReg: { value: CREG.tex }, uRegN: { value: new THREE.Vector2(CTX.w, CTX.h) }, uRegBox: { value: CB },
+    uHole: { value: new THREE.Vector4(toX(OV.west + ins), toX(OV.east - ins), toZ(OV.north - ins), toZ(OV.south + ins)) } });
+  ctxMesh = new THREE.Mesh(buildGeom(CTX.zz, CTX.w, CTX.h, CTX.step), m);
+  ctxMesh.position.set(toX((CTX.west + CTX.east) / 2), -0.0012, toZ((CTX.north + CTX.south) / 2)); ctxMesh.frustumCulled = false; scene.add(ctxMesh);
+}
+const BW = CTX ? (CTX.east - CTX.west) * COSL : W, BH = CTX ? CTX.north - CTX.south : H;
+const base = new THREE.Mesh(new THREE.BoxGeometry(BW, 0.1, BH), new THREE.MeshStandardMaterial({ color: 0x24302b, roughness: 1 }));
+base.position.set(CTX ? toX((CTX.west + CTX.east) / 2) : 0, -0.08, CTX ? toZ((CTX.north + CTX.south) / 2) : 0); scene.add(base);
 scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x3b3226, 0.5));
 const sun = new THREE.DirectionalLight(0xfff2de, 1.1); scene.add(sun); scene.add(sun.target);
 function setSun() {
@@ -242,6 +329,7 @@ const ovl = new THREE.Group(); scene.add(ovl);
 const riverMat = new THREE.LineBasicMaterial({ color: 0x3fa9e0, transparent: true, opacity: 0.9 });
 const lakeMat = new THREE.LineBasicMaterial({ color: 0x8fd3ff });
 const stateMat = new THREE.LineBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.75 });
+const indiaMat = new THREE.LineBasicMaterial({ color: 0xffe2a8 });
 function setGlow(on) { S.glow = on; riverMat.color.set(on ? 0x8ff0ff : 0x3fa9e0); riverMat.opacity = on ? 1 : 0.9; }
 function drape(lines, step) {
   const pts = [];
@@ -260,6 +348,7 @@ function buildOverlays() {
     ovl.add(new THREE.LineSegments(drape(OL.lakes.flatMap(r => r.l), 0.01), lakeMat));
   }
   if (S.states) ovl.add(new THREE.LineSegments(drape(OL.states, 0.01), stateMat));
+  if (S.states && OL.india) ovl.add(new THREE.LineSegments(drape(OL.india, 0.01), indiaMat));
   ovl.children.forEach(o => { o.frustumCulled = false; o.renderOrder = 2; });
 }
 let ovlTimer; const rebuildOverlaysSoon = () => { clearTimeout(ovlTimer); ovlTimer = setTimeout(() => { buildOverlays(); drawProfileLine(); }, 120); };
@@ -324,16 +413,17 @@ const CAT = {
   hill: { n: 'Hill stations', one: 'Hill station', c: '#9be07a' }, falls: { n: 'Waterfalls', one: 'Waterfall', c: '#5cc8ff' }, dam: { n: 'Dams & reservoirs', one: 'Dam', c: '#2f8fd6' },
   heritage: { n: 'Parks & heritage', one: 'Park or heritage site', c: '#c88cf0' }, city: { n: 'Cities', one: 'City', c: '#ffffff' }
 };
-const PLACES = window.WG_PLACES.filter(p => CAT[p.t] && inBox(p.lat, p.lon));
+const PLACES = window.WG_PLACES.filter(p => CAT[p.t] && inCtx(p.lat, p.lon));
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const RANK = { sel: -2, pin: -1, region: 0, pass: 1, peak: 2, heritage: 3, falls: 4, hill: 5, dam: 6, city: 7 };
 const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
   if (p.t === 'region' && placeLand[p.n]) d.style.setProperty('--rc', landRgb(placeLand[p.n]));
-  d.textContent = p.n; if (p.h) { const s = document.createElement('small'); s.textContent = p.h; d.appendChild(s); }
+  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p' && LAND[lkk].rng) p.h2 = 'mostly ' + rngTxt(lkk) + ' up';
+  d.textContent = p.n; if (p.h2) { const s = document.createElement('small'); s.textContent = p.h2; d.appendChild(s); } if (p.h) { const s = document.createElement('small'); s.textContent = p.h; d.appendChild(s); }
   d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = -1;
-  labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? 24 : (p.h ? 38 : 25);
+  labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25);
 });
 labelsEl.addEventListener('click', e => { const d = e.target.closest('.lb[data-i]'); if (d) selectPlace(PLACES[+d.dataset.i], true); });
 const order = [...PLACES].sort((a, b) => RANK[a.t] - RANK[b.t]);
@@ -410,7 +500,7 @@ function nudge(e) {
   g.lat = Math.min(OV.north, Math.max(OV.south, g.lat)); g.lon = Math.min(OV.east, Math.max(OV.west, g.lon));
   goal = g; anim = null; storyFollow = false; return true;
 }
-const HOME = [15.1, 78.3, 17, 205, 52];
+const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 81.5, 36, 190, 60];
 const placeDist = p => p.t === 'region' ? 4 : p.t === 'city' ? 1.6 : 1.1;
 
 // smooth zoom towards the cursor
@@ -460,7 +550,7 @@ function pick(ev) {
   ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const o = ray.ray.origin, d = ray.ray.direction, p = new THREE.Vector3();
-  const above = t => { p.copy(o).addScaledVector(d, t); const lat = toLat(p.z), lon = toLon(p.x); if (!inBox(lat, lon)) return p.y > 0 ? 1 : -2; return p.y - yAt(lat, lon); };
+  const above = t => { p.copy(o).addScaledVector(d, t); const lat = toLat(p.z), lon = toLon(p.x); if (!inCtx(lat, lon)) return p.y > 0 ? 1 : -2; return p.y - yAt(lat, lon); };
   let t0 = 0, t = 0.02;
   while (t < 90) {
     const a = above(t);
@@ -474,6 +564,7 @@ function pick(ev) {
 // ================= infographic card =================
 function westCoast(lat, lon) { for (let x = lon; x >= OV.west; x -= 0.01) if (elevAt(lat, x) <= 3) return x; return null; }
 function crestSide(lat, lon) {
+  if (!inBox(lat, lon)) return null;
   if (lat > 21 && lon < 78.5) return { k: 'west', t: '<b>Narmada–Tapi country.</b> Rivers here run west along rift valleys to the Arabian Sea.' };
   const coast = westCoast(lat, lon);
   if (coast === null || lat < 8.1) return null;
@@ -492,11 +583,11 @@ function cardStats(lat, lon) {
   }
   let steep = 0;
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) steep = Math.max(steep, slopeAt(lat + i * 0.005, lon + j * 0.005));
-  const coast = westCoast(lat, lon);
+  const coast = inBox(lat, lon) ? westCoast(lat, lon) : null;
   return { e, relief: hi > lo ? hi - lo : 0, steep, sea: coast === null ? null : (lon - coast) * 111 * Math.cos(lat * Math.PI / 180) };
 }
 function sectionSvg(lat, lon) {
-  const svg = $('cardSec'), w = svg.clientWidth || 318, h = 96, a = Math.max(OV.west, lon - 1.3), b = Math.min(OV.east, lon + 1.3), N = 180;
+  const svg = $('cardSec'), w = svg.clientWidth || 318, h = 96, a = Math.max(CTX ? CTX.west : OV.west, lon - 1.3), b = Math.min(CTX ? CTX.east : OV.east, lon + 1.3), N = 180;
   const pts = Array.from({ length: N + 1 }, (_, i) => { const x = a + (b - a) * i / N; return [x, elevAt(lat, x)]; });
   const hi = Math.max(600, ...pts.map(p => p[1])) * 1.1, lo = -60, sea = seaEff();
   const X = x => (x - a) / (b - a) * w, Y = e => 6 + (1 - (e - lo) / (hi - lo)) * (h - 22);
@@ -536,7 +627,7 @@ function openCard(o) {
       <div><strong>${wet ? 'Sea' : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' : 'elevation here (model)'}</div>
       <div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>
-      <div><strong>${st.sea === null ? '—' : fmt(st.sea) + ' km'}</strong>to the Arabian Sea, due west</div>
+      ${st.sea === null ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>
     ${side && !wet ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     <div class="sec"><span>Nearby</span></div>
@@ -772,10 +863,28 @@ const legends = [
 function setMode(m) { S.mode = m; U.uMode.value = m; $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
 function setSea(v) { S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
-const KEY_ORDER = [1, 2, 7, 8, 3, 4, 5, 6];
-const landKeyHtml = full => KEY_ORDER.map(k => [LAND[k], k]).map(([l, k]) => l ? `<button data-k="${k}"${l.sub ? ' class="sub"' : ''}><i style="background:${landRgb(k)}"></i><span><b>${l.n}</b>${full ? `<small>${esc(l.one)}</small>` : ''}</span></button>` : '').join('');
-$('landKey').innerHTML = '<h4>Landforms</h4>' + landKeyHtml(false);
-$('landLegend').innerHTML = '<h2>Landforms</h2>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the broken Eastern Ghats. Boundaries are approximate.</p>';
+// A real west-east section across south India, coloured by landform: what "plateau" means.
+function plateauSvg(w, full) {
+  const lat = 12.95, a = 74.3, b = 80.5, n = 150, h = full ? 104 : 84, top = 18, bot = h - (full ? 20 : 16);
+  const pts = Array.from({ length: n + 1 }, (_, i) => { const lon = a + (b - a) * i / n; return [lon, elevAt(lat, lon), landAt(lat, lon)]; });
+  const X = lon => (lon - a) / (b - a) * w, Y = e => bot - Math.max(0, e) / 1900 * (bot - top), sea = Y(0);
+  let out = `<rect x="0" y="${sea}" width="${w}" height="${h - sea}" fill="#2f6f9a"/>`;
+  for (let i = 0; i < n; i++) {
+    const [l0, e0, k0] = pts[i], [l1, e1] = pts[i + 1]; if (e0 <= 3 && e1 <= 3) continue;
+    const c = k0 ? landRgb(k0) : '#9a8a70';
+    out += `<path d="M${X(l0).toFixed(1)} ${sea}L${X(l0).toFixed(1)} ${Y(e0).toFixed(1)}L${X(l1).toFixed(1)} ${Y(e1).toFixed(1)}L${X(l1).toFixed(1)} ${sea}Z" fill="${c}" stroke="${c}" stroke-width=".6"/>`;
+  }
+  out += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="1"/>`;
+  const t = (x, y, s, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
+  const plat = pts.filter(p => p[2] === 7 || p[2] === 2), mid = plat[Math.floor(plat.length / 2)], px = mid ? X(mid[0]) : w * 0.5, py = mid ? Y(mid[1]) : top;
+  out += t(X(75.55), 12, 'Ghats') + t(px, py - 6, 'Plateau') + (full ? t(X(78.9), 12, 'E. Ghats') + t(4, h - 4, 'Arabian Sea', 'start') + t(w - 4, h - 4, 'Bay of Bengal', 'end') : '');
+  return `<svg class="psvg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Cross-section across south India at 13 degrees north: the Western Ghats rise steeply from the Arabian Sea to a high, flat plateau, which falls gently to the Eastern Ghats and the Bay of Bengal">${out}</svg>`;
+}
+const landRow = (k, full) => { const l = LAND[k]; return `<button data-k="${k}"${l.sub ? ' class="sub"' : ''}><i style="background:${landRgb(k)}"></i><span><b>${l.n}</b>${full ? `<small>${l.g === 'p' && l.rng ? `Mostly ${rngTxt(k)} up. ` : ''}${esc(l.one)}</small>` : ''}</span></button>`; };
+const landKeyHtml = full => GROUPS.map(([g, name, sub, ks]) => `<h5>${name}${sub ? ` <span>${sub}</span>` : ''}</h5>` + ks.filter(k => LAND[k]).map(k => landRow(k, full)).join('')).join('');
+$('landKey').innerHTML = `<button class="khead" aria-expanded="true">Landforms<span aria-hidden="true">▾</span></button><div class="kbody">${plateauSvg(184, false)}<p class="pcap">A plateau is high, flat land raised above its surroundings. Section across south India, height exaggerated.</p>${landKeyHtml(false)}</div>`;
+$('landKey').querySelector('.khead').onclick = e => { const k = $('landKey'), shut = k.classList.toggle('min'); e.currentTarget.setAttribute('aria-expanded', !shut); };
+$('landLegend').innerHTML = '<h2>Landforms</h2>' + plateauSvg(286, true) + '<p class="note">A plateau is high, mostly flat land raised above its surroundings, usually with a steep edge on at least one side. This is a real section across south India at 13° N, with the height exaggerated about 60 times.</p>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the smaller plateaus and broken ranges. Boundaries are approximate, and plateau heights are the middle 80% of each area on this terrain model.</p>';
 let keyHover = 0;
 document.querySelectorAll('.landkey').forEach(el => {
   el.addEventListener('pointerover', e => { const b = e.target.closest('button'); keyHover = b ? +b.dataset.k : 0; });
@@ -799,6 +908,7 @@ $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
 $('reset').onclick = () => { closeCard(); flyTo(...HOME); };
+$('indiaView').onclick = () => { closeCard(); flyTo(...INDIA); };
 
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
@@ -835,7 +945,7 @@ function loop(now) {
   controls.update();
   { // never let the camera dip into the terrain
     const cl = toLat(camera.position.z), cn = toLon(camera.position.x);
-    if (inBox(cl, cn)) { const gy = yAt(cl, cn) + 0.012; if (camera.position.y < gy) camera.position.y = gy; }
+    if (inCtx(cl, cn)) { const gy = yAt(cl, cn) + 0.012; if (camera.position.y < gy) camera.position.y = gy; }
   }
   const dist = camera.position.distanceTo(controls.target);
   U.uRegA.value = S.land ? Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))) : 0;
@@ -859,5 +969,5 @@ setSun(); setMode(ovSat ? 4 : 0); setHaze(); setTouchMode(); renderList(); build
 flyTo(...HOME, true);
 requestAnimationFrame(loop);
 $('load').remove();
-fromHash(true);
+if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && $('card').hidden && $('storyBox').hidden) flyTo(...HOME); }, 1400); }
 }

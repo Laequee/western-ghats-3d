@@ -4,12 +4,16 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 
 **Live:** https://laequee.github.io/western-ghats-3d/
 
+![All of India with its plateaus](docs/india.png)
+
 ![Landform regions over the satellite view](docs/landforms.png)
 
 ![Satellite view: the monsoon chapter](docs/satellite.png)
 
 ## What you can do
 
+- **All of India.** The detailed Western Ghats and Deccan sit inside a lighter terrain and satellite map of the whole country, with the Himalaya, the Northern Plains, the Thar and the Northeast. Areas outside India are muted. Press *All of India* in Layers to see it whole.
+- **Plateaus made plain.** The key groups landforms into plateaus (warm colours: raised, mostly flat land), mountains and plains, and opens with a real cross-section across south India that shows what a plateau is. Each plateau label gives its typical height, worked out from the terrain: Deccan, Maharashtra, Mysore, Telangana, Malwa, Bundelkhand, Baghelkhand, Chota Nagpur and Meghalaya.
 - **See the landforms.** The Western Ghats, Deccan Plateau (with its sub-regions, the higher Mysore Plateau and the Telangana Plateau), Eastern Ghats, both coastal plains and the Satpura Range are shaded on the terrain in their own colours. Hover the key to light one up, click it to fly there. Tapping any point says which landform it is in. The regions are worked out from the terrain (crest line, height, distance from the coast) plus hand-drawn outlines for the broken Eastern Ghats, so their edges are approximate.
 - **Satellite view.** A cloud-free Sentinel-2 mosaic draped on the 3D terrain. It is the default view, with sharper imagery (~170 m) streaming in as you zoom. The monsoon story chapter uses it to show green windward forest against the dry rain-shadow plateau.
 
@@ -84,6 +88,12 @@ cd ..
 python tools/build_data.py .                # writes data/overview.js, data/overlay.js, data/t_*.js
 ```
 
+All-India context layer (terrain, satellite, national outline, and rivers and state lines for the whole country; it rewrites `data/overlay.js`):
+
+```
+python tools/build_context.py <workdir> data <natural-earth dir>
+```
+
 Satellite imagery (after the terrain build, since it reads the tile list from `data/overview.js`):
 
 ```
@@ -105,6 +115,8 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 
 - **Elevation:** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen / Tilezen). Sources include SRTM (NASA, USGS), GMTED2010 and ETOPO1; see [the full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Satellite imagery:** [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0. The 2016 mosaic is used because later years carry a non-commercial licence.
+- **All-India imagery colour balance:** north of the peninsula, broad colour from [NASA Blue Marble Next Generation](https://visibleearth.nasa.gov/collection/1484/blue-marble) (public domain) via NASA GIBS, to remove haze seams in the 2016 Sentinel mosaic.
+- **National boundary:** Natural Earth `admin_0_countries_ind`, India's official point of view.
 - **Rivers, lakes, state lines:** [Natural Earth](https://www.naturalearthdata.com/), public domain.
 - **3D:** [three.js](https://threejs.org/) r128 (MIT).
 - **Fonts:** Archivo and Inter from Google Fonts (OFL).
