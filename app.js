@@ -831,11 +831,20 @@ function factFile(place) {
 const PHOTOS = window.WG_PHOTOS || {};
 function gallery(place) {
   const ph = place && PHOTOS[place.n]; if (!ph || !ph.length) return '';
-  return `<div class="gal${ph.length > 1 ? ' two' : ''}">${ph.map((q, i) => `<figure><button class="ph" data-ph="${i}" aria-label="Enlarge photo: ${esc(q.cap)}"><img src="${esc(q.src)}" alt="${esc(q.cap)}" loading="lazy" width="${q.w}" height="${q.h}"></button></figure>`).join('')}</div>`
+  return `<div class="gal${ph.length > 1 ? ' two' : ''}">${ph.map((q, i) => `<figure><button class="ph" data-ph="${i}" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" loading="lazy" width="${q.w}" height="${q.h}"></button></figure>`).join('')}</div>`
     + `<p class="phcap">${esc(ph[0].cap)}${ph[1] ? ' · ' + esc(ph[1].cap) : ''}. <span>Photos: ${ph.map(q => `<a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.author)}, ${esc(q.license)}</a>`).join('; ')}, via Wikimedia Commons</span></p>`;
 }
+const phUrl = q => q.src || (window.WG_PH || {})[q.id];
+function fillPhotos(place) {   // the artifact copy keeps photos in bundles (data/ph/*.js) loaded on first use
+  const ph = place && PHOTOS[place.n]; if (!ph || ph.every(q => q.src)) return;
+  const set = () => $('card').querySelectorAll('.gal img').forEach((im, i) => { if (ph[i] && phUrl(ph[i])) im.src = phUrl(ph[i]); });
+  if (ph.every(phUrl)) return set();
+  let sc = document.querySelector(`script[data-pk="${ph[0].pk}"]`);
+  if (!sc) { sc = document.createElement('script'); sc.src = ph[0].pk; sc.dataset.pk = ph[0].pk; document.head.appendChild(sc); }
+  sc.addEventListener('load', set);
+}
 function showPhoto(q) {
-  const v = $('phView'); v.querySelector('img').src = q.big || q.src; v.querySelector('img').alt = q.cap;
+  const v = $('phView'); v.querySelector('img').src = phUrl(q); v.querySelector('img').alt = q.cap;
   v.querySelector('figcaption').innerHTML = `${esc(q.cap)} <span>${esc(q.author)}, <a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.license)}</a></span>`;
   v.hidden = false; v.querySelector('button').focus();
 }
@@ -879,6 +888,7 @@ function openCard(o, refresh) {
   $('card').hidden = false; $('card').scrollTop = 0;
   if (!isRegion && !noSec) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
+  fillPhotos(o.place);
   $('card').querySelectorAll('.ph').forEach(b => b.onclick = () => showPhoto(PHOTOS[o.place.n][+b.dataset.ph]));
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
