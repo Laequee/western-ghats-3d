@@ -2,6 +2,8 @@
 {
 const $ = id => document.getElementById(id);
 const OV = window.WG_OVERVIEW, OL = window.WG_OVERLAY;
+OL.rivers.push({ n: 'Mandovi', l: [[[74.37, 15.6], [74.25, 15.57], [74.13, 15.53], [74.05, 15.5], [73.98, 15.47], [73.93, 15.48], [73.88, 15.5], [73.82, 15.5]],
+  [[74.31, 15.31], [74.22, 15.37], [74.12, 15.42], [74.03, 15.46], [73.98, 15.47]]] });   // approximate, traced by hand (Mhadei and the Dudhsagar branch)
 if (!OV || !window.THREE || !window.WG_PLACES) { $('load').textContent = 'Could not load the terrain files. Keep the data folder next to index.html.'; throw new Error('missing data'); }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -120,7 +122,7 @@ const LAND = [null,
   { n: 'Aravalli Range', g: 'm', c: [220, 70, 160], one: 'Among the oldest mountains on Earth, now worn down to low ridges between Delhi and Gujarat.', places: ['Aravalli Range'] },
   { n: 'North-eastern hills', g: 'm', c: [130, 110, 220], one: 'The Purvanchal: forested ranges along the Myanmar border.', places: ['North-eastern hills'] },
   { n: 'Thar Desert', g: 'l', c: [250, 225, 160], one: 'The Great Indian Desert, a dry sandy plain in the far west.', places: ['Thar Desert'] },
-  { n: 'Northern Plains', g: 'l', c: [80, 205, 110], one: 'The Indo-Gangetic plain: vast, flat and fertile, built from Himalayan silt.', places: ['Northern Plains'] }];
+  { n: 'Northern Plains', g: 'l', c: [80, 205, 110], one: 'With the Brahmaputra valley, the Indo-Gangetic plain: vast, flat and fertile, built from Himalayan silt.', places: ['Northern Plains'] }];
 const GROUPS = [['p', 'Plateaus', 'raised, mostly flat land', [2, 9, 7, 8, 10, 11, 12, 13, 14]], ['m', 'Mountains and hills', '', [15, 1, 3, 6, 16, 17]], ['l', 'Plains and desert', 'low, flat land', [19, 4, 5, 18]]];
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
 const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
@@ -140,7 +142,8 @@ const PLATEAU_POLYS = [
   [[[78.2, 24.5], [78.6, 23.6], [79.6, 23.7], [80.6, 24.3], [81.0, 25.2], [80.0, 25.8], [78.8, 25.9], [78.0, 25.4]], 11, 170],
   [[[80.6, 23.3], [82.5, 23.3], [82.8, 24.2], [82.4, 24.9], [81.2, 25.0], [80.6, 24.3]], 12, 250],
   [[[82.6, 22.2], [84.3, 21.9], [86.0, 22.0], [87.4, 22.5], [87.6, 23.5], [86.9, 24.6], [85.6, 24.9], [84.0, 24.6], [83.2, 24.0], [82.6, 23.2]], 13, 200],
-  [[[89.8, 25.1], [92.8, 25.1], [92.8, 26.1], [89.8, 26.1]], 14, 700]];
+  [[[89.8, 25.1], [92.8, 25.1], [92.8, 26.1], [89.8, 26.1]], 14, 450]];
+const TRIPURA = [[91.15, 22.95], [91.9, 22.9], [92.3, 23.6], [92.3, 24.4], [91.9, 24.5], [91.3, 24.1], [91.1, 23.5]];
 const ARAVALLI = [[72.6, 24.0], [73.4, 24.0], [74.6, 25.3], [75.8, 26.8], [77.3, 28.4], [77.1, 28.7], [75.3, 27.2], [74.0, 25.9], [72.75, 24.9], [72.5, 24.7]];
 const NE_HILLS = [[92.2, 22.0], [93.5, 21.9], [94.6, 23.5], [95.4, 25.0], [96.9, 27.2], [95.6, 27.4], [94.2, 26.3], [93.2, 25.7], [92.8, 25.0], [92.3, 24.0]];
 const EG_ODISHA = [[84.4, 19.0], [85.6, 19.8], [86.0, 20.6], [85.4, 21.6], [84.4, 21.2]];
@@ -151,6 +154,7 @@ function ctxClass(lat, lon, e) {
   for (const [P, k, m] of PLATEAU_POLYS) if (e >= m && inPoly(lon, lat, P)) return k;
   if (e >= 400 && inPoly(lon, lat, ARAVALLI)) return 16;
   if (e >= 400 && inPoly(lon, lat, NE_HILLS)) return 17;
+  if (e >= 40 && inPoly(lon, lat, TRIPURA)) return 17;
   if (e >= 300 && inPoly(lon, lat, EG_ODISHA)) return 3;
   if (lat >= 26.8 && e >= 700) return 15;
   if (e < 600 && inPoly(lon, lat, THAR)) return 18;
@@ -166,7 +170,7 @@ const REG = (() => {
   for (let r = 0; r < h; r++) {
     const lat = OV.north - r * st;
     for (let c = 0, n = 0; c < w; c++) { n = land(r, c) ? n + 1 : 0; if (n >= run) { coast[r] = c - run + 1; break; } }   // skip small islands
-    for (let c = w - 1, n = 0; c >= 0; c--) { n = land(r, c) ? n + 1 : 0; if (n >= run) { ecoast[r] = c + run - 1; break; } }
+    if (!land(r, w - 1)) for (let c = w - 1, n = 0; c >= 0; c--) { n = land(r, c) ? n + 1 : 0; if (n >= run) { ecoast[r] = c + run - 1; break; } }
     if (coast[r] < 0 || lat < 8.1 || lat > 21.3) continue;
     let best = -1e9; for (let c = coast[r]; c < Math.min(w, coast[r] + Math.round(1.6 / st)); c++) if (z[r * w + c] > best) { best = z[r * w + c]; crest[r] = c; }
   }
@@ -325,9 +329,9 @@ function terrainMat(front, sat) {
             float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
             float fa = ra>0.?rfam(ra):0., fb = rb>0.?rfam(rb):0., fc = rc>0.?rfam(rc):0., fd = rd>0.?rfam(rd):0.;
             float fmn = min(min(fa>0.?fa:99.,fb>0.?fb:99.),min(fc>0.?fc:99.,fd>0.?fd:99.)), fmx = max(max(fa,fb),max(fc,fd));
-            float ew = smoothstep(0.25, 0.7, max(fwidth(g.x), fwidth(g.y)));   // fade cell-sized edges when zoomed in
-            if(fmn<99. && fmx>fmn) col = mix(col, vec3(1.), 0.65*uRegA*uRegA*ew);
-            else if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.3*uRegA*uRegA*ew);
+            float fw = max(fwidth(g.x), fwidth(g.y)), ew = smoothstep(0.25, 0.7, fw) * (1. - smoothstep(1.2, 3., fw));   // fade cell-sized edges when zoomed in
+            if(fmn<99. && fmx>fmn) col = mix(col, vec3(1.), 0.45*uRegA*uRegA*ew);
+            else if(mn<99. && mx>mn) col = mix(col, vec3(1.), 0.18*uRegA*uRegA*ew);
           }
           // outside India: muted, so the country reads as the subject
           float ind = mix(mix(ta.g,tb.g,f.x), mix(tc.g,td.g,f.x), f.y);
@@ -744,6 +748,7 @@ function crestSide(lat, lon) {
   const dk = (lon - crest) * 111 * Math.cos(lat * Math.PI / 180);
   if (dk < -2) return { k: 'west', t: `<b>West of the Ghats crest</b>, about ${Math.round(-dk)} km. Water here generally drains west to the Arabian Sea.` };
   if (dk <= 2) return { k: 'crest', t: '<b>On the Ghats crest.</b> The divide between Arabian Sea and Bay of Bengal drainage runs close by.' };
+  if (dk > 400) return { k: 'east', t: '<b>Bay of Bengal drainage.</b> Far east of the Ghats crest; water here drains east to the Bay of Bengal.' };
   return { k: 'east', t: `<b>East of the Ghats crest</b>, about ${Math.round(dk)} km. Water here generally drains east across the plateau towards the Bay of Bengal.` };
 }
 function cardStats(lat, lon) {
@@ -806,19 +811,19 @@ function openCard(o) {
     <div class="kind">${kind}</div>${note}
     ${factFile(o.place)}
     ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
-    ${isRegion ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
+    ${isRegion || wet ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
-      <div><strong>${wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(st.e) + ' m'}</strong>${o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
+      <div><strong>${wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
       ${wet ? '' : `<div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
-      ${st.sea === null || wet ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
+      ${st.sea === null || wet || st.sea > 200 ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
     ${side && !wet && !isRegion ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
-  if (!isRegion) sectionSvg(lat, lon);
+  if (!isRegion && !wet) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };

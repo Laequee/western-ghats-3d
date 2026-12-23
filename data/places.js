@@ -116,7 +116,7 @@ window.WG_PLACES = [
   { t: 'river', n: 'Bhima', lat: 17.68, lon: 75.33, note: 'A major tributary of the Krishna, flowing southeast across the Maharashtra Plateau past Pandharpur.' },
   { t: 'river', n: 'Kaveri', alt: 'Cauvery', lat: 12.42, lon: 76.70, note: 'About 800 km from Talakaveri in Kodagu, over the Mysore Plateau and down to a wide delta in Tamil Nadu.' },
   { t: 'river', n: 'Mahanadi', lat: 20.84, lon: 83.92, note: 'About 850 km from the Chhattisgarh plain to a delta in Odisha, held back by the Hirakud dam upstream.' },
-  { t: 'river', n: 'Mandovi', alt: 'Mahadayi', lat: 15.52, lon: 73.98, note: 'A short, fast river that drops off the Ghats and crosses Goa to the Arabian Sea at Panaji.' },
+  { t: 'river', n: 'Mandovi', alt: 'Mahadayi', lat: 15.49, lon: 74.02, note: 'A short, fast river that drops off the Ghats and crosses Goa to the Arabian Sea at Panaji.' },
   { t: 'river', n: 'Ganga', alt: 'Ganges', lat: 25.30, lon: 83.03, note: 'About 2,500 km from the Gangotri Glacier across the Northern Plains to the Bay of Bengal.' },
   { t: 'river', n: 'Yamuna', alt: 'Jamuna', lat: 27.18, lon: 78.04, note: 'The longest tributary of the Ganga, from Yamunotri past Delhi and Agra to meet it at Prayagraj.' },
   { t: 'river', n: 'Brahmaputra', lat: 27.48, lon: 94.90, note: 'Enters India from Tibet as the Siang and crosses Assam in a wide, braided channel to Bangladesh.' },
