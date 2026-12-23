@@ -449,7 +449,8 @@ function buildOverlays() {
   if (S.states && OL.india) ovl.add(new THREE.LineSegments(drape(OL.india, 0.01), indiaMat));
   ovl.children.forEach(o => { o.frustumCulled = false; o.renderOrder = 2; });
 }
-let ovlTimer; const rebuildOverlaysSoon = () => { clearTimeout(ovlTimer); ovlTimer = setTimeout(() => { buildOverlays(); drawProfileLine(); }, 120); };
+let ovlTimer, ovlLast = 0; const rebuildOverlaysSoon = () => { clearTimeout(ovlTimer); const go = () => { ovlLast = performance.now(); buildOverlays(); drawProfileLine(); };
+  if (performance.now() - ovlLast > 150) go(); ovlTimer = setTimeout(go, 160); };
 
 // ================= detail tiles =================
 const chunkSet = new Set(OV.chunks); let loading = 0;
@@ -785,9 +786,9 @@ function sectionSvg(lat, lon) {
     + `<line x1="${ex}" x2="${ex}" y1="${ey}" y2="${h - 16}" stroke="#e2552d" stroke-dasharray="3 2"/><circle cx="${ex}" cy="${ey}" r="4.5" fill="#e2552d" stroke="#fff" stroke-width="1.5"/>`
     + `<text x="2" y="${h - 3}">West · ${Math.round((lon - a) * 111 * Math.cos(lat * Math.PI / 180))} km</text><text x="${w - 2}" y="${h - 3}" text-anchor="end">${Math.round((b - lon) * 111 * Math.cos(lat * Math.PI / 180))} km · East</text>`;
 }
-function nearestAny(lat, lon) { let best = null; for (const p of PLACES) if (p.t !== 'region') { const d = km({ lat, lon }, p); if (!best || d < best[1]) best = [p, d]; } return best; }
+function nearestAny(lat, lon) { let best = null; for (const p of PLACES) if (p.t !== 'region' && p.t !== 'river') { const d = km({ lat, lon }, p); if (!best || d < best[1]) best = [p, d]; } return best; }
 function nearby(lat, lon, self) {
-  return PLACES.filter(p => p !== self && p.t !== 'region').map(p => [p, km({ lat, lon }, p)]).filter(x => x[1] <= 150).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  return PLACES.filter(p => p !== self && p.t !== 'region' && p.t !== 'river').map(p => [p, km({ lat, lon }, p)]).filter(x => x[1] <= 150).sort((a, b) => a[1] - b[1]).slice(0, 3);
 }
 function summit(lat, lon) {
   let best = { lat, lon, e: elevAt(lat, lon) };
@@ -814,9 +815,9 @@ function openCard(o) {
   const near = nearby(lat, lon, o.place);
   const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : 0)); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
-  const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}`
+  const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
-  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? 'in the mountains' : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
+  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? 'in the mountains' : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
@@ -825,7 +826,7 @@ function openCard(o) {
     ${isRegion || wet ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
-      <div><strong>${wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
+      <div><strong>${wet && S.sea > 0 && st.e > 3 ? 'Flooded' : wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet && S.sea > 0 && st.e > 3 ? `land ${fmt(st.e)} m high, under the sea raised by ${S.sea} m` : wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'pass' && o.place.h && Math.abs(parseInt(o.place.h.replace(/,/g, '')) - st.e) > 100 ? `here on this model (pass surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid blurs the saddle)` : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
       ${wet ? '' : `<div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
       ${st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
@@ -921,7 +922,8 @@ $('presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.n}</bu
 $('presets').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const p = PRESETS[+b.dataset.i];
   clearProfile(); closeCard(); prof.a = p.a; prof.b = p.b; setPin(0, p.a); setPin(1, p.b); computeProfile();
-  flyTo(p.a.lat * 0.6 + p.b.lat * 0.4, p.a.lon * 0.6 + p.b.lon * 0.4, Math.max(1.8, km(p.a, p.b) / 111 * 2.1), 180, 40);   // lean toward A so the panel does not hide it
+  const ns = Math.abs(p.a.lat - p.b.lat) > Math.abs(p.a.lon - p.b.lon) * 0.8, ml = (p.a.lat + p.b.lat) / 2, mo = (p.a.lon + p.b.lon) / 2, dd = Math.max(1.8, km(p.a, p.b) / 111 * 2.2);
+  flyTo(ns ? ml : ml - dd * 0.12, ns ? mo - dd * 0.12 : mo, dd, ns ? 270 : 180, 40);   // aim beyond the line so both pins sit above the panel
 };
 $('profBtn').onclick = () => { profMode = !profMode; $('profBtn').setAttribute('aria-pressed', profMode); stage.classList.toggle('pick', profMode); if (profMode) { clearProfile(); closeCard(); } };
 $('profClear').onclick = clearProfile;
@@ -1016,7 +1018,7 @@ let chapTarget = null;
 function goChapter(i) {
   i = Math.max(0, Math.min(STORY.length - 1, i)); chapTarget = i; clearTimeout(goChapter.t); goChapter.t = setTimeout(() => chapTarget = null, 1200);
   const s = $('chapters').children[i]; if (!s) return;
-  const box = $('storyBox'); box.scrollTo({ top: s.offsetTop - box.clientHeight / 2 + s.offsetHeight / 2, behavior: reduced.matches ? 'auto' : 'smooth' });
+  const box = $('storyBox'); box.scrollTo({ top: s.offsetHeight > box.clientHeight - 60 ? s.offsetTop - 56 : s.offsetTop - box.clientHeight / 2 + s.offsetHeight / 2, behavior: reduced.matches ? 'auto' : 'smooth' });
 }
 function startStory() {
   closeCard(); clearProfile();
@@ -1061,7 +1063,7 @@ $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city', 'region'];
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
-  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q))));
+  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q))));
   $('list').innerHTML = items.map(([p, i]) => `<button data-i="${i}" style="--c:${CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c}"><i></i><b>${esc(p.n)}</b><span>${esc(p.h || CAT[p.t].one)}</span></button>`).join('') || '<p class="note">No places match.</p>';
 }
 $('q').addEventListener('input', renderList);
