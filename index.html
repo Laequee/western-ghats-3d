@@ -33,6 +33,7 @@ canvas{display:block}
 .lb::after{content:"";position:absolute;left:50%;bottom:2px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--c,#fff);box-shadow:0 0 0 1.5px rgba(0,0,0,.65)}
 .lb small{display:block;font-weight:400;font-size:11.5px;opacity:.9;text-align:center}
 .lb.city{font-weight:500}
+body.m1 .lb,body.m0 .lb{text-shadow:0 1px 2px #000,0 0 5px #000,0 0 10px rgba(0,0,0,.85)}
 .lb.river{font-style:italic;color:#bfe6ff}
 .lb.region{transform:translate(-50%,-50%);padding:2px 4px;text-shadow:0 1px 2px #000,0 0 5px #000,0 0 10px rgba(0,0,0,.8);font:italic 600 clamp(14px,1.6vw,19px)/1.1 Archivo,sans-serif;color:rgba(255,255,255,.92);letter-spacing:.04em}
 .lb.region::after{display:none}
@@ -64,6 +65,7 @@ canvas{display:block}
 .ffile .dyk{margin:8px 0 4px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:14px;line-height:1.45}
 .ffile .src{margin:4px 0 14px;font-size:13px;color:var(--mute)}
 .ffile .src a{color:inherit}
+@media (pointer:coarse){.lnk{padding:13px 0!important;margin:-13px 0}}
 .lnk{min-height:0;padding:0;border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;text-decoration:underline;cursor:pointer}
 .landline i{flex:none;width:14px;height:14px;border-radius:3px;margin-top:3px}
 .lb.pin{--c:var(--acc);font-weight:700;pointer-events:none}

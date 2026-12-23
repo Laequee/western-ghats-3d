@@ -97,7 +97,7 @@ window.WG_PLACES = [
   { t: 'peak', n: 'Nanda Devi', lat: 30.38, lon: 79.97, h: '7,816 m', note: 'The highest peak entirely within India, in Uttarakhand. Its national park and the Valley of Flowers are a UNESCO World Heritage Site.' },
   { t: 'peak', n: 'Saramati', lat: 25.74, lon: 95.03, h: '3,826 m', note: 'The highest point of the Naga Hills, on the Nagaland–Myanmar border.' },
   { t: 'pass', n: 'Khardung La', lat: 34.28, lon: 77.60, h: '5,359 m', note: 'A road pass north of Leh in the Ladakh Range. Signs at the top claim 5,602 m, but surveys give about 5,359 m.' },
-  { t: 'pass', n: 'Zoji La', lat: 34.28, lon: 75.47, note: 'The pass between the Kashmir valley and Ladakh, about 3,500 m high. Snow often closes it in winter.' },
+  { t: 'pass', n: 'Zoji La', lat: 34.28, lon: 75.47, h: '3,528 m', note: 'The pass between the Kashmir valley and Ladakh, about 3,500 m high. Snow often closes it in winter.' },
   { t: 'pass', n: 'Nathu La', lat: 27.39, lon: 88.83, h: '4,310 m', note: 'A pass on the Sikkim–Tibet border, on an old trade route. Border trade reopened here in 2006.' },
   { t: 'pass', n: 'Rohtang Pass', lat: 32.37, lon: 77.25, note: 'A pass of about 3,980 m between the Kullu valley and Lahaul. The Atal Tunnel, opened in 2020, runs beneath the range nearby.' },
   { t: 'heritage', n: 'Gaumukh', lat: 30.93, lon: 79.08, note: 'The snout of the Gangotri Glacier, where the Bhagirathi, the main headstream of the Ganga, begins.' },

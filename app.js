@@ -162,7 +162,7 @@ function ctxClass(lat, lon, e) {
   if (e < 150 && lat >= 19 && lat < 22.5 && lon >= 84.4 && lon <= 87.6) return 5;
   return 0;
 }
-const SATPURA = [[73.8, 21.3], [75.5, 21.35], [76.5, 21.25], [78.0, 21.45], [79.0, 21.6], [80.6, 22.0], [81.4, 22.35], [81.95, 22.6], [81.85, 22.95], [81.3, 22.9], [77.8, 22.6], [76.5, 22.3], [75.0, 22.05], [73.8, 21.85]];
+const SATPURA = [[73.8, 21.3], [75.5, 21.35], [76.5, 21.25], [78.0, 21.45], [79.0, 21.6], [80.6, 22.0], [80.8, 21.7], [81.15, 21.8], [81.5, 22.2], [81.95, 22.6], [81.85, 22.95], [81.3, 22.9], [77.8, 22.6], [76.5, 22.3], [75.0, 22.05], [73.8, 21.85]];
 const REG = (() => {
   const w = OV.w, h = OV.h, z = OV.zz, st = OV.step, ids = new Uint8Array(w * h), run = Math.round(0.3 / st);
   const coast = new Int32Array(h).fill(-1), ecoast = new Int32Array(h).fill(-1), crest = new Int32Array(h).fill(-1);
@@ -258,6 +258,11 @@ const FACTS_EARLY = window.WG_FACTS || {};
 const factRange = k => { const f = FACTS_EARLY[LAND[k].n], m = f && /(?:mostly|about) ([\d,]+–[\d,]+) m/.exec(f.elev); return m ? m[1] + ' m' : null; };
 const rngTxt = k => factRange(k) || (LAND[k].rng ? `${LAND[k].rng[0].toLocaleString()}–${LAND[k].rng[1].toLocaleString()} m` : '');
 const landAt = (lat, lon) => { if (CREG && !inBox(lat, lon)) { if (!inCtx(lat, lon)) return 0; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return CREG.ids[r * CTX.w + c] || 0; } if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
+const landNear = (lat, lon) => {   // coast and border points: take the nearest landform within ~15 km
+  let k = landAt(lat, lon); if (k) return k;
+  for (const r of [0.03, 0.07, 0.14]) for (let a = 0; a < 8; a++) { k = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k) return k; }
+  return 0;
+};
 const palData = new Uint8Array(256), palTex = new THREE.DataTexture(palData, 32, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
 palTex.magFilter = palTex.minFilter = THREE.NearestFilter; palTex.generateMipmaps = false;
 let palKey = null;
@@ -755,7 +760,7 @@ function crestSide(lat, lon) {
   if (dk < -2) return { k: 'west', t: `<b>West of the Ghats crest</b>, about ${Math.round(-dk)} km. Water here generally drains west to the Arabian Sea.` };
   if (dk <= 2) return { k: 'crest', t: '<b>On the Ghats crest.</b> The divide between Arabian Sea and Bay of Bengal drainage runs close by.' };
   if (dk > 400) return { k: 'east', t: '<b>Bay of Bengal drainage.</b> Far east of the Ghats crest; water here drains east to the Bay of Bengal.' };
-  return { k: 'east', t: `<b>East of the Ghats crest</b>, about ${Math.round(dk)} km. Water here generally drains east across the plateau towards the Bay of Bengal.` };
+  return { k: 'east', t: `<b>East of the Ghats crest</b>, about ${Math.round(dk)} km. Water here generally drains east towards the Bay of Bengal.` };
 }
 function cardStats(lat, lon) {
   const e = elevAt(lat, lon);
@@ -807,11 +812,11 @@ function openCard(o) {
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const near = nearby(lat, lon, o.place);
-  const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landAt(o.place.lat, o.place.lon) : 0)); cardLand = lk;
+  const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : 0)); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
-  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city on the ${st.e > 300 ? 'plateau' : 'lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
+  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? 'in the mountains' : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
@@ -916,7 +921,7 @@ $('presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.n}</bu
 $('presets').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const p = PRESETS[+b.dataset.i];
   clearProfile(); closeCard(); prof.a = p.a; prof.b = p.b; setPin(0, p.a); setPin(1, p.b); computeProfile();
-  flyTo((p.a.lat + p.b.lat) / 2, (p.a.lon + p.b.lon) / 2, Math.max(1.4, km(p.a, p.b) / 111 * 1.6), 180, 40);
+  flyTo(p.a.lat * 0.6 + p.b.lat * 0.4, p.a.lon * 0.6 + p.b.lon * 0.4, Math.max(1.8, km(p.a, p.b) / 111 * 2.1), 180, 40);   // lean toward A so the panel does not hide it
 };
 $('profBtn').onclick = () => { profMode = !profMode; $('profBtn').setAttribute('aria-pressed', profMode); stage.classList.toggle('pick', profMode); if (profMode) { clearProfile(); closeCard(); } };
 $('profClear').onclick = clearProfile;
@@ -1056,7 +1061,7 @@ $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city', 'region'];
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
-  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q)));
+  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q))));
   $('list').innerHTML = items.map(([p, i]) => `<button data-i="${i}" style="--c:${CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c}"><i></i><b>${esc(p.n)}</b><span>${esc(p.h || CAT[p.t].one)}</span></button>`).join('') || '<p class="note">No places match.</p>';
 }
 $('q').addEventListener('input', renderList);
@@ -1070,7 +1075,7 @@ const legends = [
   () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div><p class="note">Thin lines every 100 m, bold every 500 m.</p>`,
   () => `<p class="note">Cloud-free Sentinel-2 mosaic, true colour, draped on the terrain. Sharper imagery (~170 m) streams in as you zoom. Note the green, forested windward slopes against the drier plateau in their rain shadow.</p>`
 ];
-function setMode(m) { S.mode = m; U.uMode.value = m; $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
+function setMode(m) { S.mode = m; U.uMode.value = m; document.body.classList.remove('m0', 'm1', 'm2', 'm3', 'm4'); document.body.classList.add('m' + m); $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
 function setSea(v) { S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
 // A real west-east section across south India, coloured by landform: what "plateau" means.
@@ -1170,7 +1175,7 @@ function loop(now) {
   }
   const dist = camera.position.distanceTo(controls.target);
   if (S.land && $('storyBox').hidden) landDim = 1;
-  regA += ((S.land ? landDim : 0) - regA) * (1 - Math.exp(-4 * dt));
+  regA += ((S.land ? landDim * (S.mode === 4 ? 1 : 0.55) : 0) - regA) * (1 - Math.exp(-4 * dt));
   U.uRegA.value = regA * (Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))));
   { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
   { const cb = !narrow.matches || ($('card').hidden && $('storyBox').hidden); if ($('camBtns').hidden === cb) $('camBtns').hidden = !cb; }
