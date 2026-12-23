@@ -69,7 +69,9 @@ body.m1 .lb,body.m0 .lb{text-shadow:0 1px 2px #000,0 0 5px #000,0 0 10px rgba(0,
 .lnk{min-height:0;padding:0;border:0;background:none;color:var(--acc);font-weight:600;font-size:14px;text-decoration:underline;cursor:pointer}
 .landline i{flex:none;width:14px;height:14px;border-radius:3px;margin-top:3px}
 .lb.pin{--c:var(--acc);font-weight:700;pointer-events:none}
-.lb.sel{color:#fff;z-index:2}
+.lb.sel{color:#fff;z-index:2;text-shadow:0 1px 3px #000,0 0 12px rgba(255,140,70,.95)}
+.lb.region.sel{border-bottom-width:4px}
+button:disabled{opacity:.45;cursor:not-allowed}
 .lb.sel::before{content:"";position:absolute;left:50%;bottom:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--acc);animation:pulse 1.6s ease-out infinite}
 .lb.region.sel::before{display:none}
 .lb.region.sel{color:#ffd7b8}

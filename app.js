@@ -126,7 +126,7 @@ const LAND = [null,
   { n: 'Himalaya', g: 'm', c: [110, 150, 255], one: 'The highest mountains on Earth, still rising as India pushes into Asia.', places: ['Himalaya'] },
   { n: 'Aravalli Range', g: 'm', c: [220, 70, 160], one: 'Among the oldest mountains on Earth, now worn down to low ridges between Delhi and Gujarat.', places: ['Aravalli Range'] },
   { n: 'North-eastern hills', g: 'm', c: [130, 110, 220], one: 'The Purvanchal: forested ranges along the Myanmar border.', places: ['North-eastern hills'] },
-  { n: 'Thar Desert', g: 'l', c: [250, 225, 160], one: 'The Great Indian Desert, a dry sandy plain in the far west.', places: ['Thar Desert'] },
+  { n: 'Thar Desert', g: 'l', c: [226, 186, 112], one: 'The Great Indian Desert, a dry sandy plain in the far west.', places: ['Thar Desert'] },
   { n: 'Northern Plains', g: 'l', c: [80, 205, 110], one: 'With the Brahmaputra valley, the Indo-Gangetic plain: vast, flat and fertile, built from Himalayan silt.', places: ['Northern Plains'] }];
 const GROUPS = [['p', 'Plateaus', 'raised, mostly flat land', [2, 9, 7, 8, 10, 11, 12, 13, 14]], ['m', 'Mountains and hills', '', [15, 1, 3, 6, 16, 17]], ['l', 'Plains and desert', 'low, flat land', [19, 4, 5, 18]]];
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
@@ -586,15 +586,16 @@ function placeLabels() {
       if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) { p.mw = p.el.offsetWidth; if (p.t !== 'pin') p.hgt = Math.max(p.hgt, p.el.offsetHeight); }
       const pw = p.mw || p.w, r = { l: x - pw / 2, r: x + pw / 2, t: top, b: top + p.hgt };
       let dy = 0;
+      let up = 0;
       if (forced) { let sh = Math.max(8 - r.l, 0) - Math.max(r.r - (w - 8), 0); r.l += sh; r.r += sh;
-        for (const o of panelR) if (r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t) { const d = (r.l + r.r) / 2 > (o.l + o.r) / 2 ? o.r - r.l : o.l - r.r; if (r.l + d >= 0 && r.r + d <= w) { r.l += d; r.r += d; sh += d; } }   // slide out from under panels
+        for (const o of panelR) if (r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t) { const d = (r.l + r.r) / 2 > (o.l + o.r) / 2 ? o.r - r.l : o.l - r.r; if (r.l + d >= 0 && r.r + d <= w) { r.l += d; r.r += d; sh += d; } else if (o.t - (r.b - r.t) >= 0 && o.t < r.b) { const u = o.t - r.b; r.t += u; r.b += u; up += u; } }   // slide out from under panels (up, for a full-width panel)
         p._sx = sh; } else p._sx = 0;
       if (forced) {   // highlighted labels must show: slide down a little to clear each other
         for (let k = 0; k < 4 && hit({ ...r, t: r.t + dy, b: r.b + dy }); k++) dy += p.hgt * 0.8;
         if (hit({ ...r, t: r.t + dy, b: r.b + dy })) dy = 0;
       }
       if (!forced && (hit(r) || r.l < 8 || r.r > w - 8 || r.t < 8 || r.b > h - 8)) show = false;
-      else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = (x + p._sx) + 'px'; p.el.style.top = (y + dy) + 'px'; }
+      else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = (x + p._sx) + 'px'; p.el.style.top = (y + dy + up) + 'px'; }
     }
     p.el.style.display = show ? '' : 'none';
     if (p.t !== 'pin') p.el.classList.toggle('sel', p === selected || highlight.has(p.n));
@@ -1026,7 +1027,9 @@ function applyChapter(i) {
   setMode(c.mode ?? saved.mode); setGlow(!!c.glow); landDim = c.land === false ? 0 : 1;
   highlight = new Set(c.hl || []);
 }
-const chapView = c => ({ lat: c.v[0], lon: c.v[1], d: c.v[2], az: c.v[3], pitch: c.v[4] });
+const chapView = c => { if (!narrow.matches) return { lat: c.v[0], lon: c.v[1], d: c.v[2], az: c.v[3], pitch: c.v[4] };
+  const a = c.v[3] * Math.PI / 180, k = c.v[2] * 0.2;   // phone: the story panel covers the lower half, so stand back and aim nearer the camera
+  return { lat: c.v[0] + k * Math.cos(a), lon: c.v[1] + k * Math.sin(a) / Math.cos(c.v[0] * Math.PI / 180), d: c.v[2] * 1.35, az: c.v[3], pitch: c.v[4] }; };
 // The camera is scrubbed by the scroll position (Apple-style): it holds still while a chapter is
 // being read and travels between chapters as the next one scrolls in. The sea level scrubs too.
 function storyScroll() {
@@ -1142,7 +1145,7 @@ document.querySelectorAll('.landkey').forEach(el => {
   el.addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || !LAND[+b.dataset.k]) return; const p = PLACES.find(q => q.n === LAND[+b.dataset.k].places[0]); if (p) { if (!S.land) $('oLand').click(); selectPlace(p, true); } });
 });
 const tog = (id, key, fn) => $(id).onclick = () => { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); fn && fn(); };
-tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oCurve', 'curve'); tog('oHaze', 'haze', setHaze);
+tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); $('oLabels').addEventListener('click', () => setTimeout(() => { $('oRegions').disabled = !S.labels; }, 0)); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oCurve', 'curve'); tog('oHaze', 'haze', setHaze);
 
 function autoExag(d) { return Math.min(18, Math.max(3.5, 3.5 + 14.5 * Math.log(Math.max(1, d)) / Math.log(14))); }
 function hcFor(ex) { return 1 - 0.65 * Math.min(1, Math.max(0, (ex - 3) / 6)); }
@@ -1157,7 +1160,7 @@ function setExag(v) {
   rebuildOverlaysSoon();
 }
 $('exag').oninput = () => { S.autoEx = false; $('autoEx').setAttribute('aria-pressed', 'false'); setExag(+$('exag').value); };
-$('autoEx').onclick = () => { S.autoEx = !S.autoEx; $('autoEx').setAttribute('aria-pressed', S.autoEx); S.exag += 0.01; };
+$('autoEx').onclick = () => { S.autoEx = !S.autoEx; $('autoEx').setAttribute('aria-pressed', S.autoEx); S.exag += 0.01; $('exagOut').textContent = (S.autoEx ? 'auto ' : '') + S.exag.toFixed(1) + '×'; };
 $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };

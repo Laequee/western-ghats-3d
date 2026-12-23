@@ -13,7 +13,7 @@ window.WG_FACTS = {
     states: 'Maharashtra, Karnataka, Telangana, Andhra Pradesh, parts of Tamil Nadu and Madhya Pradesh',
     rivers: 'Godavari, Krishna, Kaveri, Bhima, Tungabhadra', rock: 'Basalt in the northwest; ancient gneiss, granite and schist in the south and east',
     soil: 'Black (regur) soil on the basalt; red and lateritic soils elsewhere', highlight: 'Cotton, sugarcane and millets; gold, iron ore and manganese.',
-    fact: 'Its northwest is buried under the Deccan Traps, lava flows that still cover about 500,000 km² and are over 2 km thick near the Western Ghats.',
+    fact: 'Its northwest is buried under the Deccan Traps, lava flows over 2 km thick near the Western Ghats that spread far beyond the Deccan, into Malwa and Gujarat.',
     sources: ['https://ncert.nic.in/textbook/pdf/kegy102.pdf', 'https://en.wikipedia.org/wiki/Deccan_Plateau'] },
   'Maharashtra Plateau': { elev: 'about 450–900 m', states: 'Maharashtra', rivers: 'Godavari, Bhima, Krishna; the Tapi and Purna in the north',
     rock: 'Flat-lying Deccan Traps basalt flows', soil: 'Black cotton soil (regur)',
