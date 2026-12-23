@@ -178,6 +178,34 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-wei
 .note a{color:inherit}
 kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 [hidden]{display:none!important}
+.tripRow{margin:-2px 0 10px}.addTrip{min-height:34px;font-size:13px}
+.lb.pin.trip{font:700 12px/24px Inter,sans-serif;color:#fff;width:24px;height:24px;padding:0;text-align:center;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.5);text-shadow:none;transform:translate(-50%,-135%)}
+.lb.pin.trip::after{bottom:-11px}
+#tripList{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px}
+#tripList li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:2px 2px 2px 0}
+#tripList li.empty{display:block;border:0;font-size:13px;color:var(--mute);padding:0}
+#tripList .tn{flex:1;border:0;text-align:left;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 8px}
+#tripList .tn b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;flex:none}
+#tripList em{font-style:normal;font-size:12px;color:var(--mute);margin-left:auto}
+#tripList span{display:flex;gap:2px}#tripList span button{min-height:32px;padding:0 9px}
+#tlist{display:grid;gap:2px;margin-top:8px;max-height:340px;overflow-y:auto}
+.trow{display:flex;gap:4px;align-items:center}
+.trow .tn{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border-color:transparent;min-height:42px;padding:3px 8px;line-height:1.25}
+.trow .tn:hover{background:var(--soft);border-color:var(--line)}
+.trow .tn b{font-weight:500}.trow .tn span{font-size:12.5px;color:var(--mute)}
+.tadd{min-width:40px;font-size:18px;padding:0}
+.tday{border-left:4px solid var(--c);padding:2px 0 2px 10px;margin:8px 0}
+.tday .dh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;width:100%;text-align:left;border:0;padding:4px 0;min-height:0}
+.tday .dh[aria-pressed=true]{background:none;color:var(--ink)}
+.tday.on{background:var(--soft);border-radius:0 6px 6px 0}
+.tday .dh i{display:none}.tday .dr{flex:1 1 60%}.tday .dk{font-size:13px;color:var(--mute);white-space:nowrap}
+.tday p{margin:0;font-size:13px;color:var(--mute)}.tday p a{color:var(--acc)}
+#tripSum strong{color:var(--ink)}
+a.btn{display:inline-flex;align-items:center;font:500 14px Inter,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:0 12px;min-height:40px;text-decoration:none}
+a.btn:hover{border-color:var(--acc)}
+#tripUrl{width:100%;margin-top:6px;font:13px Inter,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)}
+.tabs button{padding:0 6px}
+
 @media(max-width:860px){
   body{overflow:auto;height:auto}
   header{padding:12px 16px}
@@ -238,6 +266,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected="true" aria-controls="pExplore" id="tExplore" data-t="pExplore">Explore</button>
       <button role="tab" aria-selected="false" aria-controls="pLayers" id="tLayers" tabindex="-1" data-t="pLayers">Layers</button>
+      <button role="tab" aria-selected="false" aria-controls="pTrip" id="tTrip" tabindex="-1" data-t="pTrip">Trip</button>
       <button role="tab" aria-selected="false" aria-controls="pTools" id="tTools" tabindex="-1" data-t="pTools">Tools</button>
     </div>
     <div class="pane" id="pExplore" role="tabpanel" aria-labelledby="tExplore">
@@ -292,6 +321,35 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
         <button id="indiaView">All of India</button>
       </section>
     </div>
+    <div class="pane" id="pTrip" role="tabpanel" aria-labelledby="tTrip" hidden>
+      <section>
+        <h2>Plan a trip</h2>
+        <p class="note">Pick the places you want to see. Your first stop is the start and the last is the end. Change the order with the arrows or let <b>Best order</b> sort it. Routes follow real roads.</p>
+        <div class="row" style="margin-top:10px"><button id="tripEx">Load an example: Kerala hills and coast ride</button></div>
+      </section>
+      <section>
+        <h2>Your stops <span id="tripN"></span></h2>
+        <ol id="tripList"></ol>
+        <div class="row"><button id="tripOpt">Best order</button><button id="tripRound" aria-pressed="false">Return to start</button><button id="tripPick" aria-pressed="false">Tap the map to add a point</button><button id="tripClear">Clear</button></div>
+      </section>
+      <section>
+        <h2>Daily plan</h2>
+        <div class="seg" id="tveh"><button data-v="m" aria-pressed="true">Motorcycle</button><button data-v="c" aria-pressed="false">Car</button></div>
+        <label for="tkm" style="margin-top:8px">Most per day <output id="tkmOut">200 km</output></label>
+        <input type="range" id="tkm" min="60" max="600" step="10" value="200">
+        <p id="tripSum" class="note" aria-live="polite"></p>
+        <div id="tripDays"></div>
+        <div class="row" style="margin-top:8px"><button id="tripAll">Whole-trip profile</button><a id="tripGm" class="btn" target="_blank" rel="noopener" hidden>Open in Google Maps</a><button id="tripShare">Copy share link</button><button id="tripGpx">Download GPX</button></div>
+        <input id="tripUrl" readonly hidden aria-label="Share link">
+      </section>
+      <section>
+        <h2>Add places</h2>
+        <input type="search" id="tq" placeholder="Search beaches, temples, forts, towns…" aria-label="Search places to add to the trip">
+        <div class="row" id="tcats" style="margin-top:8px"></div>
+        <div id="tlist"></div>
+      </section>
+      <p class="note">Routes and times: OpenStreetMap contributors, via the OSRM demo server. Times are for clear roads plus short breaks; ghat roads and towns are often slower. Check each day before you ride.</p>
+    </div>
     <div class="pane" id="pTools" role="tabpanel" aria-labelledby="tTools" hidden>
       <section>
         <h2>Cross-section</h2>
@@ -319,6 +377,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 <script src="data/places.js"></script>
 <script src="data/facts.js"></script>
 <script src="data/facts_places.js"></script>
+<script src="data/tourist.js"></script>
 <script src="data/photos.js"></script>
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

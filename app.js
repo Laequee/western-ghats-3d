@@ -40,7 +40,7 @@ const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >=
 const indiaAt = (lat, lon, notForeign) => { if (!CTX) return 1; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); const v = c < 0 || r < 0 || c >= CTX.w || r >= CTX.h ? 2 : CTX.mk[r * CTX.w + c]; return notForeign ? v !== 2 : v === 1; };
 
 const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, curve: true, haze: true, glow: false,
-  cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city', 'river']) };
+  cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city', 'river', 'spot']) };
 const seaEff = () => Math.max(3, S.sea);
 const chunks = new Map();
 
@@ -459,7 +459,7 @@ function buildOverlays() {
   if (S.states && OL.india) ovl.add(new THREE.LineSegments(drape(OL.india, 0.01), indiaMat));
   ovl.children.forEach(o => { o.frustumCulled = false; o.renderOrder = 2; });
 }
-let ovlTimer, ovlLast = 0; const rebuildOverlaysSoon = () => { clearTimeout(ovlTimer); const go = () => { ovlLast = performance.now(); buildOverlays(); drawProfileLine(); };
+let ovlTimer, ovlLast = 0; const rebuildOverlaysSoon = () => { clearTimeout(ovlTimer); const go = () => { ovlLast = performance.now(); buildOverlays(); drawProfileLine(); tripLines(); };
   if (performance.now() - ovlLast > 150) go(); ovlTimer = setTimeout(go, 160); };
 
 // ================= detail tiles =================
@@ -525,11 +525,11 @@ function status() {
 const CAT = {
   region: { n: 'Regions', one: 'Region', c: '#ffffff' }, peak: { n: 'Peaks', one: 'Peak', c: '#e2552d' }, pass: { n: 'Passes & gaps', one: 'Pass or gap', c: '#f2c14e' },
   hill: { n: 'Hill stations', one: 'Hill station', c: '#9be07a' }, falls: { n: 'Waterfalls', one: 'Waterfall', c: '#5cc8ff' }, dam: { n: 'Dams & reservoirs', one: 'Dam', c: '#2f8fd6' },
-  heritage: { n: 'Parks & heritage', one: 'Park or heritage site', c: '#c88cf0' }, city: { n: 'Cities', one: 'City', c: '#ffffff' }, river: { n: 'Rivers', one: 'River', c: '#3fa9e0' }
+  heritage: { n: 'Parks & heritage', one: 'Park or heritage site', c: '#c88cf0' }, city: { n: 'Cities', one: 'City', c: '#ffffff' }, river: { n: 'Rivers', one: 'River', c: '#3fa9e0' }, spot: { n: 'Tourist places', one: 'Tourist place', c: '#ff7eb6' }
 };
 const PLACES = window.WG_PLACES.filter(p => CAT[p.t] && inCtx(p.lat, p.lon));
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const RANK = { sel: -2, pin: -1, region: 0, pass: 1, peak: 2, heritage: 3, falls: 4, hill: 5, dam: 6, city: 7 };
+const RANK = { sel: -2, pin: -1, region: 0, pass: 1, peak: 2, heritage: 3, falls: 4, hill: 5, dam: 6, city: 7, spot: 8 };
 const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
@@ -808,7 +808,7 @@ function sectionSvg(lat, lon) {
 }
 function nearestAny(lat, lon) { let best = null; for (const p of PLACES) if (p.t !== 'region' && p.t !== 'river') { const d = km({ lat, lon }, p); if (!best || d < best[1]) best = [p, d]; } return best; }
 function nearby(lat, lon, self) {
-  return PLACES.filter(p => p !== self && p.t !== 'region' && p.t !== 'river').map(p => [p, km({ lat, lon }, p)]).filter(x => x[1] <= 150).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  return PLACES.filter(p => p !== self && p.t !== 'region' && p.t !== 'river').map(p => [p, km({ lat, lon }, p)]).filter(x => x[1] <= 150).sort((a, b) => a[1] - b[1]).slice(0, 4);
 }
 function summit(lat, lon) {
   let best = { lat, lon, e: elevAt(lat, lon) };
@@ -824,7 +824,7 @@ function factFile(place) {
   const host = u => { try { const x = new URL(u), h = x.hostname.replace(/^www\./, ''); return /wikipedia\.org$/.test(h) ? 'Wikipedia: ' + decodeURIComponent(x.pathname.split('/').pop()).replace(/_/g, ' ') : h; } catch (e) { return u; } };
   return `<div class="ffile"><div class="sec"><span>Fact file</span></div><dl>`
     + row('Where', f.where) + row('Area', f.area) + row('Length', f.length) + row('Source', f.source) + row('Mouth', f.mouth) + row('Height', f.elev) + row('Depth', f.depth) + row('People', f.people) + row('States', f.states) + row('Coasts', f.coasts) + row('Rivers', f.rivers) + row('Dams', f.dams)
-    + row('Rocks', f.rock) + row('Soils', f.soil) + row('Climate', f.climate) + row('Wildlife', f.wildlife) + row('History', f.history) + row('Economy', f.economy) + row('Getting there', f.visit) + row('Known for', f.highlight)
+    + row('Rocks', f.rock) + row('Soils', f.soil) + row('Climate', f.climate) + row('Wildlife', f.wildlife) + row('History', f.history) + row('Economy', f.economy) + row('What to see', f.see) + row('Best time', f.best) + row('Timings', f.timing) + row('Getting there', f.visit) + row('Known for', f.highlight)
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${(f.sources || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
 }
@@ -853,7 +853,7 @@ const fmtLL = (lat, lon) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'
 function openCard(o, refresh) {
   lastCard = o;
   if (o.place && o.place.t === 'peak') { const s = summit(o.lat, o.lon); o = { ...o, lat: s.lat, lon: s.lon }; }
-  const { lat, lon } = o, st = cardStats(lat, lon), side = crestSide(lat, lon), cat = o.place ? CAT[o.place.t] : null;
+  const { lat, lon } = o, st = cardStats(lat, lon), side = crestSide(lat, lon), cat = o.place ? (o.place.t === 'spot' ? { ...CAT.spot, one: TCAT[o.place.cat] || 'Tourist place' } : CAT[o.place.t]) : null;
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const flooded = wet && st.e > 3 && S.sea > 0, noSec = !inCtx(lat, lon) || (wet && !flooded);   // flooded land keeps its landform and section
@@ -862,7 +862,7 @@ function openCard(o, refresh) {
   if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08, 0.14, 0.2]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
   cardLand = lk;
   const title = o.place ? o.place.n : fmtLL(lat, lon);
-  const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
+  const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + (o.place.t === 'spot' ? '' : ' surveyed') : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? (st.e >= 900 ? 'in the mountains' : `at the edge of the ${LAND[lk].n}`) : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
   const subK = o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].sub;
@@ -870,7 +870,7 @@ function openCard(o, refresh) {
   const nest = parK ? `<p class="nest"><b>Part of the ${LAND[parK].n}.</b> <button class="lnk" data-land="${parK}">See the ${LAND[parK].n}</button></p>` : subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
-    <div class="kind">${kind}</div>${gallery(o.place)}${note}${nest}
+    <div class="kind">${kind}</div><div class="row tripRow"><button id="cardTrip" class="addTrip" aria-pressed="false">+ Add to trip</button></div>${gallery(o.place)}${note}${nest}
     ${isRegion ? factFile(o.place) : ''}
     ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
     ${isRegion || noSec ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
@@ -888,6 +888,7 @@ function openCard(o, refresh) {
   $('card').hidden = false; $('card').scrollTop = 0;
   if (!isRegion && !noSec) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
+  $('cardTrip').onclick = () => { tripToggle(o.place ? { n: o.place.n, lat: o.place.lat, lon: o.place.lon } : { lat: o.lat, lon: o.lon }); }; tripCardBtn();
   fillPhotos(o.place);
   $('card').querySelectorAll('.ph').forEach(b => b.onclick = () => showPhoto(PHOTOS[o.place.n][+b.dataset.ph]));
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
@@ -954,7 +955,7 @@ function drawChart() {
     + ticks.map(e => `<line x1="${L}" x2="${w - R}" y1="${Y(e)}" y2="${Y(e)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 6}" y="${Y(e) + 4}" text-anchor="end">${e.toLocaleString()} m</text>`).join('')
     + (sea > 3 || lo < 0 ? `<line x1="${L}" x2="${w - R}" y1="${Y(Math.max(0, S.sea))}" y2="${Y(Math.max(0, S.sea))}" stroke="#3fa9e0" stroke-dasharray="4 3"/>` : '')
     + `<path d="${line}L${X(prof.total)} ${h - B}L${L} ${h - B}Z" fill="url(#pg)"/><path d="${line}" fill="none" stroke="#e2552d" stroke-width="2"/>`
-    + `<text x="${L}" y="${h - 4}">A</text><text x="${w - R}" y="${h - 4}" text-anchor="end">B · ${prof.total.toFixed(0)} km</text>`
+    + `<text x="${L}" y="${h - 4}">${esc(prof.la || 'A')}</text><text x="${w - R}" y="${h - 4}" text-anchor="end">${esc(prof.lb || 'B')} · ${prof.total.toFixed(0)} km</text>`
     + `<line id="pcur" y1="${T}" y2="${h - B}" stroke="currentColor" stroke-opacity=".6" visibility="hidden"/>`;
   svg.style.color = getComputedStyle(document.body).color;
   const mx = Math.max(...es), mxp = pts[es.indexOf(mx)];
@@ -1001,6 +1002,7 @@ cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t
 cv.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
   const ll = pick(e); if (!ll) return;
+  if (T.pick) { tripAdd(ll); return; }
   if (profMode) {
     if (!prof.a || prof.b) { clearProfile(); prof.a = ll; setPin(0, ll); }
     else { prof.b = ll; setPin(1, ll); computeProfile(); profMode = false; $('profBtn').setAttribute('aria-pressed', 'false'); stage.classList.remove('pick'); }
@@ -1122,7 +1124,7 @@ document.querySelector('.tabs').addEventListener('keydown', e => {   // arrow ke
 });
 $('cats').innerHTML = Object.entries(CAT).map(([k, c]) => `<button class="chip" data-k="${k}" aria-pressed="true" style="--c:${c.c}"><i></i>${c.n}</button>`).join('');
 $('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S.cats.has(k) ? S.cats.delete(k) : S.cats.add(k); b.setAttribute('aria-pressed', S.cats.has(k)); renderList(); };
-const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city', 'region'];
+const LO = ['spot', 'peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city', 'region'];
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
   const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q))));
@@ -1267,9 +1269,248 @@ function loop(now) {
   if (now - lastChunk > 400) { lastChunk = now; manageChunks(); }
   renderer.render(scene, camera); placeLabels(); drawMini();
 }
+// ================= trip planner =================
+const TCAT = { beach: 'Beach', hillstation: 'Hill station', waterfall: 'Waterfall', lake: 'Lake, dam or backwater', wildlife: 'Wildlife park', temple: 'Temple or shrine', fort: 'Fort or palace', heritage: 'Heritage site', viewpoint: 'Viewpoint or ghat road', nature: 'Nature spot' };
+const TCOL = [0xff5d8f, 0xffb347, 0x4fc3f7, 0x9be07a, 0xd59cff, 0xffe066, 0xff8a65, 0x4dd0e1];
+const hex6 = c => '#' + c.toString(16).padStart(6, '0');
+const OSRM = 'https://router.project-osrm.org';
+const T = { pts: [], round: false, maxKm: 200, veh: 'm', res: null, day: -1, pick: false, cat: '' };
+let tripMeshes = [], tripPins = [], tripW = 0, tripTimer = 0, tripReq = 0;
+const tripCache = {};
+const tripName = p => p.n || fmtLL(p.lat, p.lon);
+const tripKey = p => p.n ? slug(p.n) : '@' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4);
+const tripSame = (a, b) => a.n || b.n ? a.n === b.n : Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lon - b.lon) < 1e-4;
+const tripHas = p => T.pts.some(q => tripSame(q, p));
+const tripSeq = () => T.round && T.pts.length > 1 ? [...T.pts, T.pts[0]] : T.pts;
+const tripFac = () => T.veh === 'm' ? 1.5 : 1.4;   // routing times assume clear roads; Indian roads, towns and ghats run slower, plus short breaks
+const fmtH = h => h < 0.75 ? Math.max(5, Math.round(h * 12) * 5) + ' min' : (Math.round(h * 2) / 2).toLocaleString() + ' h';
+const fmtKm = k => Math.round(k).toLocaleString() + ' km';
+function tripAdd(p) {   // new stops go before the end, so the start and end stay put
+  if (tripHas(p)) return; const q = p.n ? { n: p.n, lat: p.lat, lon: p.lon } : { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) };
+  if (T.pts.length >= 2 && !T.round) T.pts.splice(T.pts.length - 1, 0, q); else T.pts.push(q); tripChanged();
+}
+function tripToggle(p) { const i = T.pts.findIndex(q => tripSame(q, p)); if (i >= 0) { T.pts.splice(i, 1); tripChanged(); } else tripAdd(p); }
+function tripSave() { try { localStorage.setItem('wg3d-trip', JSON.stringify({ p: T.pts, r: T.round, k: T.maxKm, v: T.veh })); } catch (e) { } }
+function tripChanged(now) {
+  T.day = -1; tripSave(); tripPinsDraw(); tripRenderStops(); tripRenderList(); tripCardBtn();
+  clearTimeout(tripTimer); tripTimer = setTimeout(tripRoute, now ? 0 : 450);
+}
+function tripCardBtn() {
+  const b = $('cardTrip'); if (!b || !lastCard) return;
+  const p = lastCard.place || lastCard, on = tripHas(p);
+  b.setAttribute('aria-pressed', on); b.textContent = on ? `In your trip (stop ${T.pts.findIndex(q => tripSame(q, p)) + 1}) · remove` : '+ Add to trip';
+}
+
+// ---- road routes (OpenStreetMap OSRM), with a straight-line estimate when it cannot be reached
+function thin(line) {   // drop points closer than ~300 m to the last kept one
+  const out = [line[0]]; for (let i = 1; i < line.length - 1; i++) { const a = out[out.length - 1], b = line[i]; if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 0.003) out.push(b); }
+  if (line.length > 1) out.push(line[line.length - 1]); return out;
+}
+async function tripRoute() {
+  const P = tripSeq(), my = ++tripReq;
+  if (P.length < 2) { T.res = null; tripLines(); tripRenderPlan(); return; }
+  $('tripSum').textContent = 'Finding road routes…';
+  const key = P.map(p => p.lon.toFixed(4) + ',' + p.lat.toFixed(4)).join(';');
+  let res = tripCache[key];
+  if (!res) {
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(`${OSRM}/route/v1/driving/${key}?overview=full&geometries=geojson`, { signal: ctl.signal }); clearTimeout(to);
+      const j = await r.json(); if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(j.code || 'no route');
+      const R = j.routes[0], line = R.geometry.coordinates, cum = [0];
+      for (let k = 1; k < line.length; k++) cum.push(cum[k - 1] + km({ lat: line[k - 1][1], lon: line[k - 1][0] }, { lat: line[k][1], lon: line[k][0] }));
+      const sc = cum[cum.length - 1] / Math.max(0.001, R.distance / 1000); let s = 0, acc = 0;
+      const legs = R.legs.map((L, i) => {   // cut the line where the running distance reaches each stop
+        acc += L.distance / 1000; let e = s; if (i === R.legs.length - 1) e = line.length - 1; else while (e < line.length - 1 && cum[e] < acc * sc) e++;
+        const g = { km: L.distance / 1000, h: L.duration / 3600, line: thin(line.slice(s, e + 1)) }; s = e; return g;
+      });
+      res = { legs, road: true }; tripCache[key] = res;
+    } catch (e) {
+      res = { legs: P.slice(1).map((b, i) => { const a = P[i], d = km(a, b) * 1.3; return { km: d, h: d / 45, line: [[a.lon, a.lat], [b.lon, b.lat]] }; }), road: false };
+    }
+  }
+  if (my !== tripReq) return;
+  T.res = res; tripDays(); tripLines(); tripRenderPlan();
+}
+function tripDays() {
+  const days = []; let cur = null;
+  T.res.legs.forEach((g, i) => {
+    if (!cur || cur.km + g.km > T.maxKm) { cur = { from: i, to: i, km: 0, h: 0 }; days.push(cur); }
+    cur.to = i; cur.km += g.km; cur.h += g.h * tripFac();
+  });
+  T.res.days = days;
+}
+
+// ---- drawing: a ribbon per day draped on the terrain, numbered pins at the stops
+function ribbon(line, w) {
+  const P = [];
+  for (let i = 0; i < line.length; i++) {
+    if (!i) { P.push(line[0]); continue; }
+    const [a0, a1] = line[i - 1], [b0, b1] = line[i], n = Math.max(1, Math.ceil(Math.hypot(b0 - a0, b1 - a1) / 0.006));
+    for (let k = 1; k <= n; k++) P.push([a0 + (b0 - a0) * k / n, a1 + (b1 - a1) * k / n]);
+  }
+  const pos = [], idx = [], lift = 0.003 + 0.00016 * S.exag;
+  P.forEach(([lon, lat], i) => {
+    const x = toX(lon), z = toZ(lat), y = yAt(lat, lon) + lift, A = P[Math.max(0, i - 1)], B = P[Math.min(P.length - 1, i + 1)];
+    let dx = toX(B[0]) - toX(A[0]), dz = toZ(B[1]) - toZ(A[1]); const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    pos.push(x - dz * w, y, z + dx * w, x + dz * w, y, z - dx * w);
+    if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b, b - 1, b + 1, b); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+}
+function tripLines() {
+  tripMeshes.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); tripMeshes = [];
+  if (!T.res) return;
+  tripW = camera.position.distanceTo(controls.target); const w = Math.min(0.03, Math.max(0.0012, tripW * 0.0024));
+  T.res.days.forEach((dy, k) => {
+    const pts = T.res.legs.slice(dy.from, dy.to + 1).flatMap((g, i) => i ? g.line.slice(1) : g.line);
+    const m = new THREE.Mesh(ribbon(pts, w), curveLines(new THREE.MeshBasicMaterial({ color: TCOL[k % TCOL.length], depthTest: false, transparent: true, opacity: T.day < 0 || T.day === k ? 0.95 : 0.3, side: THREE.DoubleSide })));
+    m.renderOrder = 4; m.frustumCulled = false; scene.add(m); tripMeshes.push(m);
+  });
+}
+setInterval(() => { if (!T.res) return; const d = camera.position.distanceTo(controls.target); if (d / tripW > 1.35 || tripW / d > 1.35) tripLines(); }, 300);
+function tripPinsDraw() {
+  tripPins.forEach(p => { p.el.remove(); pins.splice(pins.indexOf(p), 1); }); tripPins = [];
+  T.pts.forEach((p, i) => {
+    const d = document.createElement('div'); d.className = 'lb pin trip'; d.textContent = i + 1; d.title = tripName(p); labelsEl.appendChild(d);
+    const o = { t: 'pin', el: d, w: 24, hgt: 30, lat: p.lat, lon: p.lon }; tripPins.push(o); pins.push(o);
+  });
+}
+
+// ---- best order: nearest neighbour, then 2-opt, keeping the start (and the end unless it is a round trip)
+function tripOptimize() {
+  const P = T.pts, n = P.length; if (n < 3 || (n < 4 && !T.round)) return;
+  const D = P.map(a => P.map(b => km(a, b)));
+  const endFixed = !T.round, last = n - 1, left = new Set(P.map((_, i) => i).filter(i => i && !(endFixed && i === last)));
+  const seq = [0]; while (left.size) { const c = seq[seq.length - 1]; let b = -1; for (const i of left) if (b < 0 || D[c][i] < D[c][b]) b = i; seq.push(b); left.delete(b); }
+  seq.push(endFixed ? last : 0);
+  for (let better = true, it = 0; better && it < 200; it++) {
+    better = false;
+    for (let i = 1; i < seq.length - 2; i++) for (let j = i + 1; j < seq.length - 1; j++) {
+      const d = D[seq[i - 1]][seq[j]] + D[seq[i]][seq[j + 1]] - D[seq[i - 1]][seq[i]] - D[seq[j]][seq[j + 1]];
+      if (d < -1e-6) { seq.splice(i, j - i + 1, ...seq.slice(i, j + 1).reverse()); better = true; }
+    }
+  }
+  seq.pop(); if (endFixed) seq.push(last);
+  T.pts = seq.map(i => P[i]); tripChanged(true);
+}
+
+// ---- profile of the route (the cross-section panel, fed with points along the road)
+function tripProfile(k) {
+  if (!T.res) return;
+  const legs = k < 0 ? T.res.legs : T.res.legs.slice(T.res.days[k].from, T.res.days[k].to + 1);
+  const line = legs.flatMap((g, i) => i ? g.line.slice(1) : g.line), cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + km({ lat: line[i - 1][1], lon: line[i - 1][0] }, { lat: line[i][1], lon: line[i][0] }));
+  const total = legs.reduce((s, g) => s + g.km, 0), sc = total / Math.max(0.001, cum[cum.length - 1]), N = 500, pts = [];
+  for (let s = 0, j = 0; s <= N; s++) {
+    const t = cum[cum.length - 1] * s / N; while (j < cum.length - 2 && cum[j + 1] < t) j++;
+    const f = cum[j + 1] > cum[j] ? (t - cum[j]) / (cum[j + 1] - cum[j]) : 0, lon = line[j][0] + (line[j + 1] ? (line[j + 1][0] - line[j][0]) * f : 0), lat = line[j][1] + (line[j + 1] ? (line[j + 1][1] - line[j][1]) * f : 0);
+    pts.push({ lat, lon, d: t * sc, e: elevAt(lat, lon), e0: elevBase(lat, lon) });
+  }
+  const P = tripSeq(), a = k < 0 ? P[0] : P[T.res.days[k].from], b = k < 0 ? P[P.length - 1] : P[T.res.days[k].to + 1];
+  clearProfile(); closeCard(); prof.pts = pts; prof.total = total; prof.la = tripName(a); prof.lb = tripName(b); $('prof').hidden = false; drawChart();
+}
+function tripFly(k) {
+  const line = k < 0 ? T.res.legs.flatMap(g => g.line) : T.res.legs.slice(T.res.days[k].from, T.res.days[k].to + 1).flatMap(g => g.line);
+  const los = line.map(p => p[0]), las = line.map(p => p[1]), lo0 = Math.min(...los), lo1 = Math.max(...los), la0 = Math.min(...las), la1 = Math.max(...las);
+  const dd = Math.max(1.2, Math.max(lo1 - lo0, la1 - la0) * 2.1);
+  flyTo((la0 + la1) / 2 - dd * 0.1, (lo0 + lo1) / 2, dd, 200, 46);
+  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
+}
+function tripPickDay(k) { T.day = T.day === k ? -1 : k; tripLines(); tripRenderPlan(); if (T.day >= 0) { tripFly(k); tripProfile(k); } }
+
+// ---- export: Google Maps (per day, at most 9 waypoints) and GPX
+function gmaps(P) {
+  const ll = p => p.lat.toFixed(5) + ',' + p.lon.toFixed(5), mid = P.slice(1, -1), step = Math.max(1, Math.ceil(mid.length / 9));
+  const wp = mid.filter((_, i) => i % step === 0).slice(0, 9);
+  return `https://www.google.com/maps/dir/?api=1&origin=${ll(P[0])}&destination=${ll(P[P.length - 1])}${wp.length ? '&waypoints=' + encodeURIComponent(wp.map(ll).join('|')) : ''}&travelmode=driving`;
+}
+function tripGpx() {
+  if (!T.res) return;
+  const x = s => esc(s), P = tripSeq();
+  const body = T.pts.map((p, i) => `<wpt lat="${p.lat.toFixed(5)}" lon="${p.lon.toFixed(5)}"><name>${i + 1}. ${x(tripName(p))}</name></wpt>`).join('\n')
+    + '\n' + T.res.days.map((d, k) => `<trk><name>Day ${k + 1}: ${x(tripName(P[d.from]))} to ${x(tripName(P[d.to + 1]))}</name><trkseg>${T.res.legs.slice(d.from, d.to + 1).flatMap(g => g.line).map(([lon, lat]) => `<trkpt lat="${lat.toFixed(5)}" lon="${lon.toFixed(5)}"/>`).join('')}</trkseg></trk>`).join('\n');
+  const blob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Western Ghats 3D trip planner" xmlns="http://www.topografix.com/GPX/1/1">\n${body}\n</gpx>\n`], { type: 'application/gpx+xml' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'trip.gpx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function tripLink() { return location.href.split('#')[0] + '#trip=' + T.pts.map(tripKey).join('~') + `&km=${T.maxKm}&v=${T.veh}${T.round ? '&r=1' : ''}`; }
+function tripFromHash(h) {
+  const q = new URLSearchParams(h); const list = (q.get('trip') || '').split('~').filter(Boolean);
+  T.pts = list.map(k => { if (k[0] === '@') { const [lat, lon] = k.slice(1).split(',').map(Number); return isFinite(lat) && isFinite(lon) ? { lat, lon } : null; } const p = PLACES.find(x => slug(x.n) === k); return p ? { n: p.n, lat: p.lat, lon: p.lon } : null; }).filter(Boolean);
+  T.maxKm = Math.min(600, Math.max(60, +q.get('km') || 200)); T.veh = q.get('v') === 'c' ? 'c' : 'm'; T.round = q.get('r') === '1';
+  tripControls(); showTab('pTrip'); tripChanged(true);
+}
+
+// ---- side panel
+function tripRenderStops() {
+  $('tripN').textContent = T.pts.length ? `(${T.pts.length})` : '';
+  $('tripList').innerHTML = T.pts.length ? T.pts.map((p, i) => `<li><button class="tn" data-open="${i}"><b>${i + 1}</b>${esc(tripName(p))}${!i ? '<em>start</em>' : i === T.pts.length - 1 && !T.round ? '<em>end</em>' : ''}</button><span><button data-up="${i}" aria-label="Move ${esc(tripName(p))} earlier" ${i ? '' : 'disabled'}>↑</button><button data-dn="${i}" aria-label="Move ${esc(tripName(p))} later" ${i < T.pts.length - 1 ? '' : 'disabled'}>↓</button><button data-rm="${i}" aria-label="Remove ${esc(tripName(p))}">×</button></span></li>`).join('')
+    : '<li class="empty">No stops yet. Add places from the list below, tap <b>+ Add to trip</b> on any card, or load the example. The first two places you add become the start and the end; later ones go in between.</li>';
+  $('tripOpt').disabled = T.pts.length < (T.round ? 3 : 4);
+}
+function tripRenderList() {
+  const q = $('tq').value.trim().toLowerCase();
+  const pool = PLACES.filter(p => p.t !== 'region' && p.t !== 'river' && (T.cat === 'other' ? p.t !== 'spot' : T.cat ? p.t === 'spot' && p.cat === T.cat : true)
+    && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (TCAT[p.cat] || '').toLowerCase().includes(q)));
+  pool.sort((a, b) => (a.t !== 'spot') - (b.t !== 'spot') || a.n.localeCompare(b.n));
+  $('tlist').innerHTML = pool.slice(0, 400).map(p => { const on = tripHas(p), i = PLACES.indexOf(p); return `<div class="trow"><button class="tn" data-i="${i}"><b>${esc(p.n)}</b><span>${esc(p.t === 'spot' ? (TCAT[p.cat] || 'Tourist place') : CAT[p.t].one)}${p.s ? ' · ' + esc(p.s) : ''}</span></button><button class="tadd" data-add="${i}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${esc(p.n)} ${on ? 'from' : 'to'} trip">${on ? '✓' : '+'}</button></div>`; }).join('') || '<p class="note">No places match.</p>';
+}
+function tripRenderPlan() {
+  const r = T.res, P = tripSeq();
+  $('tripAll').disabled = $('tripGpx').disabled = $('tripShare').disabled = !r; $('tripGm').hidden = !r;
+  if (!r) { $('tripSum').textContent = T.pts.length === 1 ? 'Add at least one more stop to plan a route.' : ''; $('tripDays').innerHTML = ''; return; }
+  const tk = r.legs.reduce((s, g) => s + g.km, 0), th = r.days.reduce((s, d) => s + d.h, 0);
+  $('tripSum').innerHTML = `<strong>${fmtKm(tk)}</strong> · about ${fmtH(th)} on the road · <strong>${r.days.length} ${r.days.length > 1 ? 'days' : 'day'}</strong> at up to ${T.maxKm} km a day.<br>${r.road ? 'Road distances from OpenStreetMap (OSRM). Times allow for slower town and ghat roads and short breaks.' : 'The routing service could not be reached, so distances are straight-line estimates ×1.3 and the lines are straight.'}`;
+  $('tripGm').href = P.length <= 11 ? gmaps(P) : gmaps(P.slice(0, 11)); $('tripGm').textContent = P.length <= 11 ? 'Open in Google Maps' : 'Google Maps (first 11 stops)';
+  $('tripDays').innerHTML = r.days.map((d, k) => {
+    const a = P[d.from], b = P[d.to + 1], via = P.slice(d.from + 1, d.to + 1).map(tripName), long = d.km > T.maxKm;
+    return `<div class="tday${T.day === k ? ' on' : ''}" style="--c:${hex6(TCOL[k % TCOL.length])}"><button class="dh" data-d="${k}" aria-pressed="${T.day === k}"><i></i><b>Day ${k + 1}</b><span class="dr">${esc(tripName(a))} → ${esc(tripName(b))}</span><span class="dk">${fmtKm(d.km)} · ${fmtH(d.h)}</span></button>`
+      + `<p>${via.length ? 'Via ' + esc(via.join(', ')) + '. ' : ''}${tripSame(b, P[P.length - 1]) && k === r.days.length - 1 ? 'Trip ends' : 'Night at ' + esc(tripName(b))}.${long ? ' <b>Long day:</b> one leg is longer than your daily limit.' : ''} <a href="${gmaps(P.slice(d.from, d.to + 2))}" target="_blank" rel="noopener">Google Maps</a></p></div>`;
+  }).join('');
+}
+function tripControls() {
+  $('tkm').value = T.maxKm; $('tkmOut').textContent = T.maxKm + ' km'; $('tripRound').setAttribute('aria-pressed', T.round);
+  $('tveh').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === T.veh));
+}
+function showTab(id) { const b = document.querySelector(`.tabs button[data-t="${id}"]`); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); }
+$('tcats').innerHTML = [['', 'All'], ...Object.entries(TCAT), ['other', 'Towns, peaks and more']].map(([k, n]) => `<button class="chip" data-c="${k}" aria-pressed="${k === T.cat}">${n}</button>`).join('');
+$('tcats').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.cat = b.dataset.c; $('tcats').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); tripRenderList(); };
+$('tq').addEventListener('input', tripRenderList);
+$('tlist').onclick = e => {
+  const a = e.target.closest('[data-add]'); if (a) { tripToggle(PLACES[+a.dataset.add]); return; }
+  const b = e.target.closest('[data-i]'); if (b) selectPlace(PLACES[+b.dataset.i], true);
+};
+$('tripList').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const P = T.pts;
+  if (b.dataset.up) { const i = +b.dataset.up; [P[i - 1], P[i]] = [P[i], P[i - 1]]; tripChanged(); }
+  else if (b.dataset.dn) { const i = +b.dataset.dn; [P[i + 1], P[i]] = [P[i], P[i + 1]]; tripChanged(); }
+  else if (b.dataset.rm) { P.splice(+b.dataset.rm, 1); tripChanged(); }
+  else if (b.dataset.open) { const p = P[+b.dataset.open], pl = p.n && PLACES.find(x => x.n === p.n); if (pl) selectPlace(pl, true); else { flyTo(p.lat, p.lon, 1.2, 200, 42); selectPoint({ lat: p.lat, lon: p.lon }); } }
+};
+$('tripDays').onclick = e => { const b = e.target.closest('.dh'); if (b) tripPickDay(+b.dataset.d); };
+$('tripOpt').onclick = tripOptimize;
+$('tripRound').onclick = () => { T.round = !T.round; tripControls(); tripChanged(true); };
+$('tripPick').onclick = () => { T.pick = !T.pick; $('tripPick').setAttribute('aria-pressed', T.pick); stage.classList.toggle('pick', T.pick); if (T.pick && profMode) $('profBtn').click(); };
+$('tripClear').onclick = () => { T.pts = []; clearProfile(); tripChanged(true); };
+$('tkm').oninput = () => { T.maxKm = +$('tkm').value; $('tkmOut').textContent = T.maxKm + ' km'; tripSave(); if (T.res) { T.day = -1; tripDays(); tripLines(); tripRenderPlan(); } };
+$('tveh').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.veh = b.dataset.v; if (T.veh === 'c' && T.maxKm < 250) T.maxKm = 300; if (T.veh === 'm' && T.maxKm > 250) T.maxKm = 200; tripControls(); tripSave(); if (T.res) { tripDays(); tripLines(); tripRenderPlan(); } };
+$('tripAll').onclick = () => { T.day = -1; tripLines(); tripRenderPlan(); tripFly(-1); tripProfile(-1); };
+$('tripGpx').onclick = tripGpx;
+$('tripShare').onclick = () => {
+  const u = tripLink(), done = () => { $('tripShare').textContent = 'Link copied'; setTimeout(() => $('tripShare').textContent = 'Copy share link', 1800); };
+  const fall = () => { const i = $('tripUrl'); i.hidden = false; i.value = u; i.select(); };
+  try { navigator.clipboard.writeText(u).then(done, fall); } catch (e) { fall(); }
+};
+const TRIP_EXAMPLE = window.WG_TRIP_EXAMPLE || [];
+$('tripEx').hidden = !TRIP_EXAMPLE.length;
+$('tripEx').onclick = () => { T.pts = TRIP_EXAMPLE.map(n => PLACES.find(p => p.n === n)).filter(Boolean).map(p => ({ n: p.n, lat: p.lat, lon: p.lon })); T.round = false; T.maxKm = 170; T.veh = 'm'; tripControls(); tripChanged(true); setTimeout(() => { if (T.res) tripFly(-1); }, 1500); };
+try { const s = JSON.parse(localStorage.getItem('wg3d-trip') || 'null'); if (s && Array.isArray(s.p)) { T.pts = s.p.filter(p => p && isFinite(p.lat) && isFinite(p.lon)); T.round = !!s.r; T.maxKm = s.k || 200; T.veh = s.v === 'c' ? 'c' : 'm'; } } catch (e) { }
+tripControls(); tripRenderStops(); tripRenderList(); tripPinsDraw(); if (T.pts.length > 1) tripRoute(); else tripRenderPlan();
+
 function fromHash(instant) {
   const h = location.hash.slice(1); if (!h) return false;
   if (h === 'story') { if (STORY.length) startStory(); return true; }
+  if (h.startsWith('trip=')) { tripFromHash(h); return true; }
   const p = PLACES.find(q => slug(q.n) === h) || PLACES.find(q => q.alt && slug(q.alt) === h); if (!p) return false;
   flyTo(p.lat, p.lon, placeDist(p), 215, 38, instant); selected = p; openCard({ lat: p.lat, lon: p.lon, place: p }); return true;
 }

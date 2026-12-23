@@ -1,24 +1,29 @@
-# Build data/photos.js, data/facts_places.js and img/ from the research JSON (out_*.json).
+# Build data/photos.js, data/facts_places.js and img/ from the research JSON (out_*.json, tout_*.json).
 import json, sys, os, re, time, io, glob, urllib.request, urllib.parse
 from PIL import Image
+import socket
+_gai = socket.getaddrinfo
+socket.getaddrinfo = lambda h, *a, **k: [r for r in _gai(h, *a, **k) if r[0] == socket.AF_INET] or _gai(h, *a, **k)   # Wikimedia rate-limits this machine's IPv6 address; IPv4 works
 RES, REPO = sys.argv[1], sys.argv[2]
 UA = {'User-Agent': 'wg3d-build/1.0 (educational map)'}
 OK = re.compile(r'^(cc0|cc[ -]by(-sa)?( \d\.\d)?|public domain|pd.*)', re.I)
-def get(url, tries=6):
+def get(url, tries=4):
     for i in range(tries):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40) as r: return r.read()
         except Exception as e:
             if i == tries - 1: raise
-            time.sleep((20 if '429' in str(e) else 2) * (i + 1))
+            time.sleep((8 if '429' in str(e) else 2) * (i + 1))
 slug = lambda s: re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
 strip = lambda h: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', h or '')).strip()
 os.makedirs(os.path.join(REPO, 'img'), exist_ok=True)
-photos, facts, bad = {}, {}, []
+photos, facts, bad, done = {}, {}, [], set()
 CP = os.path.join(RES, 'meta_cache.json'); cache = json.load(open(CP, encoding='utf-8')) if os.path.exists(CP) else {}
-for f in sorted(glob.glob(os.path.join(RES, 'out_*.json'))):
+for f in sorted(glob.glob(os.path.join(RES, 'out_*.json'))) + sorted(glob.glob(os.path.join(RES, 'tout_*.json'))):   # landform places, then tourist places
     for e in json.load(open(f, encoding='utf-8')):
-        n = e['n']; fx = {k: v for k, v in (e.get('facts') or {}).items() if isinstance(v, str) and v.strip()}
+        n = e['n']
+        if n in done: continue   # the same place from two research files: keep the first
+        done.add(n); fx = {k: v for k, v in (e.get('facts') or {}).items() if isinstance(v, str) and v.strip()}
         if fx or e.get('sources'): facts[n] = {**fx, **({'est': True} if e.get('est') else {}), 'sources': e.get('sources', [])[:4]}
         for i, im in enumerate((e.get('images') or [])[:2]):
             t = im['file'] if im['file'].startswith('File:') else 'File:' + im['file']
@@ -35,7 +40,7 @@ for f in sorted(glob.glob(os.path.join(RES, 'out_*.json'))):
                 author = strip(md.get('Artist', {}).get('value', '')) or 'Unknown'
                 if len(author) > 60: author = author[:57] + '…'
                 if not os.path.exists(out):
-                    img = Image.open(io.BytesIO(get(ii['thumburl']))).convert('RGB'); img.thumbnail((800, 800)); img.save(out, 'JPEG', quality=74, optimize=True, progressive=True)
+                    img = Image.open(io.BytesIO(get(re.sub(r'/1000px-', '/960px-', ii['thumburl'])))).convert('RGB'); img.thumbnail((800, 800)); img.save(out, 'JPEG', quality=74, optimize=True, progressive=True)
                     time.sleep(0.3)
                 im0 = Image.open(out); w, h = im0.size
                 if w > 800 or h > 800: im0 = im0.convert('RGB'); im0.thumbnail((800, 800)); im0.save(out, 'JPEG', quality=74, optimize=True, progressive=True); w, h = im0.size
