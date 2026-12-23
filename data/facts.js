@@ -109,7 +109,7 @@ window.WG_FACTS = {
     highlight: 'White salt flats in the dry season; flamingo breeding grounds; the Little Rann is the last home of the Indian wild ass.',
     fact: 'In the monsoon the sea and rivers flood it, so it turns from desert to shallow wetland each year.',
     sources: ['https://en.wikipedia.org/wiki/Rann_of_Kutch'] },
-  'Western coastal plain': { elev: 'mostly under 100 m; 10–80 km wide', states: 'Gujarat, Maharashtra, Goa, Karnataka, Kerala',
+  'Western coastal plain': { elev: 'mostly under 100 m; 10–80 km wide south of Surat, far wider across Gujarat', states: 'Gujarat, Maharashtra, Goa, Karnataka, Kerala',
     rivers: 'Short, fast rivers: Mandovi, Zuari, Sharavati, Netravati, Bharathapuzha, Periyar', rock: 'Basalt and laterite in the north; gneiss in the south',
     soil: 'Laterite and coastal alluvium', highlight: 'Ports such as Mumbai, Mormugao, New Mangalore and Kochi; the Kerala backwaters.',
     fact: 'It is a drowned coast: the sea has flooded old valleys, leaving creeks and natural harbours.',

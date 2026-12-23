@@ -107,7 +107,7 @@ const LAND = [null,
   { n: 'Western Ghats', g: 'm', c: [255, 80, 60], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
   { n: 'Deccan Plateau', g: 'p', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
   { n: 'Eastern Ghats', g: 'm', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
-  { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The narrow lowland between the Ghats and the Arabian Sea: Konkan in the north, Kanara in the middle and Malabar in the south.', places: ['Konkan', 'Malabar Coast'] },
+  { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The lowland between the Ghats and the Arabian Sea: the broad Gujarat plain and Kathiawar in the north, then the narrow Konkan, Kanara and Malabar coasts.', places: ['Konkan', 'Malabar Coast'] },
   { n: 'Eastern coastal plain', g: 'l', c: [170, 230, 80], one: 'The broad, flat east coast: Utkal in Odisha, the Northern Circars in Andhra and the Coromandel Coast in Tamil Nadu, built up by river deltas.', places: ['Coromandel Coast'] },
   { n: 'Satpura Range', g: 'm', c: [255, 120, 205], one: 'Hills between the Narmada and Tapi rift valleys, the northern edge of the Deccan.', places: ['Satpura Range'] },
   { n: 'Mysore Plateau', g: 'p', sub: 2, c: [255, 150, 20], one: 'Also called the Karnataka or South Karnataka Plateau: a smaller, higher part of the southern Deccan, drained mainly by the Kaveri.', places: ['Mysore Plateau'] },
@@ -158,6 +158,7 @@ function ctxClass(lat, lon, e) {
   if (e >= 300 && inPoly(lon, lat, EG_ODISHA)) return 3;
   if (lat >= 26.8 && e >= 700) return 15;
   if (e < 600 && inPoly(lon, lat, THAR)) return 18;
+  if (e < 300 && lat >= 20.4 && lat <= 24.6 && lon < 74.3 && !inPoly(lon, lat, ARAVALLI)) return 4;   // Gujarat plain and Kathiawar: the north end of the western coastal plain (NCERT)
   if (e < 300 && lon >= 73.3 && (lat >= 24 || (lon >= 86.6 && lat >= 21.5)) && (lon < 89.7 || lat >= 25.9) && !inPoly(lon, lat, NE_HILLS)) return 19;
   if (e < 150 && lat >= 19 && lat < 22.5 && lon >= 84.4 && lon <= 87.6) return 5;
   return 0;
@@ -196,6 +197,7 @@ const REG = (() => {
         if (eastOk) k = 2;
       }
       if (!k && lat > 21.5 && !inPoly(lon, lat, SATPURA)) for (const [P, kk, m] of PLATEAU_POLYS) if (e >= m && inPoly(lon, lat, P)) { k = kk; break; }
+      if (!k && e < 300 && lat >= 20.4 && lat <= 24.6 && lon < 74.3 && !inPoly(lon, lat, SATPURA)) k = 4;
       if (!indiaAt(lat, lon)) k = 0;
       if (k === 2) {   // Deccan sub-regions: Mysore by height (it stands higher), Telangana by an approximate outline
         if (lat < 15.2 && lon < 78.7 && e >= 600) k = 7;
@@ -935,7 +937,7 @@ function showRead(lat, lon, extra) {
   const e = elevAt(lat, lon);
   $('read').hidden = false;
   $('rElev').textContent = e <= seaEff() ? (S.sea > 0 && e > 3 ? 'Flooded' : 'Sea') + (e <= -499 ? ' · deeper than 500 m' : e < 0 ? ` · ${Math.round(-e)} m deep` : '') : Math.round(e).toLocaleString() + ' m';
-  $('rInfo').textContent = `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E` + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (extra ? ' · ' + extra : '');
+  $('rInfo').textContent = `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E` + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (e > seaEff() && landAt(lat, lon) ? ' · ' + LAND[landAt(lat, lon)].n : '') + (extra ? ' · ' + extra : '');
 }
 let hoverQ = null, down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hoverQ = e; });

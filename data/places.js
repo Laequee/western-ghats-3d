@@ -125,7 +125,7 @@ window.WG_PLACES = [
   { t: 'city', n: 'Jaipur', s: 'Rajasthan', lat: 26.91, lon: 75.79 }, { t: 'city', n: 'Lucknow', s: 'Uttar Pradesh', lat: 26.85, lon: 80.95 }, { t: 'city', n: 'Bhopal', s: 'Madhya Pradesh', lat: 23.26, lon: 77.41 },
   { t: 'city', n: 'Leh', s: 'Ladakh', lat: 34.16, lon: 77.58, note: 'The main town of Ladakh, about 3,500 m up in the upper Indus valley, in the rain shadow of the Great Himalaya.' },
   { t: 'hill', n: 'Shimla', s: 'Himachal Pradesh', lat: 31.10, lon: 77.17, note: 'A hill station on a ridge of the Lesser Himalaya, about 2,200 m up; the summer capital of British India.' },
-  { t: 'city', n: 'Chandigarh', s: 'Chandigarh, Punjab, Haryana', lat: 30.73, lon: 76.78, note: 'A planned city at the foot of the Shivalik hills, where the Himalaya meets the plains.' },
+  { t: 'city', n: 'Chandigarh', s: 'Chandigarh (union territory)', lat: 30.73, lon: 76.78, note: 'A planned city at the foot of the Shivalik hills, where the Himalaya meets the plains; the capital of both Punjab and Haryana.' },
   { t: 'city', n: 'Bhubaneswar', s: 'Odisha', lat: 20.30, lon: 85.82, note: 'The capital of Odisha, on the edge of the Mahanadi delta between the Eastern Ghats and the coast.' },
   { t: 'city', n: 'Patna', s: 'Bihar', lat: 25.59, lon: 85.14 }, { t: 'city', n: 'Ranchi', s: 'Jharkhand', lat: 23.34, lon: 85.31 }, { t: 'city', n: 'Guwahati', s: 'Assam', lat: 26.14, lon: 91.74 },
   { t: 'city', n: 'Shillong', s: 'Meghalaya', lat: 25.58, lon: 91.89 }, { t: 'city', n: 'Srinagar', s: 'Jammu and Kashmir', lat: 34.08, lon: 74.80 },
