@@ -162,7 +162,7 @@ function ctxClass(lat, lon, e) {
   if (e < 150 && lat >= 19 && lat < 22.5 && lon >= 84.4 && lon <= 87.6) return 5;
   return 0;
 }
-const SATPURA = [[73.8, 21.3], [75.5, 21.35], [76.5, 21.25], [78.0, 21.45], [79.0, 21.6], [80.6, 22.0], [81.3, 22.5], [81.3, 22.8], [77.8, 22.6], [76.5, 22.3], [75.0, 22.05], [73.8, 21.85]];
+const SATPURA = [[73.8, 21.3], [75.5, 21.35], [76.5, 21.25], [78.0, 21.45], [79.0, 21.6], [80.6, 22.0], [81.4, 22.35], [81.95, 22.6], [81.85, 22.95], [81.3, 22.9], [77.8, 22.6], [76.5, 22.3], [75.0, 22.05], [73.8, 21.85]];
 const REG = (() => {
   const w = OV.w, h = OV.h, z = OV.zz, st = OV.step, ids = new Uint8Array(w * h), run = Math.round(0.3 / st);
   const coast = new Int32Array(h).fill(-1), ecoast = new Int32Array(h).fill(-1), crest = new Int32Array(h).fill(-1);
@@ -325,7 +325,13 @@ function terrainMat(front, sat) {
           if(uRegA>0.001){
             float ra = rid(ta), rb = rid(tb), rc = rid(tc), rd = rid(td);
             vec4 p = mix(mix(rpal(ra),rpal(rb),f.x), mix(rpal(rc),rpal(rd),f.x), f.y);
-            col = col*(1.-p.a*uRegA) + p.rgb*uRegA;
+            // soften the step where the detailed and all-India classifications meet
+            vec2 rb0 = vec2(min(uRegBox.x,uRegBox.y), min(uRegBox.z,uRegBox.w)), rb1 = vec2(max(uRegBox.x,uRegBox.y), max(uRegBox.z,uRegBox.w));
+            float din = min(min(vW.x-rb0.x, rb1.x-vW.x), min(vW.y-rb0.y, rb1.y-vW.y));
+            float dout = uHole.y>uHole.x ? max(max(uHole.x-vW.x, vW.x-uHole.y), max(uHole.z-vW.y, vW.y-uHole.w)) : 9.;
+            float ef = mix(0.45, 1., smoothstep(0., 0.35, min(din, dout)));
+            p.a *= ef;
+            col = col*(1.-p.a*uRegA) + p.rgb*uRegA*ef;
             float mn = min(min(ra>0.?ra:99.,rb>0.?rb:99.),min(rc>0.?rc:99.,rd>0.?rd:99.)), mx = max(max(ra,rb),max(rc,rd));
             float fa = ra>0.?rfam(ra):0., fb = rb>0.?rfam(rb):0., fc = rc>0.?rfam(rc):0., fd = rd>0.?rfam(rd):0.;
             float fmn = min(min(fa>0.?fa:99.,fb>0.?fb:99.),min(fc>0.?fc:99.,fd>0.?fd:99.)), fmx = max(max(fa,fb),max(fc,fd));
@@ -597,7 +603,7 @@ function lerpView(a, b, t, arc) {
     pitch: Math.min(80, a.pitch + (b.pitch - a.pitch) * t + (lift > 0 ? Math.min(14, lift * 6) * bump : 0)) };
 }
 function flyTo(lat, lon, dist, az = 200, pitch = 42, instant = false) {
-  zoomLn = null; goal = null; storyFollow = false;
+  zoomLn = null; goal = null; storyFollow = false; $('read').hidden = true;
   const to = { lat, lon, d: dist, az, pitch };
   if (instant || reduced.matches) { anim = null; applyView(to); return; }
   const from = getView(), span = Math.hypot(lat - from.lat, (lon - from.lon) * COSL);
@@ -791,7 +797,7 @@ function factFile(place) {
   const row = (h, v) => v ? `<dt>${h}</dt><dd>${esc(v)}</dd>` : '';
   const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
   return `<div class="ffile"><div class="sec"><span>Fact file${k && LAND[k].n !== place.n ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
-    + row('Area', f.area) + row('Height', f.elev) + row('States', f.states) + row('Rivers', f.rivers) + row('Rocks', f.rock) + row('Soils', f.soil) + row('Known for', f.highlight)
+    + row('Area', f.area) + row('Height', f.elev) + row('Depth', f.depth) + row('States', f.states) + row('Coasts', f.coasts) + row('Rivers', f.rivers) + row('Rocks', f.rock) + row('Soils', f.soil) + row('Known for', f.highlight)
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
 }
@@ -801,7 +807,7 @@ function openCard(o) {
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const near = nearby(lat, lon, o.place);
-  const lk = wet ? 0 : landAt(lat, lon); cardLand = lk;
+  const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landAt(o.place.lat, o.place.lon) : 0)); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
@@ -817,7 +823,7 @@ function openCard(o) {
       <div><strong>${wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
       ${wet ? '' : `<div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
-      ${st.sea === null || wet || st.sea > 200 ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
+      ${st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
     ${side && !wet && !isRegion ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
