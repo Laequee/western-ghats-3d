@@ -260,7 +260,7 @@ const rngTxt = k => factRange(k) || (LAND[k].rng ? `${LAND[k].rng[0].toLocaleStr
 const landAt = (lat, lon) => { if (CREG && !inBox(lat, lon)) { if (!inCtx(lat, lon)) return 0; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); return CREG.ids[r * CTX.w + c] || 0; } if (!inBox(lat, lon)) return 0; const c = Math.round((lon - OV.west) / OV.step), r = Math.round((OV.north - lat) / OV.step); return REG.ids[r * OV.w + c] || 0; };
 const landNear = (lat, lon) => {   // coast and border points: take the nearest landform within ~15 km
   let k = landAt(lat, lon); if (k) return k;
-  for (const r of [0.03, 0.07, 0.14]) for (let a = 0; a < 8; a++) { k = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k) return k; }
+  for (const r of [0.03, 0.07, 0.14, 0.25, 0.4]) for (let a = 0; a < 8; a++) { k = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k) return k; }
   return 0;
 };
 const palData = new Uint8Array(256), palTex = new THREE.DataTexture(palData, 32, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -645,7 +645,7 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
   return regionDistC[p.n] = d;
 }
 const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 81.5, 36, 190, 60];
-const placeDist = p => p.t === 'region' ? regionDist(p) : p.t === 'city' ? 1.6 : 1.1;
+const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
 // ScrollZoomHandler); the zoom eases towards a target distance on a time constant, so it feels the
@@ -813,11 +813,11 @@ function openCard(o) {
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const near = nearby(lat, lon, o.place);
-  const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : 0)); cardLand = lk;
+  const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon))); cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
-  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? 'in the mountains' : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above the sea on this terrain model.</p>` : '');
+  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? 'in the mountains' : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
@@ -851,6 +851,7 @@ function selectPlace(p, fly) {
   if (selPin) { selPin.el.remove(); pins.splice(pins.indexOf(selPin), 1); selPin = null; }
   selected = p; openCard({ lat: p.lat, lon: p.lon, place: p });
   if (fly) { const c = camState(); flyTo(p.lat, p.lon, Math.min(c.d, placeDist(p) * (narrow.matches ? 1.4 : 1)), c.d > 6 ? 215 : c.az, c.d > 6 ? 38 : c.pitch); }
+  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
   try { history.replaceState(null, '', '#' + slug(p.n)); } catch (e) { }
 }
 function selectPoint(ll) {
@@ -922,6 +923,7 @@ $('presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.n}</bu
 $('presets').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const p = PRESETS[+b.dataset.i];
   clearProfile(); closeCard(); prof.a = p.a; prof.b = p.b; setPin(0, p.a); setPin(1, p.b); computeProfile();
+  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
   const ns = Math.abs(p.a.lat - p.b.lat) > Math.abs(p.a.lon - p.b.lon) * 0.8, ml = (p.a.lat + p.b.lat) / 2, mo = (p.a.lon + p.b.lon) / 2, dd = Math.max(1.8, km(p.a, p.b) / 111 * 2.2);
   flyTo(ns ? ml : ml - dd * 0.12, ns ? mo - dd * 0.12 : mo, dd, ns ? 270 : 180, 40);   // aim beyond the line so both pins sit above the panel
 };
