@@ -156,7 +156,7 @@ function ctxClass(lat, lon, e) {
   if (e >= 400 && inPoly(lon, lat, NE_HILLS)) return 17;
   if (e >= 40 && inPoly(lon, lat, TRIPURA)) return 17;
   if (e >= 300 && inPoly(lon, lat, EG_ODISHA)) return 3;
-  if (lat >= 26.8 && e >= 700) return 15;
+  if ((lat >= 26.8 && e >= 700) || (lat >= 29.6 && e >= 300 && lon < 81)) return 15;   // includes the Siwalik foothills and the Doon valleys
   if (e < 600 && inPoly(lon, lat, THAR)) return 18;
   if (e < 300 && lat >= 20.4 && lat <= 24.6 && lon < 74.3 && !inPoly(lon, lat, ARAVALLI)) return 4;   // Gujarat plain and Kathiawar: the north end of the western coastal plain (NCERT)
   if (e < 300 && lon >= 73.3 && (lat >= 24 || (lon >= 86.6 && lat >= 21.5)) && (lon < 89.7 || lat >= 25.9) && !inPoly(lon, lat, NE_HILLS)) return 19;
@@ -646,7 +646,7 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
     if (m) d = Math.min(22, Math.max(2.5, m * 1.9)); }
   return regionDistC[p.n] = d;
 }
-const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 81.5, 36, 190, 60];
+const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 79.6, 36, 190, 60];
 const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
@@ -815,11 +815,13 @@ function openCard(o) {
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const near = nearby(lat, lon, o.place);
-  const lk = wet ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon))); cardLand = lk;
+  let lk = wet || (o.place && o.place.t === 'river') ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon)));
+  if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
+  cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
-  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? 'in the mountains' : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
+  const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? (st.e >= 900 ? 'in the mountains' : `at the edge of the ${LAND[lk].n}`) : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
@@ -937,7 +939,7 @@ function showRead(lat, lon, extra) {
   const e = elevAt(lat, lon);
   $('read').hidden = false;
   $('rElev').textContent = e <= seaEff() ? (S.sea > 0 && e > 3 ? 'Flooded' : 'Sea') + (e <= -499 ? ' · deeper than 500 m' : e < 0 ? ` · ${Math.round(-e)} m deep` : '') : Math.round(e).toLocaleString() + ' m';
-  $('rInfo').textContent = `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E` + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (e > seaEff() && landAt(lat, lon) ? ' · ' + LAND[landAt(lat, lon)].n : '') + (extra ? ' · ' + extra : '');
+  $('rInfo').textContent = `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E` + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (e > seaEff() ? (landAt(lat, lon) ? ' · ' + LAND[landAt(lat, lon)].n : landNear(lat, lon) ? ' · near ' + LAND[landNear(lat, lon)].n : '') : '') + (extra ? ' · ' + extra : '');
 }
 let hoverQ = null, down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hoverQ = e; });
