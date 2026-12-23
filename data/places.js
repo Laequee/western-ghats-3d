@@ -48,7 +48,7 @@ window.WG_PLACES = [
 
   { t: 'pass', n: 'Palghat Gap', s: 'Kerala, Tamil Nadu', alt: 'Palakkad Gap', lat: 10.75, lon: 76.65, note: 'A lowland break about 30 km wide (sources give 24 to 40 km), the only major gap in the Western Ghats. Road, rail and the monsoon winds all pass through between Kerala and Tamil Nadu.' },
   { t: 'pass', n: 'Shencottah Gap', s: 'Kerala, Tamil Nadu', lat: 8.97, lon: 77.25, note: 'A narrower break in the far south, carrying the road and railway between Kollam and Tenkasi.' },
-  { t: 'pass', n: 'Thal Ghat', s: 'Maharashtra', lat: 19.62, lon: 73.45, note: 'Also called Kasara Ghat. The Mumbai–Nashik highway and railway climb the scarp here.' },
+  { t: 'pass', n: 'Thal Ghat', s: 'Maharashtra', lat: 19.68, lon: 73.52, note: 'Also called Kasara Ghat. The Mumbai–Nashik highway and railway climb the scarp here.' },
   { t: 'pass', n: 'Bhor Ghat', s: 'Maharashtra', lat: 18.76, lon: 73.38, note: 'The main climb between Mumbai and Pune. The railway incline here dates from the 1860s; the expressway follows nearby.' },
   { t: 'pass', n: 'Amba Ghat', s: 'Maharashtra', lat: 16.97, lon: 73.78, note: 'A road pass linking the coastal town of Ratnagiri with Kolhapur on the plateau.' },
   { t: 'pass', n: 'Agumbe Ghat', s: 'Karnataka', lat: 13.50, lon: 75.09, note: 'A road of hairpin bends up to Agumbe, one of the wettest places in south India and a rainforest research site.' },
@@ -128,7 +128,7 @@ window.WG_PLACES = [
   { t: 'city', n: 'Chandigarh', s: 'Chandigarh (union territory)', lat: 30.73, lon: 76.78, note: 'A planned city at the foot of the Shivalik hills, where the Himalaya meets the plains; the capital of both Punjab and Haryana.' },
   { t: 'city', n: 'Bhubaneswar', s: 'Odisha', lat: 20.30, lon: 85.82, note: 'The capital of Odisha, on the edge of the Mahanadi delta between the Eastern Ghats and the coast.' },
   { t: 'city', n: 'Vadodara', s: 'Gujarat', alt: 'Baroda', lat: 22.31, lon: 73.18, note: 'A city on the Gujarat plain, between the Mahi and Narmada rivers.' },
-  { t: 'city', n: 'Rajkot', s: 'Gujarat', lat: 22.30, lon: 70.80, note: 'The largest city of Kathiawar (Saurashtra), a low plateau-like peninsula of basalt and old rocks between the Gulfs of Kachchh and Khambhat.' },
+  { t: 'city', n: 'Rajkot', s: 'Gujarat', lat: 22.30, lon: 70.80, note: 'The largest city of Kathiawar (Saurashtra), a peninsula of low plains and scattered basalt hills between the Gulfs of Kachchh and Khambhat.' },
   { t: 'city', n: 'Dehradun', s: 'Uttarakhand', lat: 30.32, lon: 78.03, note: 'In the Doon valley, a wide valley between the Siwalik hills and the Lesser Himalaya.' },
   { t: 'city', n: 'Patna', s: 'Bihar', lat: 25.59, lon: 85.14 }, { t: 'city', n: 'Ranchi', s: 'Jharkhand', lat: 23.34, lon: 85.31 }, { t: 'city', n: 'Guwahati', s: 'Assam', lat: 26.14, lon: 91.74 },
   { t: 'city', n: 'Shillong', s: 'Meghalaya', lat: 25.58, lon: 91.89 }, { t: 'city', n: 'Srinagar', s: 'Jammu and Kashmir', lat: 34.08, lon: 74.80 },

@@ -646,7 +646,7 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
     if (m) d = Math.min(22, Math.max(2.5, m * 1.9)); }
   return regionDistC[p.n] = d;
 }
-const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 79.6, 36, 190, 60];
+const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 78.6, 36, 190, 60];
 const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
@@ -751,12 +751,13 @@ function pick(ev) {
 function westCoast(lat, lon) { for (let x = lon; x >= OV.west; x -= 0.01) if (elevAt(lat, x) <= 3) return x; return null; }
 function crestSide(lat, lon) {
   if (!inBox(lat, lon)) return null;
-  if (lat > 21 && lon < 78.5) return { k: 'west', t: '<b>Narmada–Tapi country.</b> Rivers here run west along rift valleys to the Arabian Sea.' };
+  if (lat > 21 && lon < 78.5 && (lon > 74.5 || lat < 21.9)) return { k: 'west', t: '<b>Narmada–Tapi country.</b> Rivers here run west along rift valleys to the Arabian Sea.' };
   const coast = westCoast(lat, lon);
   if (coast === null || lat < 8.1) return null;
   const crestAt = la => { const c0 = westCoast(la, lon); if (c0 === null) return null; let best = -1e9, cr = null, bestA = -1e9, crA = c0;
     for (let x = c0; x <= Math.min(OV.east, c0 + 1.6); x += 0.01) { const e = elevAt(la, x); if (e > bestA) { bestA = e; crA = x; } }
-    for (let x = c0; x <= crA; x += 0.01) if (elevAt(la, x) >= 0.85 * bestA) { cr = x; break; }
+    const thr = la >= 12 ? Math.min(0.85 * bestA, 700) : 0.85 * bestA;   // scarp top: inland ridges higher than the scarp are not the crest
+    for (let x = c0; x <= crA; x += 0.01) if (elevAt(la, x) >= thr) { cr = x; break; }
     return cr ?? crA; };
   const cs = [-0.12, 0, 0.12].map(d => crestAt(lat + d)).filter(v => v !== null).sort((a, b) => a - b), crest = cs[Math.floor(cs.length / 2)];
   const dk = (lon - crest) * 111 * Math.cos(lat * Math.PI / 180);
@@ -835,7 +836,7 @@ function openCard(o) {
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
       ${st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
-    ${side && !wet && !isRegion ? `<div class="side">${side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
+    ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
@@ -854,7 +855,7 @@ function selectPlace(p, fly) {
   if (!$('storyBox').hidden) endStory();
   if (selPin) { selPin.el.remove(); pins.splice(pins.indexOf(selPin), 1); selPin = null; }
   selected = p; openCard({ lat: p.lat, lon: p.lon, place: p });
-  if (fly) { const c = camState(); flyTo(p.lat, p.lon, Math.min(c.d, placeDist(p) * (narrow.matches ? 1.4 : 1)), c.d > 6 ? 215 : c.az, c.d > 6 ? 38 : c.pitch); }
+  if (fly) { const c = camState(); flyTo(p.lat, p.lon, inBox(p.lat, p.lon) ? Math.min(c.d, placeDist(p) * (narrow.matches ? 1.4 : 1)) : placeDist(p) * (narrow.matches ? 1.4 : 1), c.d > 6 ? 215 : c.az, c.d > 6 ? 38 : c.pitch); }
   if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
   try { history.replaceState(null, '', '#' + slug(p.n)); } catch (e) { }
 }
@@ -895,7 +896,9 @@ function drawChart() {
   const sea = seaEff(), es = pts.map(p => p.e), lo = Math.min(0, ...es), hi = Math.max(200, ...es) * 1.08, L = 58, R = 8, T = 8, B = 20;
   const X = d => L + d / prof.total * (w - L - R), Y = e => T + (1 - (e - lo) / (hi - lo)) * (h - T - B);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(Math.max(p.e, sea > 3 ? sea : p.e)).toFixed(1)).join('');
-  let gain = 0; for (let i = 1; i < pts.length; i++) gain += Math.max(0, pts[i].e - pts[i - 1].e);
+  let gain = 0, gLo = pts[0].e, gHi = pts[0].e, up = true;   // count climbs of 30 m or more only, so grid noise does not add up
+  for (const q of pts) { if (up) { if (q.e > gHi) gHi = q.e; else if (gHi - q.e >= 30) { gain += gHi - gLo; gLo = gHi = q.e; up = false; } } else { if (q.e < gLo) gLo = gHi = q.e; else if (q.e - gLo >= 30) { up = true; gHi = q.e; } } }
+  if (up) gain += gHi - gLo;
   const span = hi / 1.08 - lo, stp = [100, 200, 250, 500, 1000, 2000, 2500, 5000].find(v => v * 3 >= span) || 5000, ticks = [0, 1, 2, 3].map(i => Math.ceil(lo / stp) * stp + i * stp || 0).filter(e => e <= hi);
   svg.innerHTML = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2552d" stop-opacity=".45"/><stop offset="1" stop-color="#e2552d" stop-opacity=".05"/></linearGradient></defs>`
     + ticks.map(e => `<line x1="${L}" x2="${w - R}" y1="${Y(e)}" y2="${Y(e)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 6}" y="${Y(e) + 4}" text-anchor="end">${e.toLocaleString()} m</text>`).join('')
