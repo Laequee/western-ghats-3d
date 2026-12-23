@@ -588,6 +588,7 @@ function placeLabels() {
       let dy = 0;
       let up = 0;
       if (forced) { let sh = Math.max(8 - r.l, 0) - Math.max(r.r - (w - 8), 0); r.l += sh; r.r += sh;
+        if (r.t < 8) { const u = 8 - r.t; r.t += u; r.b += u; up += u; }   // keep highlighted labels inside the top edge
         for (const o of panelR) if (r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t) { const d = (r.l + r.r) / 2 > (o.l + o.r) / 2 ? o.r - r.l : o.l - r.r; if (r.l + d >= 0 && r.r + d <= w) { r.l += d; r.r += d; sh += d; } else if (o.t - (r.b - r.t) >= 0 && o.t < r.b) { const u = o.t - r.b; r.t += u; r.b += u; up += u; } }   // slide out from under panels (up, for a full-width panel)
         p._sx = sh; } else p._sx = 0;
       if (forced) {   // highlighted labels must show: slide down a little to clear each other
@@ -1028,8 +1029,8 @@ function applyChapter(i) {
   highlight = new Set(c.hl || []);
 }
 const chapView = c => { if (!narrow.matches) return { lat: c.v[0], lon: c.v[1], d: c.v[2], az: c.v[3], pitch: c.v[4] };
-  const a = c.v[3] * Math.PI / 180, k = c.v[2] * 0.2;   // phone: the story panel covers the lower half, so stand back and aim nearer the camera
-  return { lat: c.v[0] + k * Math.cos(a), lon: c.v[1] + k * Math.sin(a) / Math.cos(c.v[0] * Math.PI / 180), d: c.v[2] * 1.35, az: c.v[3], pitch: c.v[4] }; };
+  const a = c.v[3] * Math.PI / 180, k = c.v[2] * 0.07;   // phone: the story panel covers the lower half, so stand back and aim nearer the camera
+  return { lat: c.v[0] + k * Math.cos(a), lon: c.v[1] + k * Math.sin(a) / Math.cos(c.v[0] * Math.PI / 180), d: c.v[2] * 1.6, az: c.v[3], pitch: c.v[4] }; };
 // The camera is scrubbed by the scroll position (Apple-style): it holds still while a chapter is
 // being read and travels between chapters as the next one scrolls in. The sea level scrubs too.
 function storyScroll() {

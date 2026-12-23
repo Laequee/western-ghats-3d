@@ -71,10 +71,10 @@ body.m1 .lb,body.m0 .lb{text-shadow:0 1px 2px #000,0 0 5px #000,0 0 10px rgba(0,
 .lb.pin{--c:var(--acc);font-weight:700;pointer-events:none}
 .lb.sel{color:#fff;z-index:2;text-shadow:0 1px 3px #000,0 0 12px rgba(255,140,70,.95)}
 .lb.region.sel{border-bottom-width:4px}
-button:disabled{opacity:.45;cursor:not-allowed}
+button:disabled,button:disabled[aria-pressed=true]{opacity:.45;cursor:not-allowed;background:none!important;color:var(--mute)!important;border-color:var(--line)!important}
 .lb.sel::before{content:"";position:absolute;left:50%;bottom:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--acc);animation:pulse 1.6s ease-out infinite}
 .lb.region.sel::before{display:none}
-.lb.region.sel{color:#ffd7b8}
+.lb.region.sel{color:#fff;background:rgba(10,14,20,.55);border-radius:4px;text-shadow:0 1px 2px #000}
 @keyframes pulse{from{transform:scale(.6);opacity:1}to{transform:scale(2.4);opacity:0}}
 .float{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(6px)}
 #read{left:12px;bottom:44px;padding:8px 12px;font-size:13px;min-width:200px;pointer-events:none;border-radius:8px}
