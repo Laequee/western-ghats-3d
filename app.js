@@ -539,7 +539,8 @@ PLACES.forEach((p, i) => {
   labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25);
 });
 labelsEl.addEventListener('click', e => { const d = e.target.closest('.lb[data-i]'); if (d) selectPlace(PLACES[+d.dataset.i], true); });
-const order = [...PLACES].sort((a, b) => RANK[a.t] - RANK[b.t]);
+const BIG = new Set(['Deccan Plateau', 'Malwa Plateau', 'Chota Nagpur Plateau', 'Himalaya', 'Northern Plains', 'Western Ghats', 'Eastern Ghats', 'Thar Desert']);   // the big landforms label first at country scale
+const order = [...PLACES].sort((a, b) => (BIG.has(b.n) - BIG.has(a.n)) || RANK[a.t] - RANK[b.t]);
 let highlight = new Set(), selected = null;
 const pins = [];
 const v3 = new THREE.Vector3();
@@ -577,7 +578,7 @@ function placeLabels() {
       const lx = toX(p.lon), lz = toZ(p.lat);
       v3.set(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz).project(camera);
       if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) show = false;
-      else if (!forced && p.t !== 'pin' && (camera.position.distanceTo(_lp.set(lx, 0, lz)) > (scene.fog.near + scene.fog.far) / 2 || hiddenByTerrain(lx, lz, p))) show = false;
+      else if (!forced && p.t !== 'pin' && (camera.position.distanceTo(_lp.set(lx, 0, lz)) > (scene.fog.near + scene.fog.far) / 2 || (!BIG.has(p.n) && hiddenByTerrain(lx, lz, p)))) show = false;
       else if (S.curve && behindEarth(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz)) show = false;
     }
     if (show) {
@@ -585,7 +586,9 @@ function placeLabels() {
       if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) { p.mw = p.el.offsetWidth; if (p.t !== 'pin') p.hgt = Math.max(p.hgt, p.el.offsetHeight); }
       const pw = p.mw || p.w, r = { l: x - pw / 2, r: x + pw / 2, t: top, b: top + p.hgt };
       let dy = 0;
-      if (forced) { const sh = Math.max(8 - r.l, 0) - Math.max(r.r - (w - 8), 0); r.l += sh; r.r += sh; p._sx = sh; } else p._sx = 0;
+      if (forced) { let sh = Math.max(8 - r.l, 0) - Math.max(r.r - (w - 8), 0); r.l += sh; r.r += sh;
+        for (const o of panelR) if (r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t) { const d = (r.l + r.r) / 2 > (o.l + o.r) / 2 ? o.r - r.l : o.l - r.r; if (r.l + d >= 0 && r.r + d <= w) { r.l += d; r.r += d; sh += d; } }   // slide out from under panels
+        p._sx = sh; } else p._sx = 0;
       if (forced) {   // highlighted labels must show: slide down a little to clear each other
         for (let k = 0; k < 4 && hit({ ...r, t: r.t + dy, b: r.b + dy }); k++) dy += p.hgt * 0.8;
         if (hit({ ...r, t: r.t + dy, b: r.b + dy })) dy = 0;
@@ -1234,7 +1237,7 @@ function loop(now) {
 }
 function fromHash(instant) {
   const h = location.hash.slice(1); if (!h) return false;
-  if (h === 'story') { startStory(); return true; }
+  if (h === 'story') { if (STORY.length) startStory(); return true; }
   const p = PLACES.find(q => slug(q.n) === h) || PLACES.find(q => q.alt && slug(q.alt) === h); if (!p) return false;
   flyTo(p.lat, p.lon, placeDist(p), 215, 38, instant); selected = p; openCard({ lat: p.lat, lon: p.lon, place: p }); return true;
 }

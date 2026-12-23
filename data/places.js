@@ -4,7 +4,7 @@
 window.WG_PLACES = [
   { t: 'region', n: 'Western Ghats', lat: 12.6, lon: 75.55, note: 'A UNESCO World Heritage Site since 2012 and one of the world\'s biodiversity hotspots, running about 1,600 km from Gujarat to the southern tip of India.' },
   { t: 'region', n: 'Sahyadri', r: 3, lat: 18.2, lon: 73.75, note: 'The local name for the northern Ghats. Built of flat-lying Deccan basalt, it weathers into stepped, flat-topped hills.' },
-  { t: 'region', n: 'Deccan Plateau', lat: 17.2, lon: 77.2, note: 'The great plateau of the peninsula, mostly 300 to 900 m high and tilted gently east. Its northwest lies under Deccan Traps basalt; the south is ancient granite and gneiss.' },
+  { t: 'region', n: 'Deccan Plateau', lat: 17.2, lon: 77.2, note: 'India\'s largest plateau: the vast tableland of the peninsula, between the Western and Eastern Ghats and south of the Satpura and Vindhya.' },
   { t: 'region', n: 'Eastern Ghats', lat: 18.0, lon: 82.3, note: 'A broken chain of old, worn hills along the east coast, far lower than the Western Ghats and cut through by the big east-flowing rivers.' },
   { t: 'region', n: 'Nallamala Hills', r: 2.0, lat: 15.7, lon: 78.85, note: 'Forested Eastern Ghats hills in Andhra Pradesh and Telangana, home to the Nagarjunasagar–Srisailam Tiger Reserve, the largest tiger reserve in India by area.' },
   { t: 'region', n: 'Konkan', r: 2.5, lat: 17.6, lon: 73.25, note: 'The narrow coastal strip between the Sahyadri scarp and the Arabian Sea, cut by short, fast rivers and tidal creeks.' },
