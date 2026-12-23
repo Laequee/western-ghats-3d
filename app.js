@@ -49,6 +49,11 @@ function gridSample(z, w, h, x, y) {
   const fx = Math.min(1, Math.max(0, x - ix)), fy = Math.min(1, Math.max(0, y - iy));
   return (z[iy * w + ix] * (1 - fx) + z[iy * w + ix + 1] * fx) * (1 - fy) + (z[(iy + 1) * w + ix] * (1 - fx) + z[(iy + 1) * w + ix + 1] * fx) * fy;
 }
+function elevBase(lat, lon) {   // the always-loaded grids only, so totals do not depend on which tiles have streamed in
+  if (WORLD && !inCtx(lat, lon)) return gridSample(WORLD.zz, WORLD.w, WORLD.h, (lon - WORLD.west) / WORLD.step, (WORLD.north - lat) / WORLD.step);
+  if (CTX && !inBox(lat, lon)) return gridSample(CTX.zz, CTX.w, CTX.h, (lon - CTX.west) / CTX.step, (CTX.north - lat) / CTX.step);
+  return gridSample(OV.zz, OV.w, OV.h, (lon - OV.west) / OV.step, (OV.north - lat) / OV.step);
+}
 function elevAt(lat, lon) {
   const c = chunks.get(Math.floor(lat) + '_' + Math.floor(lon));
   if (c && c.z) { const n = c.n, st = 1 / (n - 1); return gridSample(c.z, n, n, (lon - Math.floor(lon)) / st, (Math.floor(lat) + 1 - lat) / st); }
@@ -105,7 +110,7 @@ const U = { uHc: { value: 1 }, uCC: { value: new THREE.Vector2() }, uCurve: { va
 // hand-drawn outlines for the broken Eastern Ghats and the Satpura. Approximate by design.
 const LAND = [null,
   { n: 'Western Ghats', g: 'm', c: [255, 80, 60], one: 'The steep western rim of the plateau, facing the Arabian Sea: mostly 900–1,500 m high, rising above 2,000 m in the far south.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
-  { n: 'Deccan Plateau', g: 'p', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
+  { n: 'Deccan Plateau', g: 'p', c: [255, 196, 40], one: 'The great plateau behind the Ghats, tilted gently east, so most of its rivers run to the Bay of Bengal.', places: ['Deccan Plateau'] },
   { n: 'Eastern Ghats', g: 'm', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
   { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The lowland between the Ghats and the Arabian Sea: the broad Gujarat plain and Kathiawar in the north, then the narrow Konkan, Kanara and Malabar coasts.', places: ['Konkan', 'Malabar Coast'] },
   { n: 'Eastern coastal plain', g: 'l', c: [170, 230, 80], one: 'The broad, flat east coast: Utkal in Odisha, the Northern Circars in Andhra and the Coromandel Coast in Tamil Nadu, built up by river deltas.', places: ['Coromandel Coast'] },
@@ -899,7 +904,7 @@ function drawProfileLine() {
 }
 function computeProfile() {
   const N = 400, a = prof.a, b = prof.b, total = km(a, b);
-  prof.pts = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, lat = a.lat + (b.lat - a.lat) * t, lon = a.lon + (b.lon - a.lon) * t; return { lat, lon, d: total * t, e: elevAt(lat, lon) }; });
+  prof.pts = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, lat = a.lat + (b.lat - a.lat) * t, lon = a.lon + (b.lon - a.lon) * t; return { lat, lon, d: total * t, e: elevAt(lat, lon), e0: elevBase(lat, lon) }; });
   prof.total = total; drawProfileLine(); $('prof').hidden = false; drawChart();
 }
 function drawChart() {
@@ -907,8 +912,9 @@ function drawChart() {
   const sea = seaEff(), es = pts.map(p => p.e), lo = Math.min(0, ...es), hi = Math.max(200, ...es) * 1.08, L = 58, R = 8, T = 8, B = 20;
   const X = d => L + d / prof.total * (w - L - R), Y = e => T + (1 - (e - lo) / (hi - lo)) * (h - T - B);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(Math.max(p.e, sea > 3 ? sea : p.e)).toFixed(1)).join('');
-  let gain = 0, gLo = pts[0].e, gHi = pts[0].e, up = true;   // count climbs of 30 m or more only, so grid noise does not add up
-  for (const q of pts) { if (up) { if (q.e > gHi) gHi = q.e; else if (gHi - q.e >= 30) { gain += gHi - gLo; gLo = gHi = q.e; up = false; } } else { if (q.e < gLo) gLo = gHi = q.e; else if (q.e - gLo >= 30) { up = true; gHi = q.e; } } }
+  const sp = prof.total / Math.max(1, pts.length - 1), kw = Math.max(1, Math.round(1 / Math.max(0.05, sp))), sm = pts.map((q, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - kw); j <= Math.min(pts.length - 1, i + kw); j++) { t += pts[j].e0 ?? pts[j].e; n++; } return { e: t / n }; });
+  let gain = 0, gLo = sm[0].e, gHi = sm[0].e, up = true;   // count climbs of 30 m or more only, so grid noise does not add up
+  for (const q of sm) { if (up) { if (q.e > gHi) gHi = q.e; else if (gHi - q.e >= 30) { gain += gHi - gLo; gLo = gHi = q.e; up = false; } } else { if (q.e < gLo) gLo = gHi = q.e; else if (q.e - gLo >= 30) { up = true; gHi = q.e; } } }
   if (up) gain += gHi - gLo;
   const span = hi / 1.08 - lo, stp = [100, 200, 250, 500, 1000, 2000, 2500, 5000].find(v => v * 3 >= span) || 5000, ticks = [0, 1, 2, 3].map(i => Math.ceil(lo / stp) * stp + i * stp || 0).filter(e => e <= hi);
   svg.innerHTML = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2552d" stop-opacity=".45"/><stop offset="1" stop-color="#e2552d" stop-opacity=".05"/></linearGradient></defs>`
@@ -1084,6 +1090,7 @@ const LO = ['peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city',
 function renderList() {
   const q = $('q').value.trim().toLowerCase();
   const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q))));
+  if (q) { const byName = p => p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) ? 0 : 1; items.sort((a, b) => byName(a[0]) - byName(b[0])); }   // name matches before state matches
   $('list').innerHTML = items.map(([p, i]) => `<button data-i="${i}" style="--c:${CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c}"><i></i><b>${esc(p.n)}</b><span>${esc(p.h || CAT[p.t].one)}</span></button>`).join('') || '<p class="note">No places match.</p>';
 }
 $('q').addEventListener('input', renderList);
