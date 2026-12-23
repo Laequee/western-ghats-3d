@@ -60,6 +60,14 @@ body.m1 .lb,body.m0 .lb{text-shadow:0 1px 2px #000,0 0 5px #000,0 0 10px rgba(0,
 .landkey.full button{padding:7px 6px}
 .landkey.full small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:2px}
 .landline{display:flex;gap:9px;align-items:flex-start;margin:10px 0 2px;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:14px;line-height:1.4}
+.gal{display:grid;gap:6px;margin:8px 0 4px}.gal.two{grid-template-columns:1fr 1fr}
+.gal figure{margin:0}.gal .ph{display:block;width:100%;padding:0;border:0;border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--soft)}
+.gal img{display:block;width:100%;height:150px;object-fit:cover}.gal.two img{height:110px}
+.phcap{margin:2px 0 8px;font-size:12.5px;line-height:1.4;color:var(--mute)}.phcap span{display:block}.phcap a{color:inherit}
+#phView{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#phView[hidden]{display:none}#phView img{max-width:100%;max-height:82vh;border-radius:6px}
+#phView figcaption{color:#eee;font-size:14px;margin-top:8px;text-align:center}#phView figcaption span{color:#aaa;margin-left:6px}#phView figcaption a{color:#ccc}
+#phView button{position:absolute;top:12px;right:14px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:24px;cursor:pointer}
 .ffile dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 4px;font-size:14px;line-height:1.4}
 .ffile dt{color:var(--mute);font-weight:600}
 .ffile dd{margin:0}
@@ -310,9 +318,12 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 <script src="data/sat_context.js"></script>
 <script src="data/places.js"></script>
 <script src="data/facts.js"></script>
+<script src="data/facts_places.js"></script>
+<script src="data/photos.js"></script>
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="app.js"></script>
+<div id="phView" hidden role="dialog" aria-modal="true" aria-label="Photo"><button aria-label="Close photo">×</button><figure style="margin:0;text-align:center"><img alt=""><figcaption></figcaption></figure></div>
 </body>
 </html>

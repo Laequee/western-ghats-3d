@@ -818,14 +818,26 @@ function summit(lat, lon) {
 let cardLand = 0;
 const FACTS = window.WG_FACTS || {};
 function factFile(place) {
-  if (!place || place.t !== 'region') return '';
-  const k = placeLand[place.n], f = FACTS[place.n] || (k && FACTS[LAND[k].n]); if (!f) return '';
+  if (!place) return '';
+  const f = FACTS[place.n]; if (!f || !Object.keys(f).some(k => k !== 'sources' && k !== 'est')) return '';
   const row = (h, v) => v ? `<dt>${h}</dt><dd>${esc(v)}</dd>` : '';
-  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
-  return `<div class="ffile"><div class="sec"><span>Fact file${k && LAND[k].n !== place.n && !FACTS[place.n] ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
-    + row('Area', f.area) + row('Height', f.elev) + row('Depth', f.depth) + row('States', f.states) + row('Coasts', f.coasts) + row('Rivers', f.rivers) + row('Rocks', f.rock) + row('Soils', f.soil) + row('Known for', f.highlight)
+  const host = u => { try { const x = new URL(u), h = x.hostname.replace(/^www\./, ''); return /wikipedia\.org$/.test(h) ? 'Wikipedia: ' + decodeURIComponent(x.pathname.split('/').pop()).replace(/_/g, ' ') : h; } catch (e) { return u; } };
+  return `<div class="ffile"><div class="sec"><span>Fact file</span></div><dl>`
+    + row('Where', f.where) + row('Area', f.area) + row('Length', f.length) + row('Source', f.source) + row('Mouth', f.mouth) + row('Height', f.elev) + row('Depth', f.depth) + row('People', f.people) + row('States', f.states) + row('Coasts', f.coasts) + row('Rivers', f.rivers) + row('Dams', f.dams)
+    + row('Rocks', f.rock) + row('Soils', f.soil) + row('Climate', f.climate) + row('Wildlife', f.wildlife) + row('History', f.history) + row('Economy', f.economy) + row('Getting there', f.visit) + row('Known for', f.highlight)
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
-    + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
+    + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${(f.sources || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
+}
+const PHOTOS = window.WG_PHOTOS || {};
+function gallery(place) {
+  const ph = place && PHOTOS[place.n]; if (!ph || !ph.length) return '';
+  return `<div class="gal${ph.length > 1 ? ' two' : ''}">${ph.map((q, i) => `<figure><button class="ph" data-ph="${i}" aria-label="Enlarge photo: ${esc(q.cap)}"><img src="${esc(q.src)}" alt="${esc(q.cap)}" loading="lazy" width="${q.w}" height="${q.h}"></button></figure>`).join('')}</div>`
+    + `<p class="phcap">${esc(ph[0].cap)}${ph[1] ? ' · ' + esc(ph[1].cap) : ''}. <span>Photos: ${ph.map(q => `<a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.author)}, ${esc(q.license)}</a>`).join('; ')}, via Wikimedia Commons</span></p>`;
+}
+function showPhoto(q) {
+  const v = $('phView'); v.querySelector('img').src = q.big || q.src; v.querySelector('img').alt = q.cap;
+  v.querySelector('figcaption').innerHTML = `${esc(q.cap)} <span>${esc(q.author)}, <a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.license)}</a></span>`;
+  v.hidden = false; v.querySelector('button').focus();
 }
 let lastCard = null, tileRefresh, seaRefresh;
 const fmtLL = (lat, lon) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(3)}° ${lon < 0 ? 'W' : 'E'}`;
@@ -845,11 +857,12 @@ function openCard(o, refresh) {
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? (st.e >= 900 ? 'in the mountains' : `at the edge of the ${LAND[lk].n}`) : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
   const subK = o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].sub;
-  const nest = subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
+  const parK = !subK && o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].n !== o.place.n && FACTS[LAND[placeLand[o.place.n]].n] ? placeLand[o.place.n] : 0;
+  const nest = parK ? `<p class="nest"><b>Part of the ${LAND[parK].n}.</b> <button class="lnk" data-land="${parK}">See the ${LAND[parK].n}</button></p>` : subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
-    <div class="kind">${kind}</div>${note}${nest}
-    ${factFile(o.place)}
+    <div class="kind">${kind}</div>${gallery(o.place)}${note}${nest}
+    ${isRegion ? factFile(o.place) : ''}
     ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
     ${isRegion || noSec ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
@@ -860,11 +873,13 @@ function openCard(o, refresh) {
       ${st.shore && !wet ? '<div><strong>On the coast</strong>the sea is within 2 km</div>' : st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
     ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? `<b>A low gap through the Ghats.</b> The hills on either side rise to ${/Palghat/.test(o.place.n) ? 'over 2,000 m (the Nilgiris and the Anaimalai)' : 'about 1,800 m'}; the divide between west- and east-flowing rivers crosses the gap itself.` : side.t + ' <span style="color:var(--mute)">Estimated from the terrain.</span>'}</div>` : ''}
+    ${isRegion ? '' : factFile(o.place)}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
   if (!isRegion && !noSec) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
+  $('card').querySelectorAll('.ph').forEach(b => b.onclick = () => showPhoto(PHOTOS[o.place.n][+b.dataset.ph]));
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
 }
@@ -1079,7 +1094,7 @@ $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapte
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) { if (e.key === 'Escape' && e.target.id === 'q') { if (e.target.value) { e.target.value = ''; renderList(); } else { e.target.blur(); closeCard(); } } return; }
   if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter((chapTarget ?? chap) + (e.key.endsWith('Down') ? 1 : -1)); }
-  else if (e.key === 'Escape') { if (!$('storyBox').hidden) endStory(); else closeCard(); }
+  else if (e.key === 'Escape') { if (!$('phView').hidden) { $('phView').hidden = true; $('phView').querySelector('img').src = ''; } else if (!$('storyBox').hidden) endStory(); else closeCard(); }
   else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && (e.target.closest('[role=tab]') || e.target.closest('button,a') && e.key === ' '))) { if (nudge(e)) e.preventDefault(); }
 });
 
@@ -1257,3 +1272,5 @@ $('load').remove();
 setTimeout(loadWorld, 300);
 if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && $('card').hidden && $('storyBox').hidden) flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); }, 1400); }
 }
+{ const v = document.getElementById('phView'); if (v) { const close = () => { v.hidden = true; v.querySelector('img').src = ''; };
+  v.querySelector('button').onclick = close; v.onclick = e => { if (e.target === v) close(); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !v.hidden) { e.stopPropagation(); close(); } }, true); } }
