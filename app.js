@@ -277,8 +277,9 @@ palTex.magFilter = palTex.minFilter = THREE.NearestFilter; palTex.generateMipmap
 let palKey = null;
 function setPalette(hi) {
   hi = new Set(hi); LAND.forEach((l, i) => { if (l && l.sub && hi.has(l.sub)) hi.add(i); });
-  const key = [...hi].sort().join(); if (key === palKey) return; palKey = key;
-  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? 0.4 : 0.08) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); palData[(32 + i) * 4] = l.sub || i; });
+  const fam = new Set(); hi.forEach(i => { const s = LAND[i] && LAND[i].sub; if (s && !hi.has(s)) LAND.forEach((l, j) => { if (l && (j === s || l.sub === s) && !hi.has(j)) fam.add(j); }); });   // a sub-plateau shows its parent around it, dimmer
+  const key = [...hi].sort().join() + '|' + [...fam].sort().join(); if (key === palKey) return; palKey = key;
+  LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? (fam.size ? 0.5 : 0.4) : fam.has(i) ? 0.2 : 0.08) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); palData[(32 + i) * 4] = l.sub || i; });
   palTex.needsUpdate = true;
   document.querySelectorAll('.landkey button').forEach(b => b.classList.toggle('on', hi.has(+b.dataset.k)));
 }
@@ -533,7 +534,7 @@ const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
   if (p.t === 'region' && placeLand[p.n]) d.style.setProperty('--rc', landRgb(placeLand[p.n]));
-  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p') { const f = FACTS_EARLY[LAND[lkk].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); p.h2 = rngTxt(lkk) ? 'mostly ' + rngTxt(lkk) + ' up' : ''; }
+  const lkk = p.t === 'region' && placeLand[p.n]; if (lkk && LAND[lkk].g === 'p') { const f = FACTS_EARLY[LAND[lkk].n], m = f && /mostly ([\d,]+–[\d,]+) m/.exec(f.elev); p.h2 = rngTxt(lkk) ? (LAND[lkk].sub ? `in the ${LAND[LAND[lkk].sub].n.replace(' Plateau', '')} · ` + rngTxt(lkk) + ' up' : 'mostly ' + rngTxt(lkk) + ' up') : ''; }
   d.textContent = p.n; if (p.h2) { const s = document.createElement('small'); s.textContent = p.h2; d.appendChild(s); } if (p.h) { const s = document.createElement('small'); s.textContent = p.h; d.appendChild(s); }
   d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = -1;
   labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25);
@@ -662,7 +663,7 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
   return regionDistC[p.n] = d;
 }
 const HOME = [15.1, 77.4, 17, 205, 52], INDIA = [21.6, 80, 42, 190, 52];
-const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
+const placeDist = p => p.t === 'region' ? regionDist(p) * (placeLand[p.n] && LAND[placeLand[p.n]].sub ? 2.2 : 1) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
 // ScrollZoomHandler); the zoom eases towards a target distance on a time constant, so it feels the
@@ -843,9 +844,11 @@ function openCard(o, refresh) {
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? (st.e >= 900 ? 'in the mountains' : `at the edge of the ${LAND[lk].n}`) : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
+  const subK = o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].sub;
+  const nest = subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
   const isRegion = !!(o.place && o.place.t === 'region');
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
-    <div class="kind">${kind}</div>${note}
+    <div class="kind">${kind}</div>${note}${nest}
     ${factFile(o.place)}
     ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
     ${isRegion || noSec ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
