@@ -48,7 +48,7 @@ window.WG_PLACES = [
 
   { t: 'pass', n: 'Palghat Gap', s: 'Kerala, Tamil Nadu', alt: 'Palakkad Gap', lat: 10.75, lon: 76.65, note: 'A lowland break about 30 km wide (sources give 24 to 40 km), the only major gap in the Western Ghats. Road, rail and the monsoon winds all pass through between Kerala and Tamil Nadu.' },
   { t: 'pass', n: 'Shencottah Gap', s: 'Kerala, Tamil Nadu', lat: 8.97, lon: 77.25, note: 'A narrower break in the far south, carrying the road and railway between Kollam and Tenkasi.' },
-  { t: 'pass', n: 'Thal Ghat', s: 'Maharashtra', lat: 19.68, lon: 73.52, note: 'Also called Kasara Ghat. The Mumbai–Nashik highway and railway climb the scarp here.' },
+  { t: 'pass', n: 'Thal Ghat', s: 'Maharashtra', lat: 19.69, lon: 73.545, note: 'Also called Kasara Ghat. The Mumbai–Nashik highway and railway climb the scarp here.' },
   { t: 'pass', n: 'Bhor Ghat', s: 'Maharashtra', lat: 18.76, lon: 73.38, note: 'The main climb between Mumbai and Pune. The railway incline here dates from the 1860s; the expressway follows nearby.' },
   { t: 'pass', n: 'Amba Ghat', s: 'Maharashtra', lat: 16.97, lon: 73.78, note: 'A road pass linking the coastal town of Ratnagiri with Kolhapur on the plateau.' },
   { t: 'pass', n: 'Agumbe Ghat', s: 'Karnataka', lat: 13.50, lon: 75.09, note: 'A road of hairpin bends up to Agumbe, one of the wettest places in south India and a rainforest research site.' },

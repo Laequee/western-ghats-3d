@@ -177,7 +177,7 @@ const REG = (() => {
   }
   const cs = Int32Array.from(crest);
   for (let r = 0; r < h; r++) { if (crest[r] < 0) continue; const a = []; for (let k = -12; k <= 12; k++) if (crest[r + k] >= 0) a.push(crest[r + k]); a.sort((p, q) => p - q); cs[r] = a[a.length >> 1]; }
-  const SOUTH = 11.62, east03 = Math.round(0.3 / st);
+  const SOUTH = 11.62, east03 = Math.round(0.3 / st); let lastWG = -1;
   for (let r = 0; r < h; r++) {
     const lat = OV.north - r * st, co = coast[r], cr = cs[r];
     let firstWG = -1;
@@ -206,7 +206,9 @@ const REG = (() => {
       }
       ids[i] = k;
     }
-    if (lat < SOUTH && firstWG > 0) for (let c = 0; c < firstWG; c++) { const i = r * w + c; if (z[i] > 3 && !ids[i]) ids[i] = 4; }
+    if (firstWG > 0) lastWG = firstWG;
+    const fwg = firstWG > 0 ? firstWG : lastWG;   // rows with no Ghats cell (the Palghat Gap) use the row to the north
+    if (lat < SOUTH && fwg > 0) for (let c = 0; c < Math.min(fwg, co + Math.round(0.6 / st)); c++) { const i = r * w + c; if (z[i] > 3 && !ids[i]) ids[i] = 4; }
   }
   // tidy speckle: a cell joins a clear majority of its 3x3 neighbourhood
   let out = Uint8Array.from(ids); const cnt = new Uint8Array(32);
@@ -805,7 +807,7 @@ function factFile(place) {
   const k = placeLand[place.n], f = FACTS[place.n] || (k && FACTS[LAND[k].n]); if (!f) return '';
   const row = (h, v) => v ? `<dt>${h}</dt><dd>${esc(v)}</dd>` : '';
   const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
-  return `<div class="ffile"><div class="sec"><span>Fact file${k && LAND[k].n !== place.n ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
+  return `<div class="ffile"><div class="sec"><span>Fact file${k && LAND[k].n !== place.n && !FACTS[place.n] ? ': ' + esc(LAND[k].n) : ''}</span></div><dl>`
     + row('Area', f.area) + row('Height', f.elev) + row('Depth', f.depth) + row('States', f.states) + row('Coasts', f.coasts) + row('Rivers', f.rivers) + row('Rocks', f.rock) + row('Soils', f.soil) + row('Known for', f.highlight)
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
@@ -836,7 +838,7 @@ function openCard(o) {
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
       ${st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
-    ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
+    ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? '<b>A low gap through the Ghats.</b> The hills on either side rise above 2,000 m; the divide between west- and east-flowing rivers crosses the gap itself.' : side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
@@ -1140,7 +1142,7 @@ $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
 $('reset').onclick = () => { closeCard(); flyTo(...HOME); };
-$('indiaView').onclick = () => { closeCard(); flyTo(...INDIA); };
+$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) setKeyMin(true); flyTo(...INDIA); };
 
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
