@@ -1056,7 +1056,7 @@ function endStory() {
 let storyRaf = 0;
 $('storyBox').addEventListener('scroll', () => { cancelAnimationFrame(storyRaf); storyRaf = requestAnimationFrame(storyScroll); }, { passive: true });
 $('storyBtn').onclick = () => $('storyBox').hidden ? startStory() : endStory();
-$('storyEnd').onclick = () => { endStory(); flyTo(...HOME); };
+$('storyEnd').onclick = () => { endStory(); flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapter(+b.dataset.i); };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) { if (e.key === 'Escape' && e.target.id === 'q') { if (e.target.value) { e.target.value = ''; renderList(); } else { e.target.blur(); closeCard(); } } return; }
@@ -1149,7 +1149,8 @@ $('autoEx').onclick = () => { S.autoEx = !S.autoEx; $('autoEx').setAttribute('ar
 $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
-$('reset').onclick = () => { closeCard(); flyTo(...HOME); };
+const homeView = () => narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME;
+$('reset').onclick = () => { closeCard(); flyTo(...homeView()); };
 $('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } const v = INDIA.slice(); if (narrow.matches) { v[1] = 81; v[2] *= Math.max(1, 1.25 * innerHeight / innerWidth * 0.75); } flyTo(...v); };
 
 // ================= loop =================
@@ -1225,7 +1226,7 @@ function loop(now) {
 function fromHash(instant) {
   const h = location.hash.slice(1); if (!h) return false;
   if (h === 'story') { startStory(); return true; }
-  const p = PLACES.find(q => slug(q.n) === h); if (!p) return false;
+  const p = PLACES.find(q => slug(q.n) === h) || PLACES.find(q => q.alt && slug(q.alt) === h); if (!p) return false;
   flyTo(p.lat, p.lon, placeDist(p), 215, 38, instant); selected = p; openCard({ lat: p.lat, lon: p.lon, place: p }); return true;
 }
 addEventListener('hashchange', () => fromHash(false));
