@@ -104,7 +104,7 @@ const U = { uHc: { value: 1 }, uCC: { value: new THREE.Vector2() }, uCurve: { va
 // Classified from the terrain itself (crest line, height, distance from the coast), plus
 // hand-drawn outlines for the broken Eastern Ghats and the Satpura. Approximate by design.
 const LAND = [null,
-  { n: 'Western Ghats', g: 'm', c: [255, 80, 60], one: 'The steep western rim of the plateau: a scarp up to about 1,000 m high, facing the Arabian Sea.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
+  { n: 'Western Ghats', g: 'm', c: [255, 80, 60], one: 'The steep western rim of the plateau, facing the Arabian Sea: mostly 900–1,500 m high, rising above 2,000 m in the far south.', places: ['Western Ghats', 'Sahyadri', 'Nilgiris', 'Cardamom Hills'] },
   { n: 'Deccan Plateau', g: 'p', c: [255, 196, 40], one: 'The great plateau behind the Ghats, mostly 300 to 900 m high and tilted gently east.', places: ['Deccan Plateau'] },
   { n: 'Eastern Ghats', g: 'm', c: [186, 130, 255], one: 'Lower, broken hills on the eastern side, cut through by the big east-flowing rivers.', places: ['Eastern Ghats', 'Nallamala Hills'] },
   { n: 'Western coastal plain', g: 'l', c: [30, 220, 200], one: 'The lowland between the Ghats and the Arabian Sea: the broad Gujarat plain and Kathiawar in the north, then the narrow Konkan, Kanara and Malabar coasts.', places: ['Konkan', 'Malabar Coast'] },
@@ -651,8 +651,8 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
     if (m) d = Math.min(22, Math.max(2.5, m * 1.9)); }
   return regionDistC[p.n] = d;
 }
-const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [22.5, 78.6, 36, 190, 60];
-const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
+const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [20.8, 80, 40, 190, 52];
+const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
 // ScrollZoomHandler); the zoom eases towards a target distance on a time constant, so it feels the
@@ -815,7 +815,8 @@ function factFile(place) {
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
 }
-let lastCard = null, tileRefresh;
+let lastCard = null, tileRefresh, seaRefresh;
+const fmtLL = (lat, lon) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(3)}° ${lon < 0 ? 'W' : 'E'}`;
 function openCard(o, refresh) {
   lastCard = o;
   if (o.place && o.place.t === 'peak') { const s = summit(o.lat, o.lon); o = { ...o, lat: s.lat, lon: s.lon }; }
@@ -826,7 +827,7 @@ function openCard(o, refresh) {
   let lk = wet || (o.place && o.place.t === 'river') ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon)));
   if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08, 0.14, 0.2]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
   cardLand = lk;
-  const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
+  const title = o.place ? o.place.n : fmtLL(lat, lon);
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? (st.e >= 900 ? 'in the mountains' : `at the edge of the ${LAND[lk].n}`) : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
@@ -834,7 +835,7 @@ function openCard(o, refresh) {
   $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="kind">${kind}</div>${note}
     ${factFile(o.place)}
-    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
+    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
     ${isRegion || wet ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
@@ -950,7 +951,7 @@ function showRead(lat, lon, extra) {
   const e = elevAt(lat, lon);
   $('read').hidden = false;
   $('rElev').textContent = e <= seaEff() ? (S.sea > 0 && e > 3 ? 'Flooded' : 'Sea') + (e <= -499 ? ' · deeper than 500 m' : e < 0 ? ` · ${Math.round(-e)} m deep` : '') : Math.round(e).toLocaleString() + ' m';
-  $('rInfo').textContent = `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E` + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (e > seaEff() ? (landAt(lat, lon) ? ' · ' + LAND[landAt(lat, lon)].n : landNear(lat, lon) ? ' · near ' + LAND[landNear(lat, lon)].n : '') : '') + (extra ? ' · ' + extra : '');
+  $('rInfo').textContent = fmtLL(lat, lon) + (e > seaEff() ? ` · slope ${slopeAt(lat, lon).toFixed(0)}°` : '') + (e > seaEff() ? (landAt(lat, lon) ? ' · ' + LAND[landAt(lat, lon)].n : landNear(lat, lon) ? ' · near ' + LAND[landNear(lat, lon)].n : '') : '') + (extra ? ' · ' + extra : '');
 }
 let hoverQ = null, down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hoverQ = e; });
@@ -1095,7 +1096,7 @@ const legends = [
   () => `<p class="note">Cloud-free Sentinel-2 mosaic, true colour, draped on the terrain. Sharper imagery (~170 m) streams in as you zoom. Note the green, forested windward slopes against the drier plateau in their rain shadow.</p>`
 ];
 function setMode(m) { S.mode = m; U.uMode.value = m; document.body.classList.remove('m0', 'm1', 'm2', 'm3', 'm4'); document.body.classList.add('m' + m); $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
-function setSea(v) { S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
+function setSea(v) { clearTimeout(seaRefresh); seaRefresh = setTimeout(() => { if (lastCard && !$('card').hidden) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 250); S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
 // A real west-east section across south India, coloured by landform: what "plateau" means.
 function plateauSvg(w, full) {
@@ -1125,7 +1126,7 @@ let keyHover = 0;
 document.querySelectorAll('.landkey').forEach(el => {
   el.addEventListener('pointerover', e => { const b = e.target.closest('button'); keyHover = b ? +b.dataset.k : 0; });
   el.addEventListener('pointerleave', () => keyHover = 0);
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = PLACES.find(q => q.n === LAND[+b.dataset.k].places[0]); if (p) { if (!S.land) $('oLand').click(); selectPlace(p, true); } });
+  el.addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b || !LAND[+b.dataset.k]) return; const p = PLACES.find(q => q.n === LAND[+b.dataset.k].places[0]); if (p) { if (!S.land) $('oLand').click(); selectPlace(p, true); } });
 });
 const tog = (id, key, fn) => $(id).onclick = () => { S[key] = !S[key]; $(id).setAttribute('aria-pressed', S[key]); fn && fn(); };
 tog('oRivers', 'rivers', buildOverlays); tog('oStates', 'states', buildOverlays); tog('oLabels', 'labels'); tog('oRegions', 'regions'); tog('oLand', 'land'); tog('oCurve', 'curve'); tog('oHaze', 'haze', setHaze);
@@ -1148,7 +1149,7 @@ $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
 $('reset').onclick = () => { closeCard(); flyTo(...HOME); };
-$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } flyTo(...INDIA); };
+$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } const v = INDIA.slice(); if (narrow.matches) { v[1] = 82.5; v[2] *= Math.max(1, 1.25 * innerHeight / innerWidth * 0.75); } flyTo(...v); };
 
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
