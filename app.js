@@ -90,7 +90,7 @@ scene.fog = new THREE.Fog(0xdfe9ef, 20, 80);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 160);
 const controls = new THREE.OrbitControls(camera, cv);
 controls.enableDamping = true; controls.dampingFactor = 0.07; controls.maxPolarAngle = Math.PI * 0.48;
-controls.minDistance = 0.12; controls.maxDistance = 48; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
+controls.minDistance = 0.12; controls.maxDistance = 90; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
 controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to cursor)
 
 // Earth curvature: everything drops by R - sqrt(R^2 - d^2) with distance d from the orbit target,
@@ -651,7 +651,7 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
     if (m) d = Math.min(22, Math.max(2.5, m * 1.9)); }
   return regionDistC[p.n] = d;
 }
-const HOME = [15.1, 78.3, 17, 205, 52], INDIA = [20.8, 80, 40, 190, 52];
+const HOME = [15.1, 77.4, 17, 205, 52], INDIA = [21.6, 80, 42, 190, 52];
 const placeDist = p => p.t === 'region' ? regionDist(p) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
@@ -823,8 +823,9 @@ function openCard(o, refresh) {
   const { lat, lon } = o, st = cardStats(lat, lon), side = crestSide(lat, lon), cat = o.place ? CAT[o.place.t] : null;
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
+  const flooded = wet && st.e > 3 && S.sea > 0, noSec = !inCtx(lat, lon) || (wet && !flooded);   // flooded land keeps its landform and section
   const near = nearby(lat, lon, o.place);
-  let lk = wet || (o.place && o.place.t === 'river') ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon)));
+  let lk = (wet && !flooded) || (o.place && o.place.t === 'river') ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon)));
   if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08, 0.14, 0.2]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
   cardLand = lk;
   const title = o.place ? o.place.n : fmtLL(lat, lon);
@@ -836,7 +837,7 @@ function openCard(o, refresh) {
     <div class="kind">${kind}</div>${note}
     ${factFile(o.place)}
     ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
-    ${isRegion || wet ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
+    ${isRegion || noSec ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
     <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
     ${isRegion ? '' : `<div class="stats">
       <div><strong>${wet && S.sea > 0 && st.e > 3 ? 'Flooded' : wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet && S.sea > 0 && st.e > 3 ? `land ${fmt(st.e)} m high, under the sea raised by ${S.sea} m` : wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'pass' && o.place.h && Math.abs(parseInt(o.place.h.replace(/,/g, '')) - st.e) > 100 ? `here on this model (pass surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid blurs the saddle)` : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
@@ -848,7 +849,7 @@ function openCard(o, refresh) {
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
-  if (!isRegion && !wet) sectionSvg(lat, lon);
+  if (!isRegion && !noSec) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
@@ -1149,7 +1150,7 @@ $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
 $('reset').onclick = () => { closeCard(); flyTo(...HOME); };
-$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } const v = INDIA.slice(); if (narrow.matches) { v[1] = 82.5; v[2] *= Math.max(1, 1.25 * innerHeight / innerWidth * 0.75); } flyTo(...v); };
+$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } const v = INDIA.slice(); if (narrow.matches) { v[1] = 81; v[2] *= Math.max(1, 1.25 * innerHeight / innerWidth * 0.75); } flyTo(...v); };
 
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
