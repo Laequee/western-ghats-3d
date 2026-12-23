@@ -466,6 +466,9 @@ window.WG_TILE = (key, n, data) => {
   c.mesh = new THREE.Mesh(buildGeom(c.z, n, n, 1 / (n - 1)), terrainMat(true));
   c.mesh.position.set(toX(lo + 0.5), 0, toZ(la + 0.5)); c.mesh.frustumCulled = false;
   scene.add(c.mesh); c.script.remove(); rebuildOverlaysSoon(); status();
+  clearTimeout(tileRefresh); tileRefresh = setTimeout(() => {   // sharper heights arrived: refresh the open profile and card
+    if (prof.a && prof.b && prof.pts.length) computeProfile();
+    if (lastCard && !$('card').hidden) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 500);
 };
 function loadChunk(key) {
   const s = document.createElement('script'); s.src = `data/t_${key}.js`;
@@ -812,14 +815,16 @@ function factFile(place) {
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${f.sources.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
 }
-function openCard(o) {
+let lastCard = null, tileRefresh;
+function openCard(o, refresh) {
+  lastCard = o;
   if (o.place && o.place.t === 'peak') { const s = summit(o.lat, o.lon); o = { ...o, lat: s.lat, lon: s.lon }; }
   const { lat, lon } = o, st = cardStats(lat, lon), side = crestSide(lat, lon), cat = o.place ? CAT[o.place.t] : null;
   const fmt = n => Math.round(n).toLocaleString();
   const wet = st.e <= seaEff() && !(st.e >= -2 && S.sea === 0 && o.place && o.place.t !== 'dam');
   const near = nearby(lat, lon, o.place);
   let lk = wet || (o.place && o.place.t === 'river') ? 0 : (landAt(lat, lon) || (o.place ? landNear(o.place.lat, o.place.lon) : landNear(lat, lon)));
-  if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
+  if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08, 0.14, 0.2]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
   cardLand = lk;
   const title = o.place ? o.place.n : `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° E`;
   const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + ' surveyed' : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
@@ -838,7 +843,7 @@ function openCard(o) {
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
       ${st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
-    ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? '<b>A low gap through the Ghats.</b> The hills on either side rise above 2,000 m; the divide between west- and east-flowing rivers crosses the gap itself.' : side.t} <span style="color:var(--mute)">Estimated from the terrain.</span></div>` : ''}
+    ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? `<b>A low gap through the Ghats.</b> The hills on either side rise to ${/Palghat/.test(o.place.n) ? 'over 2,000 m (the Nilgiris and the Anaimalai)' : 'about 1,800 m'}; the divide between west- and east-flowing rivers crosses the gap itself.` : side.t + ' <span style="color:var(--mute)">Estimated from the terrain.</span>'}</div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
   $('card').hidden = false; $('card').scrollTop = 0;
@@ -856,6 +861,7 @@ function closeCard() {
 function selectPlace(p, fly) {
   if (!$('storyBox').hidden) endStory();
   if (selPin) { selPin.el.remove(); pins.splice(pins.indexOf(selPin), 1); selPin = null; }
+  if (!$('prof').hidden) clearProfile();   // one panel at a time
   selected = p; openCard({ lat: p.lat, lon: p.lon, place: p });
   if (fly) { const c = camState(); flyTo(p.lat, p.lon, inBox(p.lat, p.lon) ? Math.min(c.d, placeDist(p) * (narrow.matches ? 1.4 : 1)) : placeDist(p) * (narrow.matches ? 1.4 : 1), c.d > 6 ? 215 : c.az, c.d > 6 ? 38 : c.pitch); }
   if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
@@ -1142,7 +1148,7 @@ $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
 $('reset').onclick = () => { closeCard(); flyTo(...HOME); };
-$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) setKeyMin(true); flyTo(...INDIA); };
+$('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } flyTo(...INDIA); };
 
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
