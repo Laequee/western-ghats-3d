@@ -768,7 +768,7 @@ function crestSide(lat, lon) {
   const dk = (lon - crest) * 111 * Math.cos(lat * Math.PI / 180);
   if (dk < -2) return { k: 'west', t: `<b>West of the Ghats crest</b>, about ${Math.round(-dk)} km. Water here generally drains west to the Arabian Sea.` };
   if (dk <= 2) return { k: 'crest', t: '<b>On the Ghats crest.</b> The divide between Arabian Sea and Bay of Bengal drainage runs close by.' };
-  if (dk > 400) return { k: 'east', t: '<b>Bay of Bengal drainage.</b> Far east of the Ghats crest; water here drains east to the Bay of Bengal.' };
+  if (dk > 200) return { k: 'east', t: '<b>Bay of Bengal drainage.</b> Far east of the Ghats crest; water here drains east to the Bay of Bengal.' };
   return { k: 'east', t: `<b>East of the Ghats crest</b>, about ${Math.round(dk)} km. Water here generally drains east towards the Bay of Bengal.` };
 }
 function cardStats(lat, lon) {
@@ -780,7 +780,8 @@ function cardStats(lat, lon) {
   let steep = 0;
   for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) steep = Math.max(steep, slopeAt(lat + i * 0.005, lon + j * 0.005));
   const coast = inBox(lat, lon) ? westCoast(lat, lon) : null;
-  return { e, relief: hi > lo ? hi - lo : 0, steep, sea: coast === null ? null : (lon - coast) * 111 * Math.cos(lat * Math.PI / 180) };
+  let shore = false; if (e > 0) for (let a = 0; a < 8 && !shore; a++) shore = elevAt(lat + 0.018 * Math.sin(a * Math.PI / 4), lon + 0.018 * Math.cos(a * Math.PI / 4) / Math.cos(lat * Math.PI / 180)) <= 0;
+  return { e, shore, relief: hi > lo ? hi - lo : 0, steep, sea: coast === null ? null : (lon - coast) * 111 * Math.cos(lat * Math.PI / 180) };
 }
 function sectionSvg(lat, lon) {
   const svg = $('cardSec'), w = svg.clientWidth || 318, h = 96, a = Math.max(CTX ? CTX.west : OV.west, lon - 1.3), b = Math.min(CTX ? CTX.east : OV.east, lon + 1.3), N = 180;
@@ -843,7 +844,7 @@ function openCard(o, refresh) {
       <div><strong>${wet && S.sea > 0 && st.e > 3 ? 'Flooded' : wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet && S.sea > 0 && st.e > 3 ? `land ${fmt(st.e)} m high, under the sea raised by ${S.sea} m` : wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'pass' && o.place.h && Math.abs(parseInt(o.place.h.replace(/,/g, '')) - st.e) > 100 ? `here on this model (pass surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid blurs the saddle)` : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
       ${wet ? '' : `<div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
       <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
-      ${st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
+      ${st.shore && !wet ? '<div><strong>On the coast</strong>the sea is within 2 km</div>' : st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
     </div>`}
     ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? `<b>A low gap through the Ghats.</b> The hills on either side rise to ${/Palghat/.test(o.place.n) ? 'over 2,000 m (the Nilgiris and the Anaimalai)' : 'about 1,800 m'}; the divide between west- and east-flowing rivers crosses the gap itself.` : side.t + ' <span style="color:var(--mute)">Estimated from the terrain.</span>'}</div>` : ''}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
@@ -1005,7 +1006,7 @@ mini.addEventListener('click', e => {
 
 // ================= story (scroll-driven) =================
 const STORY = window.WG_STORY || [];
-$('chapters').innerHTML = STORY.map((c, i) => `<section data-i="${i}"><div class="n">${i + 1} of ${STORY.length}</div><h3>${esc(c.h)}</h3><p>${esc(c.p)}</p></section>`).join('');
+$('chapters').innerHTML = STORY.map((c, i) => `<section data-i="${i}"><h3>${esc(c.h)}</h3><p>${esc(c.p)}</p></section>`).join('');
 $('rail').innerHTML = STORY.map((c, i) => `<button data-i="${i}" aria-label="Chapter ${i + 1}: ${esc(c.h)}"></button>`).join('');
 let chap = -1, saved = null, landDim = 1;
 function applyChapter(i) {
@@ -1232,9 +1233,9 @@ function fromHash(instant) {
 addEventListener('hashchange', () => fromHash(false));
 $('exagOut').textContent = 'auto 18×'; $('seaOut').textContent = '0 m';
 setSun(); setMode(ovSat ? 4 : 0); setHaze(); setTouchMode(); renderList(); buildOverlays(); resize();
-flyTo(...HOME, true);
+flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME), true);
 requestAnimationFrame(loop);
 $('load').remove();
 setTimeout(loadWorld, 300);
-if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && $('card').hidden && $('storyBox').hidden) flyTo(...HOME); }, 1400); }
+if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && $('card').hidden && $('storyBox').hidden) flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); }, 1400); }
 }
