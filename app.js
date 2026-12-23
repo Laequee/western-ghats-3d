@@ -1016,7 +1016,7 @@ $('chapters').innerHTML = STORY.map((c, i) => `<section data-i="${i}"><h3>${esc(
 $('rail').innerHTML = STORY.map((c, i) => `<button data-i="${i}" aria-label="Chapter ${i + 1}: ${esc(c.h)}"></button>`).join('');
 let chap = -1, saved = null, landDim = 1;
 function applyChapter(i) {
-  if (i === chap) return; chap = i; const c = STORY[i];
+  if (i === chap || !STORY[i]) return; chap = i; const c = STORY[i];
   document.querySelectorAll('#chapters section').forEach(s => s.classList.toggle('on', +s.dataset.i === i));
   document.querySelectorAll('#rail button').forEach(b => b.setAttribute('aria-current', +b.dataset.i === i));
   $('storyPos').textContent = `Chapter ${i + 1} of ${STORY.length}`;
@@ -1063,6 +1063,7 @@ function endStory() {
 let storyRaf = 0;
 $('storyBox').addEventListener('scroll', () => { cancelAnimationFrame(storyRaf); storyRaf = requestAnimationFrame(storyScroll); }, { passive: true });
 $('storyBtn').onclick = () => $('storyBox').hidden ? startStory() : endStory();
+if (!STORY.length) $('storyBtn').hidden = true;   // story data failed to load
 $('storyEnd').onclick = () => { endStory(); flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapter(+b.dataset.i); };
 addEventListener('keydown', e => {
@@ -1130,7 +1131,7 @@ $('landKey').innerHTML = `<button class="khead" aria-expanded="true">Landforms<s
 let keyManual = false;
 const setKeyMin = m => { $('landKey').classList.toggle('min', m); $('landKey').querySelector('.khead').setAttribute('aria-expanded', !m); };
 $('landKey').querySelector('.khead').onclick = () => { keyManual = true; setKeyMin(!$('landKey').classList.contains('min')); };
-$('landLegend').innerHTML = '<h2>Landforms</h2>' + plateauSvg(286, true) + '<p class="note">A plateau is high, mostly flat land raised above its surroundings, usually with a steep edge on at least one side. This is a real section across south India at 13° N, with the height exaggerated about 60 times.</p>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the smaller plateaus and broken ranges. Boundaries are approximate, and plateau heights are the middle 80% of each area on this terrain model.</p>';
+$('landLegend').innerHTML = '<h2>Landforms</h2>' + plateauSvg(286, true) + '<p class="note">A plateau is high, mostly flat land raised above its surroundings, usually with a steep edge on at least one side. This is a real section across south India at 13° N, with the height exaggerated about 60 times.</p>' + landKeyHtml(true) + '<p class="note">Worked out from the terrain (crest line, height, distance from the coast) with hand-drawn outlines for the smaller plateaus and broken ranges. Boundaries are approximate, and plateau heights are typical published ranges (or, where none is given, the middle 80% of each area on this terrain model).</p>';
 let keyHover = 0;
 document.querySelectorAll('.landkey').forEach(el => {
   el.addEventListener('pointerover', e => { const b = e.target.closest('button'); keyHover = b ? +b.dataset.k : 0; });

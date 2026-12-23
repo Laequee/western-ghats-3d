@@ -88,6 +88,7 @@ window.WG_PLACES = [
   { t: 'heritage', n: 'Silent Valley', s: 'Kerala', lat: 11.08, lon: 76.44, note: 'An old-growth rainforest saved from a hydro project by a public campaign, and made a national park in 1984.' },
   { t: 'heritage', n: 'Periyar', s: 'Kerala', lat: 9.47, lon: 77.14, note: 'A tiger reserve around the Thekkady lake, formed by the Mullaperiyar dam.' },
   { t: 'heritage', n: 'Bandipur', s: 'Karnataka', lat: 11.67, lon: 76.63, note: 'A tiger reserve on the Mysore Plateau, part of the Nilgiri Biosphere Reserve.' },
+  { t: 'heritage', n: 'Papikonda gorge', s: 'Andhra Pradesh', alt: 'Godavari gorge Papikondalu', lat: 17.45, lon: 81.55, note: 'Where the Godavari forces its way through the Eastern Ghats in a narrow, steep-sided gorge, now in Papikonda National Park.' },
   { t: 'heritage', n: 'Hampi', s: 'Karnataka', lat: 15.34, lon: 76.46, note: 'The ruins of Vijayanagara, a UNESCO World Heritage Site set among giant granite boulders on the Tungabhadra.' },
   { t: 'heritage', n: 'Ajanta Caves', s: 'Maharashtra', lat: 20.55, lon: 75.70, note: 'Buddhist caves cut into a basalt gorge, with paintings from about the 2nd century BCE to the 5th century CE. UNESCO World Heritage Site.' },
   { t: 'heritage', n: 'Ellora Caves', s: 'Maharashtra', lat: 20.03, lon: 75.18, note: 'Buddhist, Hindu and Jain caves cut into basalt, including the Kailasa temple carved from a single mass of rock. UNESCO World Heritage Site.' },

@@ -9,7 +9,7 @@ window.WG_FACTS = {
     highlight: 'A UNESCO World Heritage Site since 2012, with at least 325 globally threatened species.',
     fact: 'Between 4,000 and 5,000 species of flowering plants grow here, many found nowhere else.',
     sources: ['https://whc.unesco.org/en/list/1342/', 'https://ncert.nic.in/textbook/pdf/kegy102.pdf'] },
-  'Deccan Plateau': { area: 'about 422,000 km²', est: true, elev: 'mostly 300–900 m, tilted east',
+  'Deccan Plateau': { area: 'about 422,000 km²', est: true, elev: 'mostly 300–900 m',
     states: 'Maharashtra, Karnataka, Telangana, Andhra Pradesh, parts of Tamil Nadu and Madhya Pradesh',
     rivers: 'Godavari, Krishna, Kaveri, Bhima, Tungabhadra', rock: 'Basalt in the northwest; ancient gneiss, granite and schist in the south and east',
     soil: 'Black (regur) soil on the basalt; red and lateritic soils elsewhere', highlight: 'Cotton, sugarcane and millets; gold, iron ore and manganese.',
