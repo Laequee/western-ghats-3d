@@ -539,7 +539,7 @@ PLACES.forEach((p, i) => {
   d.dataset.i = i; d.setAttribute('role', 'button'); d.tabIndex = -1;
   labelsEl.appendChild(d); p.el = d; p.w = p.n.length * (p.t === 'region' ? 10 : 7.4) + 10; p.hgt = p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25);
 });
-labelsEl.addEventListener('click', e => { const d = e.target.closest('.lb[data-i]'); if (d) selectPlace(PLACES[+d.dataset.i], true); });
+labelsEl.addEventListener('click', e => { const d = e.target.closest('.lb[data-i]'); if (!d) return; const q = PLACES[+d.dataset.i]; if (T.pick) { if (PICKABLE(q)) tripPickAdd(q); return; } selectPlace(q, true); });
 const BIG = new Set(['Deccan Plateau', 'Malwa Plateau', 'Chota Nagpur Plateau', 'Himalaya', 'Northern Plains', 'Western Ghats', 'Eastern Ghats', 'Thar Desert']);   // the big landforms label first at country scale
 const order = [...PLACES].sort((a, b) => (BIG.has(b.n) - BIG.has(a.n)) || RANK[a.t] - RANK[b.t]);
 let highlight = new Set(), selected = null;
@@ -1002,7 +1002,7 @@ cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t
 cv.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
   const ll = pick(e); if (!ll) return;
-  if (T.pick) { tripAdd(ll); return; }
+  if (T.pick) { tripPickAdd(snapPlace(e) || ll); return; }
   if (profMode) {
     if (!prof.a || prof.b) { clearProfile(); prof.a = ll; setPin(0, ll); }
     else { prof.b = ll; setPin(1, ll); computeProfile(); profMode = false; $('profBtn').setAttribute('aria-pressed', 'false'); stage.classList.remove('pick'); }
@@ -1285,6 +1285,27 @@ const tripSeq = () => T.round && T.pts.length > 1 ? [...T.pts, T.pts[0]] : T.pts
 const tripFac = () => T.veh === 'm' ? 1.5 : 1.4;   // routing times assume clear roads; Indian roads, towns and ghats run slower, plus short breaks
 const fmtH = h => h < 0.75 ? Math.max(5, Math.round(h * 12) * 5) + ' min' : (Math.round(h * 2) / 2).toLocaleString() + ' h';
 const fmtKm = k => Math.round(k).toLocaleString() + ' km';
+const PICKABLE = p => p && p.n && p.t !== 'region' && p.t !== 'river';   // areas and rivers have no single spot to drive to
+function snapPlace(e) {   // in "tap the map" mode, a tap on or near a named place picks that place rather than a bare point
+  const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, w = stage.clientWidth, h = stage.clientHeight;
+  let best = null, bd = 1e9;
+  for (const p of PLACES) {
+    if (!PICKABLE(p)) continue;
+    const lx = toX(p.lon), lz = toZ(p.lat); v3.set(lx, yAt(p.lat, p.lon) + 0.004 - dropAt(lx, lz), lz).project(camera);
+    if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) continue;
+    const sx = (v3.x + 1) / 2 * w, sy = (1 - v3.y) / 2 * h, shown = p.el && p.el.style.display !== 'none';
+    let d = Math.hypot(x - sx, y - sy); const lim = shown ? 30 : 16;   // labelled places catch taps further out
+    if (shown && x > sx - (p.mw || p.w) / 2 - 4 && x < sx + (p.mw || p.w) / 2 + 4 && y > sy - p.hgt - 4 && y < sy + 6) d = Math.min(d, 4);   // on the label itself
+    if (d < lim && d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+let toastT;
+function tripToast(msg) { const t = $('tripToast'); t.textContent = msg; t.hidden = false; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; toastT = setTimeout(() => { t.hidden = true; }, 300); }, 1800); }
+function tripPickAdd(p) {
+  if (tripHas(p)) { tripToast(tripName(p) + ' is already in your trip'); return; }
+  tripAdd(p); tripToast('Added ' + tripName(p) + ' · stop ' + (T.pts.findIndex(q => tripSame(q, p)) + 1));
+}
 function tripAdd(p) {   // new stops go before the end, so the start and end stay put
   if (tripHas(p)) return; const q = p.n ? { n: p.n, lat: p.lat, lon: p.lon } : { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) };
   if (T.pts.length >= 2 && !T.round) T.pts.splice(T.pts.length - 1, 0, q); else T.pts.push(q); tripChanged();
@@ -1490,7 +1511,7 @@ $('tripList').onclick = e => {
 $('tripDays').onclick = e => { const b = e.target.closest('.dh'); if (b) tripPickDay(+b.dataset.d); };
 $('tripOpt').onclick = tripOptimize;
 $('tripRound').onclick = () => { T.round = !T.round; tripControls(); tripChanged(true); };
-$('tripPick').onclick = () => { T.pick = !T.pick; $('tripPick').setAttribute('aria-pressed', T.pick); stage.classList.toggle('pick', T.pick); if (T.pick && profMode) $('profBtn').click(); };
+$('tripPick').onclick = () => { T.pick = !T.pick; $('tripPick').setAttribute('aria-pressed', T.pick); stage.classList.toggle('pick', T.pick); if (T.pick && profMode) $('profBtn').click(); if (T.pick) tripToast('Tap a place name to add it, or any spot for a point'); };
 $('tripClear').onclick = () => { T.pts = []; clearProfile(); tripChanged(true); };
 $('tkm').oninput = () => { T.maxKm = +$('tkm').value; $('tkmOut').textContent = T.maxKm + ' km'; tripSave(); if (T.res) { T.day = -1; tripDays(); tripLines(); tripRenderPlan(); } };
 $('tveh').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.veh = b.dataset.v; if (T.veh === 'c' && T.maxKm < 250) T.maxKm = 300; if (T.veh === 'm' && T.maxKm > 250) T.maxKm = 200; tripControls(); tripSave(); if (T.res) { tripDays(); tripLines(); tripRenderPlan(); } };

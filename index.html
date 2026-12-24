@@ -178,6 +178,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-wei
 .note a{color:inherit}
 kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;padding:0 4px}
 [hidden]{display:none!important}
+#tripToast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(18,22,26,.9);color:#fff;padding:8px 16px;border-radius:999px;font:500 14px/1.3 system-ui,sans-serif;pointer-events:none;z-index:40;transition:opacity .3s;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 .tripRow{margin:-2px 0 10px}.addTrip{min-height:34px;font-size:13px}
 .lb.pin.trip{font:700 12px/24px Inter,sans-serif;color:#fff;width:24px;height:24px;padding:0;text-align:center;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.5);text-shadow:none;transform:translate(-50%,-135%)}
 .lb.pin.trip::after{bottom:-11px}
@@ -239,7 +240,7 @@ a.btn:hover{border-color:var(--acc)}
   <div class="row"><button id="storyBtn" class="primary" style="flex:none;white-space:nowrap"><span class="sl">Read the story</span><span class="ss">Story</span></button></div>
 </header>
 <main>
-  <div id="stage">
+  <div id="stage"><div id="tripToast" role="status" aria-live="polite" hidden></div>
     <canvas id="gl" role="img" aria-label="3D map of India's landforms. Use the Explore list or search to open places; arrow keys or W A S D move, Q and E turn, R and F tilt."></canvas>
     <div id="labels"></div>
     <div id="read" class="float" hidden><strong id="rElev"></strong><span id="rInfo"></span></div>
@@ -330,7 +331,7 @@ a.btn:hover{border-color:var(--acc)}
       <section>
         <h2>Your stops <span id="tripN"></span></h2>
         <ol id="tripList"></ol>
-        <div class="row"><button id="tripOpt">Best order</button><button id="tripRound" aria-pressed="false">Return to start</button><button id="tripPick" aria-pressed="false">Tap the map to add a point</button><button id="tripClear">Clear</button></div>
+        <div class="row"><button id="tripOpt">Best order</button><button id="tripRound" aria-pressed="false">Return to start</button><button id="tripPick" aria-pressed="false" title="Tap a named place to add it; tap anywhere else to add that spot">Tap the map to add a point</button><button id="tripClear">Clear</button></div>
       </section>
       <section>
         <h2>Daily plan</h2>
