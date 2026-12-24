@@ -1465,7 +1465,7 @@ function tripFromHash(h) {
 // ---- side panel
 function tripRenderStops() {
   $('tripN').textContent = T.pts.length ? `(${T.pts.length})` : '';
-  $('tripList').innerHTML = T.pts.length ? T.pts.map((p, i) => `<li><button class="tn" data-open="${i}"><b>${i + 1}</b>${esc(tripName(p))}${!i ? '<em>start</em>' : i === T.pts.length - 1 && !T.round ? '<em>end</em>' : ''}</button><span><button data-up="${i}" aria-label="Move ${esc(tripName(p))} earlier" ${i ? '' : 'disabled'}>↑</button><button data-dn="${i}" aria-label="Move ${esc(tripName(p))} later" ${i < T.pts.length - 1 ? '' : 'disabled'}>↓</button><button data-rm="${i}" aria-label="Remove ${esc(tripName(p))}">×</button></span></li>`).join('')
+  $('tripList').innerHTML = T.pts.length ? T.pts.map((p, i) => `<li><button class="tn" data-open="${i}"><b>${i + 1}</b>${esc(tripName(p))}${!i ? '<em>start</em>' : i === T.pts.length - 1 && !T.round ? '<em>end</em>' : ''}</button><span><button data-up="${i}" aria-label="Move ${esc(tripName(p))} earlier" ${i ? '' : 'disabled'}>↑</button><button data-dn="${i}" aria-label="Move ${esc(tripName(p))} later" ${i < T.pts.length - 1 ? '' : 'disabled'}>↓</button><button data-rm="${i}" aria-label="Remove ${esc(tripName(p))}">×</button></span></li>`).join('') + (T.round && T.pts.length > 1 ? `<li class="tback"><button class="tn" data-open="0"><b>↩</b>Back to ${esc(tripName(T.pts[0]))}<em>end</em></button></li>` : '')
     : '<li class="empty">No stops yet. Add places from the list below, tap <b>+ Add to trip</b> on any card, or load the example. The first two places you add become the start and the end; later ones go in between.</li>';
   $('tripOpt').disabled = T.pts.length < (T.round ? 3 : 4);
 }

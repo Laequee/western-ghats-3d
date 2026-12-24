@@ -185,6 +185,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--line);border-radius:4px;pa
 #tripList{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px}
 #tripList li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:2px 2px 2px 0}
 #tripList li.empty{display:block;border:0;font-size:13px;color:var(--mute);padding:0}
+#tripList li.tback{border-style:dashed}
 #tripList .tn{flex:1;border:0;text-align:left;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 8px}
 #tripList .tn b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;flex:none}
 #tripList em{font-style:normal;font-size:12px;color:var(--mute);margin-left:auto}
@@ -325,13 +326,13 @@ a.btn:hover{border-color:var(--acc)}
     <div class="pane" id="pTrip" role="tabpanel" aria-labelledby="tTrip" hidden>
       <section>
         <h2>Plan a trip</h2>
-        <p class="note">Pick the places you want to see. Your first stop is the start and the last is the end. Change the order with the arrows or let <b>Best order</b> sort it. Routes follow real roads.</p>
+        <p class="note">Pick the places you want to see. Your first stop is the start and the last is the end, or press <b>Return to start</b> to ride back to where you began. Change the order with the arrows or let <b>Best order</b> sort it. Routes follow real roads.</p>
         <div class="row" style="margin-top:10px"><button id="tripEx">Load an example: Kerala hills and coast ride</button></div>
       </section>
       <section>
         <h2>Your stops <span id="tripN"></span></h2>
+        <div class="row" style="margin-bottom:8px"><button id="tripOpt">Best order</button><button id="tripRound" aria-pressed="false" title="Make it a round trip: the route ends back at stop 1">Return to start</button><button id="tripPick" aria-pressed="false" title="Tap a named place to add it; tap anywhere else to add that spot">Tap the map to add a point</button><button id="tripClear">Clear</button></div>
         <ol id="tripList"></ol>
-        <div class="row"><button id="tripOpt">Best order</button><button id="tripRound" aria-pressed="false">Return to start</button><button id="tripPick" aria-pressed="false" title="Tap a named place to add it; tap anywhere else to add that spot">Tap the map to add a point</button><button id="tripClear">Clear</button></div>
       </section>
       <section>
         <h2>Daily plan</h2>
