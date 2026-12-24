@@ -5201,6 +5201,44 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Coringa_Wildlife_Sanctuary"
 ]
+},
+"Kuttiady": {
+"where": "Kuttiady panchayat, Vatakara taluk, Kozhikode district, Kerala; 24 km from Vatakara, 13 km from Perambra, 50 km from Kozhikode",
+"rivers": "The Kuttiady River, which also feeds the Kakkayam and Peruvannamuzhi reservoirs upstream",
+"see": "The Kuttiady ghat road climbing towards Wayanad; Peruvannamuzhi Dam (16 km); Kakkayam Dam",
+"visit": "Nearest railway station Vatakara; airports at Kannur and Kozhikode (Karipur)",
+"highlight": "One of Kerala's 140 assembly constituencies; population 19,351 in 2011.",
+"fact": "The only hydro-electric station in Malabar, the Kuttiady Hydro Electric Project, is on the Kuttiady River above the town.",
+"sources": [
+"https://en.wikipedia.org/wiki/Kuttiady",
+"https://www.keralatourism.org/destination/kuttiyadi-vadakara/402"
+]
+},
+"Peruvannamuzhi Dam (Kuttiady Dam)": {
+"where": "Peruvannamuzhi, Chakkittapara panchayat, Kozhikode district; 16 km from Kuttiady, 55 km from Kozhikode",
+"see": "Boating on the reservoir; crocodile farm, bird sanctuary, snake park and spice garden of the eco-tourism project; trekking",
+"timing": "Closed on Sundays and national holidays",
+"rivers": "The Kuttiady River; catchment 108.8 km²",
+"history": "Built 1962–1973 for irrigation (about 10,500 ha a year) and drinking water; 13 earth saddle dams hold the reservoir in. Eco-tourism project opened 10 August 2008.",
+"highlight": "Masonry dam 170.6 m long and 35.4 m high, with a four-gate ogee spillway.",
+"fact": "Water that has already turned the Kakkayam turbines upstream is reused here for irrigation.",
+"sources": [
+"https://en.wikipedia.org/wiki/Peruvannamuzhi_Dam",
+"https://en.wikipedia.org/wiki/Peruvannamuzhi"
+]
+},
+"Kakkayam Dam (Kuttiady Hydro Electric Project)": {
+"where": "Kakkayam, Koorachundu, Kozhikode district; 22 km from Perambra, 51 km from Kozhikode",
+"height": "Reservoir at about 750 m above sea level",
+"see": "The reservoir and forest; trekking and rock climbing; elephants and gaur in the Malabar Wildlife Sanctuary (7,421 ha)",
+"rivers": "The Kuttiady River; tail water flows on to the Peruvannamuzhi reservoir",
+"history": "Run by the Kerala State Electricity Board. Penstocks drop from the dam through tunnels to the main power house in the Kakkayam valley.",
+"highlight": "Main power house about 225 MW (KSEB lists 231.75 MW for the whole project), plus two small tail-race stations.",
+"fact": "KSEB has proposed a 1,000 MW pumped-storage scheme linking Kakkayam with the Peruvannamuzhi dam below.",
+"sources": [
+"https://en.wikipedia.org/wiki/Kakkayam_Dam",
+"https://dams.kseb.in/?p=157"
+]
 }
 };
   const F = window.WG_FACTS = window.WG_FACTS || {};

@@ -5951,6 +5951,17 @@ window.WG_PHOTOS = {
 "page": "https://commons.wikimedia.org/wiki/File:Tarkarli_Photo_by_Sandeep_Wairkar.jpg"
 }
 ],
+"Vengurla": [
+{
+"src": "img/vengurla-1.jpg",
+"w": 800,
+"h": 450,
+"cap": "Vengurla on the Sindhudurg coast",
+"author": "Nilesh2 str at English Wikipedia",
+"license": "Public domain",
+"page": "https://commons.wikimedia.org/wiki/File:Vengurla_02.JPG"
+}
+],
 "Amboli": [
 {
 "src": "img/amboli-1.jpg",
@@ -6080,6 +6091,15 @@ window.WG_PHOTOS = {
 "author": "Rangan Datta Wiki",
 "license": "CC BY-SA 4.0",
 "page": "https://commons.wikimedia.org/wiki/File:Table_Land_2.jpg"
+},
+{
+"src": "img/panchgani-2.jpg",
+"w": 800,
+"h": 416,
+"cap": "View from Sydney Point, Panchgani",
+"author": "Akhilesh Dasgupta",
+"license": "CC BY-SA 2.0",
+"page": "https://commons.wikimedia.org/wiki/File:Sydney_point_panchghani.jpg"
 }
 ],
 "Kaas Plateau": [
@@ -6277,6 +6297,15 @@ window.WG_PHOTOS = {
 ],
 "Igatpuri": [
 {
+"src": "img/igatpuri-1.jpg",
+"w": 800,
+"h": 360,
+"cap": "Valley near Igatpuri, Nashik district",
+"author": "MeghaGokhe",
+"license": "CC BY 4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Igatpuri_Valley.jpg"
+},
+{
 "src": "img/igatpuri-2.jpg",
 "w": 530,
 "h": 800,
@@ -6335,6 +6364,15 @@ window.WG_PHOTOS = {
 "author": "AKS.9955",
 "license": "CC BY-SA 4.0",
 "page": "https://commons.wikimedia.org/wiki/File:Kanheri_Caves_prayer_hall.JPG"
+},
+{
+"src": "img/kanheri-caves-2.jpg",
+"w": 600,
+"h": 800,
+"cap": "Rock-cut caves and steps at Kanheri",
+"author": "Aalokmjoshi",
+"license": "CC BY-SA 3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Caves,_exteriors,_steps,_pathways_at_Kanheri_09.jpg"
 }
 ],
 "Diveagar Beach": [
@@ -6710,6 +6748,17 @@ window.WG_PHOTOS = {
 "page": "https://commons.wikimedia.org/wiki/File:Greater_Flamingo_sub_adult_standing_on_one_leg,_Pulicat_Lake.jpg"
 }
 ],
+"Nelapattu Bird Sanctuary": [
+{
+"src": "img/nelapattu-bird-sanctuary-1.jpg",
+"w": 800,
+"h": 533,
+"cap": "Spot-billed pelican at Nelapattu",
+"author": "GnanaskandanK",
+"license": "CC BY-SA 3.0",
+"page": "https://commons.wikimedia.org/wiki/File:SpotBilledPelican-Nelapattu.jpg"
+}
+],
 "Konaseema": [
 {
 "src": "img/konaseema-1.jpg",
@@ -6961,6 +7010,48 @@ window.WG_PHOTOS = {
 "author": "Sreeja sadineni84",
 "license": "CC BY-SA 4.0",
 "page": "https://commons.wikimedia.org/wiki/File:River_in_coringa_forest.jpg"
+}
+],
+"Kuttiady": [
+{
+"src": "img/kuttiady-1.jpg",
+"w": 800,
+"h": 454,
+"cap": "The Kuttiady ghat road (churam) climbing towards Wayanad",
+"author": "Arunackaiveli",
+"license": "CC BY-SA 4.0",
+"page": "https://commons.wikimedia.org/wiki/File:Kutiady_churam.jpg"
+}
+],
+"Peruvannamuzhi Dam (Kuttiady Dam)": [
+{
+"src": "img/peruvannamuzhi-dam-kuttiady-dam-1.jpg",
+"w": 800,
+"h": 467,
+"cap": "Peruvannamuzhi (Kuttiady) dam",
+"author": "Robykurian",
+"license": "CC0",
+"page": "https://commons.wikimedia.org/wiki/File:Kuttiady_dam1.JPG"
+},
+{
+"src": "img/peruvannamuzhi-dam-kuttiady-dam-2.jpg",
+"w": 800,
+"h": 600,
+"cap": "Forest and reservoir around the Peruvannamuzhi dam site",
+"author": "irvin calicut",
+"license": "CC BY-SA 3.0",
+"page": "https://commons.wikimedia.org/wiki/File:Peruvannamuzhi_views_from_around_dam_site_(3).JPG"
+}
+],
+"Kakkayam Dam (Kuttiady Hydro Electric Project)": [
+{
+"src": "img/kakkayam-dam-kuttiady-hydro-electric-project-1.jpg",
+"w": 800,
+"h": 540,
+"cap": "Kakkayam Dam reservoir",
+"author": "Dhruvaraj S",
+"license": "CC BY 2.0",
+"page": "https://commons.wikimedia.org/wiki/File:Kakkayam_Dam_Reservoir_Kerala_India.jpg"
 }
 ]
 };

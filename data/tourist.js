@@ -2153,6 +2153,35 @@ window.WG_PLACES.push(...[
 "lon": 82.3367,
 "s": "Andhra Pradesh",
 "note": "Godavari delta mangrove forests near Kakinada, explored by boardwalk and boat, rich in birds, fishing cats and otters."
+},
+{
+"t": "spot",
+"cat": "nature",
+"n": "Kuttiady",
+"lat": 11.6542,
+"lon": 75.7539,
+"s": "Kerala",
+"note": "Fast-growing town on the Kuttiady River at the foot of the Western Ghats, in northern Kozhikode district. A natural start for rides to Peruvannamuzhi, Kakkayam and up the Kuttiady ghat road into Wayanad."
+},
+{
+"t": "spot",
+"cat": "lake",
+"n": "Peruvannamuzhi Dam (Kuttiady Dam)",
+"lat": 11.5979,
+"lon": 75.8309,
+"s": "Kerala",
+"h": "35 m dam",
+"note": "Masonry dam of the Kuttiady irrigation project, with a forested reservoir, speed-boat and row-boat rides and small uninhabited islands, at the edge of the Malabar Wildlife Sanctuary."
+},
+{
+"t": "spot",
+"cat": "lake",
+"n": "Kakkayam Dam (Kuttiady Hydro Electric Project)",
+"lat": 11.551,
+"lon": 75.925,
+"s": "Kerala",
+"h": "about 750 m",
+"note": "High reservoir of the Kuttiady Hydro Electric Project, the only hydro-electric station in Malabar, set in the forests of the Malabar Wildlife Sanctuary. Known for trekking, rock climbing and wildlife."
 }
 ]);
 window.WG_TRIP_EXAMPLE = ["Kozhikode", "Lokanarkavu Temple", "Palakkad Fort", "Nelliampathy", "Athirappilly Falls", "Munnar", "Top Station", "Gap Road (Munnar–Devikulam)", "Thekkady", "Vagamon", "Fort Kochi", "Alappuzha Beach", "Varkala Beach", "Ponmudi", "Kovalam Beach", "Padmanabhapuram Palace", "Kanyakumari"];   // the Kerala hills and coast ride, route only
