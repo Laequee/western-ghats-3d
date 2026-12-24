@@ -1,8 +1,8 @@
-# Western Ghats and the Deccan in 3D
+# Western Ghats 3D Map: the Ghats, the Deccan and India
 
 An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Deccan Plateau, the Eastern Ghats and both coasts, built from real elevation data and running in any modern browser.
 
-**Live:** https://laequee.github.io/western-ghats-3d/
+**Live:** https://laequee.github.io/western-ghats-3d/ · [All places, A to Z](https://laequee.github.io/western-ghats-3d/places/)
 
 ![All of India with its plateaus](docs/india.png)
 
@@ -15,7 +15,7 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 - **A curved Earth.** The map sits on the true curve of the Earth, with the rest of Asia and the Indian Ocean around it in NASA Blue Marble imagery. Zoom out and the horizon bends away into haze, as it does from orbit. Turn it off under Layers → Earth curve.
 - **Named rivers.** Twelve major rivers, from the Indus to the Kaveri, are labelled, searchable and open a card; search also knows older and other names (Bombay, Madras, Cauvery, Kanchenjunga).
 - **Fact files and photos.** Every place, from the big plateaus to single peaks, dams and cities, has its own fact file (where it is, height, people, climate, wildlife, history, how to get there, with sources) and one or two photos from Wikimedia Commons. Photos are under free licences (CC BY, CC BY-SA, CC0 or public domain); the author and licence of each are shown on the card. `tools/build_photos.py` fetches and checks them.
-- **Plan a trip.** The *Trip* tab lets anyone plan a road trip across South India. Tick places from about 235 tourist places (beaches, hill stations, waterfalls, temples, forts, wildlife parks, viewpoints and ghat roads in Kerala, Karnataka, Tamil Nadu, Goa, the Maharashtra Ghats, Andhra Pradesh and Telangana), or tap *+ Add to trip* on any card, or tap the map for a custom point. The first stop is the start and the last is the end; *Best order* sorts the stops in between. The route follows real roads (OpenStreetMap data via the OSRM demo server) and is draped on the 3D terrain, split into days by a daily distance limit, with a height profile for each day, Google Maps links, a GPX download and a share link. When the routing service cannot be reached, the planner falls back to straight-line estimates and says so. An example loads a Kerala hills and coast motorcycle ride.
+- **Plan a trip.** The *Trip* tab lets anyone plan a road trip across South India. Tick places from about 235 tourist places (beaches, hill stations, waterfalls, temples, forts, wildlife parks, viewpoints and ghat roads in Kerala, Karnataka, Tamil Nadu, Goa, the Maharashtra Ghats, Andhra Pradesh and Telangana), or tap *+ Add to trip* on any card, or tap the map for a custom point. The first stop is the start and the last is the end, unless *Return to start* makes it a round trip; *Best order* sorts the stops in between. The route follows real roads (OpenStreetMap data via the OSRM demo server) and is draped on the 3D terrain, split into days by a daily distance limit, with a height profile for each day, Google Maps links, a GPX download and a share link. When the routing service cannot be reached, the planner falls back to straight-line estimates and says so. An example loads a Kerala hills and coast motorcycle ride.
 - **All of India.** The detailed Western Ghats and Deccan sit inside a lighter terrain and satellite map of the whole country, with the Himalaya, the Northern Plains, the Thar and the Northeast. Areas outside India are muted. Press *All of India* in Layers to see it whole.
 - **Plateaus made plain.** The key groups landforms into plateaus (warm colours: raised, mostly flat land), mountains and plains, and opens with a real cross-section across south India that shows what a plateau is. Each plateau label gives its typical height, worked out from the terrain: Deccan, Maharashtra, Mysore, Telangana, Malwa, Bundelkhand, Baghelkhand, Chota Nagpur and Meghalaya.
 - **See the landforms.** The Western Ghats, Deccan Plateau (with its sub-regions, the higher Mysore Plateau and the Telangana Plateau), Eastern Ghats, both coastal plains and the Satpura Range are shaded on the terrain in their own colours. Hover the key to light one up, click it to fly there. Tapping any point says which landform it is in. The regions are worked out from the terrain (crest line, height, distance from the coast) plus hand-drawn outlines for the broken Eastern Ghats, so their edges are approximate.
@@ -32,10 +32,11 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
 - **Read the story.** Scroll through 14 chapters. The camera is scrubbed by your scroll position: it holds still while you read, then glides to the next view as the next chapter comes in, with the sea level blending between chapters too. The tour runs along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
 - **Explore freely:**
   - Zoom towards the cursor: the point under it stays put, with mouse wheels, trackpads and pinch each tuned separately; double-click to fly in.
-  - On touch screens, buttons under the compass turn and tilt the view.
+  - On phones the map fills the screen and the panel and place cards are sheets you drag up and down. One finger moves the map, pinch zooms, two fingers up or down tilt, a twist turns, and a double-tap zooms in.
   - Long flights arc out and back in (zoom out, travel, zoom in), so you never lose your place.
   - Fly with the keyboard: `W` `A` `S` `D` or arrows to move, `Q` `E` to turn, `R` `F` to tilt, `+` `-` to zoom.
-  - The camera never dips into the terrain.
+  - The camera never dips into the terrain, and a new flight picks up from the speed of the last one.
+  - The map draws only when something changes, so a still view uses almost no power.
   - Detail tiles (~450 m) stream in as you zoom.
   - Vertical exaggeration lowers itself automatically close up.
   - Colour by elevation, slope, plain relief or contours.

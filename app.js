@@ -90,13 +90,18 @@ const rampJS = e => { if (e <= 3) return [32, 84, 120]; let c = RAMP[0][1]; for 
 const stage = $('stage'), cv = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let dirtyUntil = 0;   // draw until this time even if the camera is still
+function invalidate(ms = 400) { dirtyUntil = Math.max(dirtyUntil, performance.now() + ms); }
+for (const ev of ['pointermove', 'pointerdown', 'touchmove', 'keydown', 'input', 'click']) document.addEventListener(ev, () => invalidate(700), { capture: true, passive: true });
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xdfe9ef, 20, 80);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 160);
 const controls = new THREE.OrbitControls(camera, cv);
-controls.enableDamping = true; controls.dampingFactor = 0.07; controls.maxPolarAngle = Math.PI * 0.48;
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.48; controls.rotateSpeed = 0.55; controls.panSpeed = 0.9;
+const DAMP60 = 0.12;   // share of the remaining motion used up per 1/60 s; the loop converts it to the real frame time
 controls.minDistance = 0.12; controls.maxDistance = 90; controls.autoRotateSpeed = 0.5; controls.screenSpacePanning = false;
-controls.enableZoom = true; // pinch zoom; the wheel is handled below (zoom to cursor)
+controls.enableZoom = false;   // wheel, trackpad and pinch all go through zoomBy (eased, towards the cursor or fingers)
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };   // as in phone map apps: one finger moves, two tilt and turn
 
 // Earth curvature: everything drops by R - sqrt(R^2 - d^2) with distance d from the orbit target,
 // with R the true radius of the Earth in scene units (1 unit = 1 degree of latitude).
@@ -278,7 +283,7 @@ let palKey = null;
 function setPalette(hi) {
   hi = new Set(hi); LAND.forEach((l, i) => { if (l && l.sub && hi.has(l.sub)) hi.add(i); });
   const fam = new Set(); hi.forEach(i => { const s = LAND[i] && LAND[i].sub; if (s && !hi.has(s)) LAND.forEach((l, j) => { if (l && (j === s || l.sub === s) && !hi.has(j)) fam.add(j); }); });   // a sub-plateau shows its parent around it, dimmer
-  const key = [...hi].sort().join() + '|' + [...fam].sort().join(); if (key === palKey) return; palKey = key;
+  const key = [...hi].sort().join() + '|' + [...fam].sort().join(); if (key === palKey) return; palKey = key; invalidate();
   LAND.forEach((l, i) => { if (!l) return; const a = hi.size ? (hi.has(i) ? (fam.size ? 0.5 : 0.4) : fam.has(i) ? 0.2 : 0.08) : 0.3; palData.set([l.c[0] * a, l.c[1] * a, l.c[2] * a, a * 255].map(Math.round), i * 4); palData[(32 + i) * 4] = l.sub || i; });
   palTex.needsUpdate = true;
   document.querySelectorAll('.landkey button').forEach(b => b.classList.toggle('on', hi.has(+b.dataset.k)));
@@ -296,10 +301,13 @@ function dropAt(x, z) {
   const t = controls.target, d2 = (x - t.x) ** 2 + (z - t.z) ** 2, R = R_E;
   return d2 < R * R ? R - Math.sqrt(R * R - d2) : R + (Math.sqrt(d2) - R) * 4;
 }
-function curveLines(m) {   // bend a built-in line/mesh material with the same drop
+function drapeLines(m) {   // lines carry their elevation; the shader lifts and bends them exactly as it does the terrain, so nothing is rebuilt while zooming
   m.onBeforeCompile = sh => {
-    sh.uniforms.uCC = U.uCC; sh.uniforms.uCurve = U.uCurve;
-    sh.vertexShader = CURVE_GLSL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 cw = modelMatrix*vec4(transformed,1.); transformed.y -= cdrop(cw.xz); }');
+    Object.assign(sh.uniforms, { uCC: U.uCC, uCurve: U.uCurve, uS: U.uS, uSea: U.uSea, uHc: U.uHc });
+    sh.vertexShader = 'attribute float elev;uniform float uS;uniform float uSea;uniform float uHc;\n' + CURVE_GLSL + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float he = max(elev, uSea); he = he < 2500. ? he : 2500. + (he - 2500.) * uHc;
+        transformed.y = he * uS + 0.0025 + ${(0.00012 / M2U).toExponential(6)} * uS;
+        vec4 cw = modelMatrix * vec4(transformed, 1.); transformed.y -= cdrop(cw.xz); }`);
   };
   return m;
 }
@@ -434,21 +442,35 @@ function setHaze() {
 
 // ================= overlays =================
 const ovl = new THREE.Group(); scene.add(ovl);
-const riverMat = curveLines(new THREE.LineBasicMaterial({ color: 0x3fa9e0, transparent: true, opacity: 0.9 }));
-const lakeMat = curveLines(new THREE.LineBasicMaterial({ color: 0x8fd3ff }));
-const stateMat = curveLines(new THREE.LineBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.75 }));
-const indiaMat = curveLines(new THREE.LineBasicMaterial({ color: 0xffe2a8 }));
+const riverMat = drapeLines(new THREE.LineBasicMaterial({ color: 0x3fa9e0, transparent: true, opacity: 0.9 }));
+const lakeMat = drapeLines(new THREE.LineBasicMaterial({ color: 0x8fd3ff }));
+const stateMat = drapeLines(new THREE.LineBasicMaterial({ color: 0xfff4e0, transparent: true, opacity: 0.75 }));
+const indiaMat = drapeLines(new THREE.LineBasicMaterial({ color: 0xffe2a8 }));
 function setGlow(on) { S.glow = on; riverMat.color.set(on ? 0x8ff0ff : 0x3fa9e0); riverMat.opacity = on ? 1 : 0.9; }
+const cellOf = (la, lo) => (Math.floor(la) + 90) * 360 + Math.floor(lo) + 180;
 function drape(lines, step) {
-  const pts = [];
+  const pos = [], el = [], cell = [];
   for (const l of lines) for (let i = 1; i < l.length; i++) {
     const [a0, a1] = l[i - 1], [b0, b1] = l[i], n = Math.max(1, Math.ceil(Math.hypot(b0 - a0, b1 - a1) / step));
     for (let k = 0; k < n; k++) for (const t of [k / n, (k + 1) / n]) {
-      const lon = a0 + (b0 - a0) * t, lat = a1 + (b1 - a1) * t; pts.push(toX(lon), yAt(lat, lon) + 0.0025 + 0.00012 * S.exag, toZ(lat));
+      const lon = a0 + (b0 - a0) * t, lat = a1 + (b1 - a1) * t; pos.push(toX(lon), 0, toZ(lat)); el.push(elevAt(lat, lon)); cell.push(cellOf(lat, lon));
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('elev', new THREE.Float32BufferAttribute(el, 1));
+  g.userData.cell = Int32Array.from(cell); return g;
 }
+function refreshLines(keys) {   // a detail tile arrived or left: re-sample only the vertices inside its square
+  const cells = new Set(keys.map(k => cellOf(...k.split('_').map(Number))));
+  for (const o of ovl.children) {
+    const P = o.geometry.attributes.position.array, E = o.geometry.attributes.elev, C = o.geometry.userData.cell; let a = -1, b = -1;
+    for (let i = 0; i < C.length; i++) if (cells.has(C[i])) { E.array[i] = elevAt(toLat(P[i * 3 + 2]), toLon(P[i * 3])); if (a < 0) a = i; b = i; }
+    if (a < 0) continue;
+    const u = E.updateRange; if (u.count > 0) { b = Math.max(b, u.offset + u.count - 1); a = Math.min(a, u.offset); }   // merge with a change not yet sent to the GPU
+    u.offset = a; u.count = b - a + 1; E.needsUpdate = true;
+  }
+  clearTimeout(routeT); routeT = setTimeout(() => { drawProfileLine(); tripLines(); }, 160); invalidate();
+}
+let routeT;
 function buildOverlays() {
   ovl.children.forEach(o => o.geometry.dispose()); ovl.clear();
   if (S.rivers) {
@@ -457,25 +479,25 @@ function buildOverlays() {
   }
   if (S.states) ovl.add(new THREE.LineSegments(drape(OL.states, 0.01), stateMat));
   if (S.states && OL.india) ovl.add(new THREE.LineSegments(drape(OL.india, 0.01), indiaMat));
-  ovl.children.forEach(o => { o.frustumCulled = false; o.renderOrder = 2; });
+  ovl.children.forEach(o => { o.frustumCulled = false; o.renderOrder = 2; }); invalidate();
 }
-let ovlTimer, ovlLast = 0; const rebuildOverlaysSoon = () => { clearTimeout(ovlTimer); const go = () => { ovlLast = performance.now(); buildOverlays(); drawProfileLine(); tripLines(); };
-  if (performance.now() - ovlLast > 150) go(); ovlTimer = setTimeout(go, 160); };
 
 // ================= detail tiles =================
 const chunkSet = new Set(OV.chunks); let loading = 0;
-window.WG_TILE = (key, n, data) => {
-  const c = chunks.get(key); loading = Math.max(0, loading - 1);
-  if (!c || c.dead) return;
+const tileQ = [];
+window.WG_TILE = (key, n, data) => { loading = Math.max(0, loading - 1); tileQ.push([key, n, data]); };   // building takes ~100 ms, so the loop does it when the camera rests
+function buildTile(key, n, data) {
+  const c = chunks.get(key);
+  if (!c || c.dead || c.mesh) return;
   const [la, lo] = key.split('_').map(Number);
   c.z = despike(despike(b64i16(data), n, n), n, n); c.n = n;
   c.mesh = new THREE.Mesh(buildGeom(c.z, n, n, 1 / (n - 1)), terrainMat(true));
   c.mesh.position.set(toX(lo + 0.5), 0, toZ(la + 0.5)); c.mesh.frustumCulled = false;
-  scene.add(c.mesh); c.script.remove(); rebuildOverlaysSoon(); status();
+  scene.add(c.mesh); c.script.remove(); refreshLines([key]); status();
   clearTimeout(tileRefresh); tileRefresh = setTimeout(() => {   // sharper heights arrived: refresh the open profile and card
     if (prof.a && prof.b && prof.pts.length) computeProfile();
-    if (lastCard && !$('card').hidden) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 500);
-};
+    if (lastCard && cardOpen()) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 500);
+}
 function loadChunk(key) {
   const s = document.createElement('script'); s.src = `data/t_${key}.js`;
   s.onerror = () => { loading = Math.max(0, loading - 1); chunks.delete(key); };
@@ -506,11 +528,11 @@ function manageChunks() {
     for (const k of chunkSet) { const [la, lo] = k.split('_').map(Number), d = Math.hypot(la + 0.5 - lat, (lo + 0.5 - lon) * COSL); if (d < R) want.push([d, k]); }
     want.sort((a, b) => a[0] - b[0]); want.length = Math.min(want.length, 14);
   }
-  const keep = new Set(want.map(w => w[1])); let changed = false;
-  for (const k of [...chunks.keys()]) if (!keep.has(k) && (chunks.size > 18 || dist >= 6)) { dropChunk(k); changed = true; }
+  const keep = new Set(want.map(w => w[1])), gone = [];
+  for (const k of [...chunks.keys()]) if (!keep.has(k) && (chunks.size > 18 || dist >= 6)) { if (chunks.get(k).mesh) gone.push(k); dropChunk(k); }
   for (const [, k] of want) if (!chunks.has(k) && loading < 3) loadChunk(k);
   if (S.mode === 4) for (const [, k] of want) { const c = chunks.get(k); if (c && c.mesh && !c.satReq && satLoading < 2) loadSat(k, c); }
-  if (changed) rebuildOverlaysSoon();
+  if (gone.length) refreshLines(gone);
   status();
 }
 function status() {
@@ -518,7 +540,7 @@ function status() {
   { const m = new Uint8Array(40 * 40 * 4); for (const [k, c] of chunks) if (c.mesh) { const [la, lo] = k.split('_').map(Number), i = ((la) * 40 + (lo - 60)) * 4; if (la >= 0 && la < 40 && lo >= 60 && lo < 100) m[i] = 255; }
     if (m.some((v, i) => v !== TILEMASK[i])) { TILEMASK.set(m); tilesTex.needsUpdate = true; } }
   const t0 = controls.target; $('status').hidden = (!n && !loading) || !inBox(toLat(t0.z), toLon(t0.x)) || camera.position.distanceTo(t0) >= 6;
-  $('status').textContent = loading ? `Loading detail… ${n} tiles ready` : `Detail: ${n} tiles at ~450 m`;
+  $('status').textContent = loading ? `Loading detail… ${n} tiles ready` : `Detail: ${n} tiles, ~450 m`;
 }
 
 // ================= places + labels =================
@@ -560,7 +582,18 @@ function behindEarth(x, y, z) {   // does the line from the camera to this point
   if (disc <= 0) return false; const t1 = (-b - Math.sqrt(disc)) / (2 * a); return t1 > 0.001 && t1 < 0.97;
 }
 const PANELS = ['rail', 'landKey', 'card', 'storyBox', 'mini', 'attrib', 'compass', 'camBtns', 'status', 'read', 'prof'];
-let panelT = 0, panelR = [];
+let panelT = 0, panelR = [], labelFrame = 0;
+const LSHIFT = p => p.t === 'region' ? 'translate(-50%,-50%)' : p.el.classList.contains('trip') ? 'translate(-50%,-135%)' : 'translate(-50%,-100%)';
+function setPos(p, x, y) {   // moved with a transform, and only when it changed, so the browser never re-lays out the label layer
+  if (Math.abs(x - (p._x ?? -1e9)) < 0.05 && Math.abs(y - (p._y ?? -1e9)) < 0.05) return;
+  p._x = x; p._y = y; p.el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px) ` + (p._ls || (p._ls = LSHIFT(p)));
+}
+function measureLabels() {   // all label sizes in one batch, not one by one inside the frame loop
+  const prev = PLACES.map(p => p.el.style.display); labelsEl.style.visibility = 'hidden';
+  PLACES.forEach(p => p.el.style.display = '');
+  PLACES.forEach(p => { p.mw = p.el.offsetWidth; p.hgt = Math.max(p.t === 'region' ? (p.h2 ? 38 : 24) : (p.h ? 38 : 25), p.el.offsetHeight); });
+  PLACES.forEach((p, i) => p.el.style.display = prev[i]); labelsEl.style.visibility = ''; invalidate();
+}
 function placeLabels() {
   const w = stage.clientWidth, h = stage.clientHeight, dist = camera.position.distanceTo(controls.target);
   const now = performance.now();
@@ -569,22 +602,23 @@ function placeLabels() {
     $('read').style.bottom = $('prof').hidden ? '' : ($('prof').offsetHeight + 56) + 'px';
     for (const id of PANELS) { const e = $(id); if (!e || e.hidden || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (r.width) panelR.push({ l: r.left - sr.left - 4, r: r.right - sr.left + 4, t: r.top - sr.top - 4, b: r.bottom - sr.top + 4 }); }
   }
+  labelFrame++; let fading = false;
   const taken = [...panelR], hit = r => taken.some(o => r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t);
   const first = [...pins, ...order.filter(p => p === selected || highlight.has(p.n))];
-  for (const p of [...first, ...order.filter(p => p !== selected && !highlight.has(p.n))]) {
+  const rest = order.filter(p => p !== selected && !highlight.has(p.n)).sort((a, b) => (BIG.has(b.n) - BIG.has(a.n)) || RANK[a.t] - RANK[b.t] || (b._vis === 1) - (a._vis === 1));   // a label already showing beats a newcomer of the same rank, so labels do not swap back and forth
+  for (const p of [...first, ...rest]) {
     const forced = p.t === 'pin' || p === selected || highlight.has(p.n);
     let show = forced || (S.labels && S.cats.has(p.t) && (p.t !== 'region' || S.regions));
     if (p.t === 'region' && dist < 2.2 && !forced) show = false;
     if (show) {
       const lx = toX(p.lon), lz = toZ(p.lat);
-      v3.set(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz).project(camera);
+      const ly = yAt(p.lat, p.lon) + (p.t === 'region' ? 0.02 : 0.004) - dropAt(lx, lz); v3.set(lx, ly, lz).project(camera);
       if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) show = false;
-      else if (!forced && p.t !== 'pin' && (camera.position.distanceTo(_lp.set(lx, 0, lz)) > (scene.fog.near + scene.fog.far) / 2 || (!BIG.has(p.n) && hiddenByTerrain(lx, lz, p)))) show = false;
-      else if (S.curve && behindEarth(lx, (p.t === 'region' ? 0.02 + yAt(p.lat, p.lon) : yAt(p.lat, p.lon) + 0.004) - dropAt(lx, lz), lz)) show = false;
+      else if (!forced && p.t !== 'pin' && (camera.position.distanceTo(_lp.set(lx, 0, lz)) > (scene.fog.near + scene.fog.far) / 2 || (!BIG.has(p.n) && (p._occ === undefined || (labelFrame + +p.el.dataset.i) % 3 === 0 ? (p._occ = hiddenByTerrain(lx, lz, p)) : p._occ)))) show = false;   // each label is checked every third frame
+      else if (S.curve && behindEarth(lx, ly, lz)) show = false;
     }
     if (show) {
       const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h, top = p.t === 'region' ? y - p.hgt / 2 : y - p.hgt;
-      if (!p.mw && p.el.style.display !== 'none' && p.el.offsetWidth) { p.mw = p.el.offsetWidth; if (p.t !== 'pin') p.hgt = Math.max(p.hgt, p.el.offsetHeight); }
       const pw = p.mw || p.w, r = { l: x - pw / 2, r: x + pw / 2, t: top, b: top + p.hgt };
       let dy = 0;
       let up = 0;
@@ -596,12 +630,18 @@ function placeLabels() {
         for (let k = 0; k < 4 && hit({ ...r, t: r.t + dy, b: r.b + dy }); k++) dy += p.hgt * 0.8;
         if (hit({ ...r, t: r.t + dy, b: r.b + dy })) dy = 0;
       }
-      if (!forced && (hit(r) || r.l < 8 || r.r > w - 8 || r.t < 8 || r.b > h - 8)) show = false;
-      else { taken.push({ ...r, t: r.t + dy, b: r.b + dy }); p.el.style.left = (x + p._sx) + 'px'; p.el.style.top = (y + dy + up) + 'px'; }
+      const blocked = !forced && (hit(r) || r.l < 8 || r.r > w - 8 || r.t < 8 || r.b > h - 8);
+      if (!blocked) taken.push({ ...r, t: r.t + dy, b: r.b + dy });
+      if (!blocked || p._vis === 2) setPos(p, x + p._sx, y + dy + up);   // a label that is fading out still follows the map
+      if (blocked) show = false;
     }
-    p.el.style.display = show ? '' : 'none';
-    if (p.t !== 'pin') p.el.classList.toggle('sel', p === selected || highlight.has(p.n));
+    if (show) { if (p._vis !== 1) { p._vis = 1; p.el.style.display = ''; p.el.classList.remove('fade'); } }
+    else if (p._vis === 1 && p.t !== 'pin') { p._vis = 2; p._hideAt = now; p.el.classList.add('fade'); fading = true; }
+    else if (p._vis === 2 && now - p._hideAt <= 180) fading = true;
+    else if (p._vis !== 0) { p._vis = 0; p.el.style.display = 'none'; }
+    if (p.t !== 'pin') { const sel = p === selected || highlight.has(p.n); if (p._sel !== sel) { p._sel = sel; p.el.classList.toggle('sel', sel); } }
   }
+  if (fading) invalidate(60);
 }
 
 // ================= camera =================
@@ -614,14 +654,15 @@ function camFor(lat, lon, dist, az, pitch) {
 }
 // A view is {lat, lon, d, az, pitch}. Flights interpolate views, not raw positions, and arc out
 // on long hops: zoom out, travel, zoom in (after Mapbox flyTo / van Wijk & Nuij smooth zooming).
-let goal = null, storyFollow = false;
+let goal = null, storyFollow = false, prevView = null, viewVel = null;
 const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
 function getView() { const c = camState(), t = controls.target; return { lat: toLat(t.z), lon: toLon(t.x), d: c.d, az: c.az, pitch: c.pitch }; }
 function applyView(v) { if (v.d < controls.minDistance) controls.minDistance = Math.max(0.12, v.d); const r = camFor(v.lat, v.lon, v.d, v.az, v.pitch); controls.target.copy(r.t); camera.position.copy(r.c); }
 function lerpView(a, b, t, arc) {
-  const span = Math.hypot(b.lat - a.lat, (b.lon - a.lon) * COSL), tp = 0.5 - 0.5 * Math.cos(Math.PI * t), bump = Math.sin(Math.PI * t);
+  const span = Math.hypot(b.lat - a.lat, (b.lon - a.lon) * COSL), bump = Math.sin(Math.PI * t);
   let d = Math.exp(Math.log(a.d) + (Math.log(b.d) - Math.log(a.d)) * t);
   const lift = arc ? Math.max(0, span * 0.9 - Math.min(a.d, b.d) * 0.3) : 0;
+  const tp = lift > 0 ? 0.5 - 0.5 * Math.cos(Math.PI * t) : t;   // only long hops hold back the travel until the view has pulled out
   d += lift * bump;
   return { lat: a.lat + (b.lat - a.lat) * tp, lon: a.lon + (b.lon - a.lon) * tp, d, az: a.az + angDiff(a.az, b.az) * t,
     pitch: Math.min(80, a.pitch + (b.pitch - a.pitch) * t + (lift > 0 ? Math.min(14, lift * 6) * bump : 0)) };
@@ -630,8 +671,13 @@ function flyTo(lat, lon, dist, az = 200, pitch = 42, instant = false) {
   zoomLn = null; goal = null; storyFollow = false; $('read').hidden = true;
   const to = { lat, lon, d: dist, az, pitch };
   if (instant || reduced.matches) { anim = null; applyView(to); return; }
-  const from = getView(), span = Math.hypot(lat - from.lat, (lon - from.lon) * COSL);
-  anim = { from, to, t0: performance.now(), dur: Math.min(3400, 900 + span * 240 + Math.abs(Math.log(dist / from.d)) * 260 + Math.abs(angDiff(from.az, az)) * 3) };
+  const from = getView(), r = Math.min(from.d, dist);
+  const P = [(lat - from.lat) / r, (lon - from.lon) * COSL / r, Math.log(dist / from.d), angDiff(from.az, az) / 90, (pitch - from.pitch) / 45];
+  const len = Math.hypot(Math.log1p(Math.hypot(P[0], P[1])), P[2], P[3], P[4]), dur = Math.min(2400, 700 + 450 * len);   // longer trips take longer, but not in proportion
+  let m0 = 0;   // start at the speed the camera already has, so a new flight takes over from the old one without a stop
+  if (viewVel) { const V = [viewVel.lat / r, viewVel.lon * COSL / r, viewVel.ld, viewVel.az / 90, viewVel.pitch / 45], pp = P.reduce((q, x) => q + x * x, 0);
+    if (pp > 1e-9) m0 = Math.min(2.5, Math.max(0, P.reduce((q, x, i) => q + x * V[i], 0) / pp * dur / 1000)); }
+  anim = { from, to, t0: performance.now(), dur, m0 };
 }
 function approachGoal(dt) {
   const v = getView(), f = reduced.matches ? 1 : 1 - Math.exp(-(storyFollow ? 6 : 5.3) * dt), g = goal;
@@ -728,22 +774,17 @@ cv.addEventListener('dblclick', e => {
 });
 $('compass').onclick = () => { const c = camState(); const t = controls.target; flyTo(toLat(t.z), toLon(t.x), c.d, 180, c.pitch); };
 
-// touch: one finger scrolls the page on phones, two fingers move the map
-function setTouchMode() { cv.style.touchAction = narrow.matches ? 'pan-y' : 'none'; }
-stage.addEventListener('touchstart', e => {
-  if (!narrow.matches || e.target !== cv) return;
-  if (e.touches.length === 1) { e.stopPropagation(); showHint(); }
-}, { capture: true, passive: true });
-stage.addEventListener('touchmove', e => {
-  if (!narrow.matches || e.target !== cv) return;
-  if (e.touches.length === 1) e.stopPropagation(); else e.preventDefault();
-}, { capture: true, passive: false });
-let hintShown = false;
-function showHint() {
-  if (hintShown) return; hintShown = true;
-  try { if (localStorage.getItem('wg-hint')) return; localStorage.setItem('wg-hint', '1'); } catch (e) { }
-  $('hint').hidden = false; setTimeout(() => $('hint').hidden = true, 3500);
-}
+// touch, as in phone map apps: one finger moves the map, pinch zooms at the fingers, two fingers up or down tilt, a twist turns
+cv.style.touchAction = 'none';
+let pinch0 = 0, twist0 = null; const UPV = new THREE.Vector3(0, 1, 0);
+cv.addEventListener('touchmove', e => {
+  if (e.touches.length !== 2) { pinch0 = 0; twist0 = null; return; }
+  const [a, b] = e.touches, dx = b.clientX - a.clientX, dy = b.clientY - a.clientY, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+  if (pinch0 && d > 0) zoomBy(-Math.log(d / pinch0), { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }, 0.035);
+  if (twist0 !== null) { const t = controls.target; camera.position.sub(t).applyAxisAngle(UPV, Math.atan2(Math.sin(ang - twist0), Math.cos(ang - twist0))).add(t); }
+  pinch0 = d; twist0 = ang;
+}, { passive: true });
+for (const ev of ['touchend', 'touchcancel']) cv.addEventListener(ev, () => { pinch0 = 0; twist0 = null; });
 
 // ================= picking =================
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -885,7 +926,9 @@ function openCard(o, refresh) {
     ${isRegion ? '' : factFile(o.place)}
     ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
     <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
-  $('card').hidden = false; $('card').scrollTop = 0;
+  const cardEl = $('card'), fresh = !cardOpen(); clearTimeout(cardOutT); cardEl.classList.remove('out', 'in', 'swap'); cardEl.hidden = false; cardEl.scrollTop = 0;
+  if (narrow.matches) { if (cardSheet.cur < 0) cardSheet.snap(1); sheet.hide(); }
+  else if (!refresh && !reduced.matches) { void cardEl.offsetWidth; cardEl.classList.add(fresh ? 'in' : 'swap'); }
   if (!isRegion && !noSec) sectionSvg(lat, lon);
   $('cardX').onclick = closeCard;
   $('cardTrip').onclick = () => { tripToggle(o.place ? { n: o.place.n, lat: o.place.lat, lon: o.place.lon } : { lat: o.lat, lon: o.lon }); }; tripCardBtn();
@@ -894,9 +937,17 @@ function openCard(o, refresh) {
   const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
   $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
 }
-let selPin = null;
+let selPin = null, cardOutT;
+const cardOpen = () => !$('card').hidden && !$('card').classList.contains('out');   // false as soon as it starts to close
 function closeCard() {
-  $('card').hidden = true; selected = null; cardLand = 0;
+  const c = $('card');
+  if (cardOpen()) {
+    const gone = () => { if (c.classList.contains('out')) { c.hidden = true; c.classList.remove('out'); } };
+    c.classList.remove('in', 'swap'); c.classList.add('out');
+    if (narrow.matches) { cardSheet.hide(gone); if ($('storyBox').hidden) sheet.snap(0); }
+    else if (reduced.matches) gone(); else cardOutT = setTimeout(gone, 180);
+  }
+  selected = null; cardLand = 0;
   if (selPin) { selPin.el.remove(); pins.splice(pins.indexOf(selPin), 1); selPin = null; }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
 }
@@ -906,7 +957,6 @@ function selectPlace(p, fly) {
   if (!$('prof').hidden) clearProfile();   // one panel at a time
   selected = p; openCard({ lat: p.lat, lon: p.lon, place: p });
   if (fly) { const c = camState(); flyTo(p.lat, p.lon, inBox(p.lat, p.lon) ? Math.min(c.d, placeDist(p) * (narrow.matches ? 1.4 : 1)) : placeDist(p) * (narrow.matches ? 1.4 : 1), c.d > 6 ? 215 : c.az, c.d > 6 ? 38 : c.pitch); }
-  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
   try { history.replaceState(null, '', '#' + slug(p.n)); } catch (e) { }
 }
 function selectPoint(ll) {
@@ -921,7 +971,7 @@ let profMode = false, prof = { a: null, b: null, pts: [] }, profLine = null, pro
 const profPins = [];
 function setPin(i, ll) {
   if (!profPins[i]) { const d = document.createElement('div'); d.className = 'lb pin'; d.textContent = i ? 'B' : 'A'; labelsEl.appendChild(d); profPins[i] = { t: 'pin', el: d, w: 20, hgt: 21 }; pins.push(profPins[i]); }
-  Object.assign(profPins[i], ll); profPins[i].el.style.display = '';
+  Object.assign(profPins[i], ll); profPins[i]._vis = 0;
 }
 function clearProfile() {
   prof = { a: null, b: null, pts: [] };
@@ -933,7 +983,7 @@ function clearProfile() {
 function drawProfileLine() {
   if (profLine) { scene.remove(profLine); profLine.geometry.dispose(); profLine = null; }
   if (!prof.a || !prof.b) return;
-  profLine = new THREE.LineSegments(drape([[[prof.a.lon, prof.a.lat], [prof.b.lon, prof.b.lat]]], 0.004), curveLines(new THREE.LineBasicMaterial({ color: 0xe2552d, depthTest: false })));
+  profLine = new THREE.LineSegments(drape([[[prof.a.lon, prof.a.lat], [prof.b.lon, prof.b.lat]]], 0.004), drapeLines(new THREE.LineBasicMaterial({ color: 0xe2552d, depthTest: false })));
   profLine.renderOrder = 5; profLine.frustumCulled = false; scene.add(profLine);
 }
 function computeProfile() {
@@ -981,11 +1031,11 @@ $('presets').innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p.n}</bu
 $('presets').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const p = PRESETS[+b.dataset.i];
   clearProfile(); closeCard(); prof.a = p.a; prof.b = p.b; setPin(0, p.a); setPin(1, p.b); computeProfile();
-  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
+  if (narrow.matches) sheet.snap(0);
   const ns = Math.abs(p.a.lat - p.b.lat) > Math.abs(p.a.lon - p.b.lon) * 0.8, ml = (p.a.lat + p.b.lat) / 2, mo = (p.a.lon + p.b.lon) / 2, dd = Math.max(1.8, km(p.a, p.b) / 111 * 2.2);
   flyTo(ns ? ml : ml - dd * 0.12, ns ? mo - dd * 0.12 : mo, dd, ns ? 270 : 180, 40);   // aim beyond the line so both pins sit above the panel
 };
-$('profBtn').onclick = () => { profMode = !profMode; $('profBtn').setAttribute('aria-pressed', profMode); stage.classList.toggle('pick', profMode); if (profMode) { clearProfile(); closeCard(); } };
+$('profBtn').onclick = () => { profMode = !profMode; $('profBtn').setAttribute('aria-pressed', profMode); stage.classList.toggle('pick', profMode); if (profMode) { clearProfile(); closeCard(); if (narrow.matches) sheet.snap(0); } };
 $('profClear').onclick = clearProfile;
 
 // ================= hover + click =================
@@ -998,9 +1048,21 @@ function showRead(lat, lon, extra) {
 let hoverQ = null, down = null;
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') hoverQ = e; });
 cv.addEventListener('pointerleave', () => { hoverQ = null; $('read').hidden = true; });
-cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; anim = null; goal = null; storyFollow = false; zoomLn = null; });
+const ptrs = new Set(); let multi = false, lastTap = null;
+cv.addEventListener('pointerdown', e => { ptrs.add(e.pointerId); multi = ptrs.size > 1; down = { x: e.clientX, y: e.clientY, t: performance.now() }; anim = null; goal = null; storyFollow = false; zoomLn = null; });
+cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); down = null; });
+function labelAt(e) {   // on touch screens labels let the gesture through to the map; a tap finds the nearest one with a finger-sized box
+  let best = null, bd = 1e9;
+  for (const p of PLACES) {
+    if (p._vis !== 1) continue; const r = p.el.getBoundingClientRect(), dx = Math.abs(e.clientX - (r.left + r.width / 2)), dy = Math.abs(e.clientY - (r.top + r.height / 2));
+    if (dx <= Math.max(22, r.width / 2 + 8) && dy <= Math.max(22, r.height / 2 + 8) && dx + dy < bd) { bd = dx + dy; best = p; }
+  }
+  return best;
+}
 cv.addEventListener('pointerup', e => {
-  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 500) return;
+  const touch = e.pointerType === 'touch'; ptrs.delete(e.pointerId);
+  if (multi || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > (touch ? 10 : 6) || performance.now() - down.t > 500) return;
+  if (touch && !T.pick && !profMode) { const p = labelAt(e); if (p) { clearTimeout(clickT); lastTap = null; selectPlace(p, true); return; } }
   const ll = pick(e); if (!ll) return;
   if (T.pick) { tripPickAdd(snapPlace(e) || ll); return; }
   if (profMode) {
@@ -1008,7 +1070,13 @@ cv.addEventListener('pointerup', e => {
     else { prof.b = ll; setPin(1, ll); computeProfile(); profMode = false; $('profBtn').setAttribute('aria-pressed', 'false'); stage.classList.remove('pick'); }
     return;
   }
-  if ($('storyBox').hidden) { clearTimeout(clickT); clickT = setTimeout(() => selectPoint(ll), e.pointerType === 'mouse' ? 260 : 0); }
+  if (!$('storyBox').hidden) return;
+  if (touch) {   // double-tap zooms in; a single tap waits to see whether a second one follows
+    const now = performance.now();
+    if (lastTap && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { clearTimeout(clickT); lastTap = null; const c = camState(); flyTo(ll.lat, ll.lon, Math.max(0.3, c.d * 0.45), c.az, c.pitch); return; }
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
+  }
+  clearTimeout(clickT); clickT = setTimeout(() => selectPoint(ll), 260);
 });
 let clickT; cv.addEventListener('dblclick', () => clearTimeout(clickT));
 
@@ -1084,7 +1152,7 @@ function goChapter(i) {
   const box = $('storyBox'); box.scrollTo({ top: s.offsetHeight > box.clientHeight - 60 ? s.offsetTop - 56 : s.offsetTop - box.clientHeight / 2 + s.offsetHeight / 2, behavior: reduced.matches ? 'auto' : 'smooth' });
 }
 function startStory() {
-  closeCard(); clearProfile();
+  closeCard(); clearProfile(); if (narrow.matches) sheet.hide();
   saved = { mode: S.mode, sea: S.sea }; chap = -1;
   $('storyBox').hidden = false; $('rail').hidden = narrow.matches; $('storyBtn').querySelector('.sl').textContent = 'Close the story'; $('storyBtn').querySelector('.ss').textContent = 'Close';
   $('rail').style.left = ($('storyBox').offsetLeft + $('storyBox').offsetWidth + 10) + 'px';
@@ -1093,7 +1161,7 @@ function startStory() {
 }
 function endStory() {
   if ($('storyBox').hidden) return;
-  $('storyBox').hidden = true; $('rail').hidden = true; $('storyBtn').querySelector('.sl').textContent = 'Read the story'; $('storyBtn').querySelector('.ss').textContent = 'Story';
+  $('storyBox').hidden = true; $('rail').hidden = true; if (narrow.matches) sheet.snap(0); $('storyBtn').querySelector('.sl').textContent = 'Read the story'; $('storyBtn').querySelector('.ss').textContent = 'Story';
   highlight = new Set(); setGlow(false); goal = null; storyFollow = false; if (saved) { setMode(saved.mode); setSea(saved.sea); }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
 }
@@ -1112,7 +1180,7 @@ addEventListener('keydown', e => {
 
 // ================= side panel =================
 document.querySelector('.tabs').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b) return; e.currentTarget.style.setProperty('--ti', [...e.currentTarget.children].indexOf(b));
   document.querySelectorAll('.tabs button').forEach(x => { x.setAttribute('aria-selected', x === b); x.tabIndex = x === b ? 0 : -1; });
   document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== b.dataset.t);
   if (b.dataset.t === 'pTools') drawChart();
@@ -1143,7 +1211,7 @@ const legends = [
   () => `<p class="note">Cloud-free Sentinel-2 mosaic, true colour, draped on the terrain. Sharper imagery (~170 m) streams in as you zoom. Note the green, forested windward slopes against the drier plateau in their rain shadow.</p>`
 ];
 function setMode(m) { S.mode = m; U.uMode.value = m; document.body.classList.remove('m0', 'm1', 'm2', 'm3', 'm4'); document.body.classList.add('m' + m); $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
-function setSea(v) { clearTimeout(seaRefresh); seaRefresh = setTimeout(() => { if (lastCard && !$('card').hidden) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 250); S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; rebuildOverlaysSoon(); if (prof.pts.length) drawChart(); }
+function setSea(v) { clearTimeout(seaRefresh); seaRefresh = setTimeout(() => { if (lastCard && cardOpen()) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 250); S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; invalidate(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
 // A real west-east section across south India, coloured by landform: what "plateau" means.
 function plateauSvg(w, full) {
@@ -1188,7 +1256,7 @@ function setExag(v) {
     const m = zoomLn !== null && zoomAnchor && zoomAnchor.m !== null ? Math.max(zoomAnchor.m, seaEff()) : (() => { const c = controls.target.y / (M2U * old); return c < 2500 || oldK === 0 ? c : 2500 + (c - 2500) / oldK; })();
     const k1 = hcK; hcK = oldK; const y0 = comp(m) * M2U * old; hcK = k1; const dy = comp(m) * M2U * v - y0; controls.target.y += dy; camera.position.y += dy;
   }
-  rebuildOverlaysSoon();
+  invalidate();
 }
 $('exag').oninput = () => { S.autoEx = false; $('autoEx').setAttribute('aria-pressed', 'false'); setExag(+$('exag').value); };
 $('autoEx').onclick = () => { S.autoEx = !S.autoEx; $('autoEx').setAttribute('aria-pressed', S.autoEx); S.exag += 0.01; $('exagOut').textContent = (S.autoEx ? 'auto ' : '') + S.exag.toFixed(1) + '×'; };
@@ -1199,26 +1267,104 @@ const homeView = () => narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3],
 $('reset').onclick = () => { closeCard(); flyTo(...homeView()); };
 $('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } const v = INDIA.slice(); if (narrow.matches) { v[1] = 81; v[2] *= Math.max(1, 1.25 * innerHeight / innerWidth * 0.75); } flyTo(...v); };
 
+// ================= phone bottom sheets =================
+// Detents are visible heights, most collapsed first. A drag follows the finger, a release springs to the
+// detent nearest where the flick would carry it, and a fast flick always moves at least one detent.
+let sheetVis = 0;
+function makeSheet(el, o) {
+  let y = 1e4, raf = 0, cur = -1, drag = null;
+  const H = () => el.offsetHeight, det = () => o.detents.map(f => Math.max(0, H() - f(innerHeight, el)));
+  const set = ny => { y = ny; el.style.transform = `translate3d(0,${y}px,0)`; o.onMove && o.onMove(Math.max(0, H() - y)); };
+  function spring(to, v0, done) {   // damped spring: stiffness 520, damping ratio 0.86, starts at the finger's speed
+    cancelAnimationFrame(raf);
+    if (reduced.matches) { set(to); return done && done(); }
+    let v = v0 || 0, last = performance.now(); const k = 520, c = 2 * Math.sqrt(k) * 0.86;
+    const step = now => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      v += (-k * (y - to) - c * v) * dt; set(y + v * dt);
+      if (Math.abs(y - to) < 0.5 && Math.abs(v) < 20) { set(to); return done && done(); }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function snap(i, v0, done) {
+    if (i < 0) { cur = -1; el.dataset.detent = 'hidden'; return spring(H() + 30, v0, done); }
+    const d = det(); cur = Math.max(0, Math.min(d.length - 1, i)); el.dataset.detent = o.names[cur];
+    if (y > H()) set(H());   // first show: slide up from just below the screen
+    spring(d[cur], v0);
+  }
+  function release(v) {   // v in px/s, positive = down
+    const d = det(), proj = y + v * 0.2;
+    if (o.onDismiss && v > -100 && (y > d[0] + 40 || (cur === 0 && proj > d[0] + 70))) return spring(H() + 30, v, () => { cur = -1; o.onDismiss(); });
+    let i = d.reduce((b, t, j) => Math.abs(t - proj) < Math.abs(d[b] - proj) ? j : b, 0);
+    if (Math.abs(v) > 900 && i === cur) i = cur + (v < 0 ? 1 : -1);
+    snap(i, v);
+  }
+  el.addEventListener('touchstart', e => {
+    drag = null; if (!narrow.matches || cur < 0 || e.touches.length > 1 || e.target.closest('input[type=range]')) return;
+    cancelAnimationFrame(raf); const t = e.touches[0];
+    drag = { y0: t.clientY, sy: y, on: null, h: [[t.clientY, e.timeStamp]] };
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!drag || drag.on === false) return; const t = e.touches[0], dy = t.clientY - drag.y0;
+    if (drag.on === null) {   // decide on the first move, while the browser still lets us cancel the scroll
+      if (!dy) return; const s = o.scroller(), full = cur === o.detents.length - 1;
+      drag.on = !!e.target.closest(o.handle) || !full || !s || !s.contains(e.target) || (dy > 0 && s.scrollTop <= 0);
+      if (!drag.on) return;
+    }
+    e.preventDefault();
+    const d = det(); let ny = drag.sy + dy;
+    if (ny < d.at(-1)) ny = d.at(-1) - Math.sqrt(d.at(-1) - ny) * 3;   // rubber band past the top...
+    if (!o.onDismiss && ny > d[0]) ny = d[0] + Math.sqrt(ny - d[0]) * 3;   // ...and below the peek
+    set(ny); drag.h.push([t.clientY, e.timeStamp]); if (drag.h.length > 5) drag.h.shift();
+  }, { passive: false });
+  const end = () => {
+    if (!drag) return; const g = drag; drag = null;
+    if (!g.on) { if (cur >= 0 && Math.abs(y - det()[cur]) > 1) snap(cur); return; }
+    const a = g.h[0], b = g.h.at(-1); release(b[1] > a[1] ? (b[0] - a[0]) / (b[1] - a[1]) * 1000 : 0);
+  };
+  el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  addEventListener('resize', () => { if (cur >= 0) set(det()[cur]); });
+  return { snap, get cur() { return cur; }, hide: done => snap(-1, 0, done), reset: () => { cancelAnimationFrame(raf); cur = -1; y = 1e4; el.style.transform = ''; } };
+}
+const sheetEl = $('sheet'), grab = document.createElement('button');
+grab.className = 'grab'; grab.innerHTML = '<i></i>'; grab.setAttribute('aria-label', 'Resize the panel'); sheetEl.prepend(grab);
+const RIDERS = ['attrib', 'tripToast', 'pickDone', 'prof', 'read'].map($);   // these sit on top of whichever sheet is up
+function setVis(v) { sheetVis = v; const px = Math.min(v, innerHeight * 0.55) + 'px'; RIDERS.forEach(e => e.style.setProperty('--sheet-vis', px)); panelT = 0; invalidate(); }
+const PEEK = (h, el) => 136 + (parseFloat(getComputedStyle(el).paddingBottom) || 0);   // grabber, tabs and the search box
+const sheet = makeSheet(sheetEl, { names: ['peek', 'half', 'full'], detents: [PEEK, h => h * 0.5, h => h], handle: '.grab,.tabs',
+  scroller: () => sheetEl.querySelector('.pane:not([hidden])'), onMove: v => { if (!cardOpen()) setVis(v); } });
+const cardSheet = makeSheet($('card'), { names: ['peek', 'half', 'full'], detents: [() => 200, h => h * 0.5, h => h], handle: '.top',
+  scroller: () => $('card'), onDismiss: closeCard, onMove: v => { if (cardOpen()) setVis(v); } });
+grab.onclick = () => sheet.snap((sheet.cur + 1) % 3);
+document.querySelector('.tabs').addEventListener('click', () => { if (narrow.matches && sheet.cur === 0) sheet.snap(1); });
+for (const id of ['q', 'tq']) $(id).addEventListener('focus', () => { if (narrow.matches) sheet.snap(2); });
+if (narrow.matches) sheet.snap(0);
+narrow.addEventListener('change', () => {
+  if (narrow.matches) { if (cardOpen()) { sheet.hide(); cardSheet.snap(1); } else sheet.snap(0); }
+  else { sheet.reset(); cardSheet.reset(); setVis(0); }
+});
+
 // ================= loop =================
 // keep the focus point in the part of the map that panels do not cover
 const off = { x: 0, y: 0 };
 function updateOffset(dt = 0.016) {
-  const w = stage.clientWidth, h = stage.clientHeight, st = !$('storyBox').hidden, cd = !$('card').hidden;
+  const w = stage.clientWidth, h = stage.clientHeight, st = !$('storyBox').hidden, cd = cardOpen();
   let tx = 0, ty = 0;
-  if (narrow.matches) { const el = st ? $('storyBox') : cd ? $('card') : null; if (el) ty = Math.min(h * 0.6, el.offsetHeight + 8) / 2; }
+  if (narrow.matches) { ty = Math.min(h * 0.55, st ? $('storyBox').offsetHeight + 8 : sheetVis) / 2; }
   else { const el = st ? $('storyBox') : cd ? $('card') : null; if (el) tx = -(el.offsetWidth + 12) / 2; }
   const k = reduced.matches ? 1 : 1 - Math.exp(-7.7 * dt);
-  off.x += (tx - off.x) * k; off.y += (ty - off.y) * k;
+  off.x += (tx - off.x) * k; off.y += (ty - off.y) * k; if (Math.abs(tx - off.x) < 0.05) off.x = tx; if (Math.abs(ty - off.y) < 0.05) off.y = ty;
   if (Math.abs(off.x) < 0.5 && Math.abs(off.y) < 0.5 && !tx && !ty) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); return; }
   camera.setViewOffset(w, h, off.x, off.y, w, h);
 }
+let measT;
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); drawChart();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); drawChart(); clearTimeout(measT); measT = setTimeout(measureLabels, 60); invalidate();
   if (!$('storyBox').hidden) $('rail').style.left = ($('storyBox').offsetLeft + $('storyBox').offsetWidth + 10) + 'px';
 }
-const ro = new ResizeObserver(resize); ro.observe(stage);
-narrow.addEventListener('change', setTouchMode);
+const ro = new ResizeObserver(resize); ro.observe(stage); document.fonts.ready.then(measureLabels);
 const themeObs = new MutationObserver(setHaze); themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setHaze);
 let lastChunk = 0;
@@ -1228,26 +1374,27 @@ function loop(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now;
   { const want = inBox(toLat(controls.target.z), toLon(controls.target.x)) ? (S.mode === 4 ? 0.3 : 0.16) : 1.2, mind = controls.minDistance; controls.minDistance = mind + (want - mind) * (1 - Math.exp(-2.5 * dt)); }
   if (anim) {
-    const k = Math.min(1, (now - anim.t0) / anim.dur), e = k < .5 ? 4 * k * k * k : 1 - ((-2 * k + 2) ** 3) / 2;
+    const k = Math.min(1, (now - anim.t0) / anim.dur), e = k * k * (3 - 2 * k) + anim.m0 * k * (1 - k) * (1 - k);
     applyView(lerpView(anim.from, anim.to, e, true));
     if (k >= 1) anim = null;
   } else if (goal) approachGoal(dt);
   applyZoom(dt);
   updateOffset(dt);
-  controls.update();
+  controls.dampingFactor = 1 - Math.pow(1 - DAMP60, dt * 60); controls.update();   // the same glide at 30, 60 or 120 frames a second
   followGround(dt);
   { // never let the camera dip into the terrain
     const cl = toLat(camera.position.z), cn = toLon(camera.position.x);
     const dd = camera.position.distanceTo(controls.target), clear = Math.max(0.012, 0.035 * dd);
     if (inWorld(cl, cn)) { const gy = yAt(cl, cn) - dropAt(camera.position.x, camera.position.z) + clear; if (camera.position.y < gy) { const up = gy - camera.position.y; camera.position.y += up; controls.target.y += up; } }
   }
+  { const v = getView(); if (prevView) viewVel = { lat: (v.lat - prevView.lat) / dt, lon: (v.lon - prevView.lon) / dt, ld: Math.log(v.d / prevView.d) / dt, az: angDiff(prevView.az, v.az) / dt, pitch: (v.pitch - prevView.pitch) / dt }; prevView = v; }
   const dist = camera.position.distanceTo(controls.target);
   if (S.land && $('storyBox').hidden) landDim = 1;
   regA += ((S.land ? landDim * (S.mode === 4 ? 1 : 0.55) : 0) - regA) * (1 - Math.exp(-4 * dt));
   U.uRegA.value = regA * (Math.min(1, Math.max(0.3, 0.3 + 0.7 * Math.log(dist / 1.2) / Math.log(5))));
   { const hi = new Set(); if (keyHover) hi.add(keyHover); if (selected && placeLand[selected.n]) hi.add(placeLand[selected.n]); if (cardLand && !keyHover) hi.add(cardLand); highlight.forEach(n => placeLand[n] && hi.add(placeLand[n])); setPalette(hi); }
-  { const cb = !narrow.matches || ($('card').hidden && $('storyBox').hidden); if ($('camBtns').hidden === cb) $('camBtns').hidden = !cb; }
-  { const show = S.land && !narrow.matches && $('card').hidden && $('storyBox').hidden && $('prof').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
+  { const cb = !narrow.matches || (!cardOpen() && $('storyBox').hidden); if ($('camBtns').hidden === cb) $('camBtns').hidden = !cb; }
+  { const show = S.land && !narrow.matches && !cardOpen() && $('storyBox').hidden && $('prof').hidden; if ($('landKey').hidden === show) $('landKey').hidden = !show;
     if (!keyManual) { const m = dist < 2.6; if (m !== $('landKey').classList.contains('min')) setKeyMin(m); } }
   { // high, rugged ground nearby gets less stretch, so the Himalaya stay mountains and not needles
     const t = controls.target, la = toLat(t.z), lo = toLon(t.x), r = Math.min(3, 0.15 + dist * 0.12);
@@ -1267,7 +1414,20 @@ function loop(now) {
   }
   if (hoverQ) { const ll = pick(hoverQ); hoverQ = null; if (ll) showRead(ll.lat, ll.lon); else $('read').hidden = true; }
   if (now - lastChunk > 400) { lastChunk = now; manageChunks(); }
-  renderer.render(scene, camera); placeLabels(); drawMini();
+  // draw only when something changed (twice a second otherwise), so a still map leaves the laptop cool and the next gesture has the whole machine
+  const pj = camera.projectionMatrix.elements, moved = camera.position.distanceTo(drawn.p) > 1e-6 * dist || Math.abs(camera.quaternion.dot(drawn.q)) < 1 - 1e-12 || Math.abs(regA - drawn.r) > 1e-3 || pj[0] !== drawn.a || pj[8] !== drawn.b || pj[9] !== drawn.c;
+  if (moved || anim || goal || zoomLn !== null || now < dirtyUntil || now - drawn.t > 500) {
+    if (moved) pace(now - drawn.t);
+    drawn.p.copy(camera.position); drawn.q.copy(camera.quaternion); drawn.r = regA; drawn.a = pj[0]; drawn.b = pj[8]; drawn.c = pj[9]; drawn.t = now;
+    renderer.render(scene, camera); placeLabels(); drawMini();
+  }
+  if (tileQ.length && !dragging && !anim && zoomLn === null && !(goal && !storyFollow) && now - lastWheel > 250) buildTile(...tileQ.shift());
+}
+const drawn = { p: new THREE.Vector3(1e9, 0, 0), q: new THREE.Quaternion(), r: -1, a: 0, b: 0, c: 0, t: 0 };
+let slow = 0;
+function pace(ms) {   // a graphics chip that cannot keep up at full sharpness gets a slightly softer, smoother picture
+  if (ms > 200) return; slow = ms > 24 ? slow + 1 : Math.max(0, slow - 2);
+  const r = renderer.getPixelRatio(); if (slow > 40 && r > 1) { slow = 0; renderer.setPixelRatio(Math.max(1, r * 0.8)); resize(); }
 }
 // ================= trip planner =================
 const TCAT = { beach: 'Beach', hillstation: 'Hill station', waterfall: 'Waterfall', lake: 'Lake, dam or backwater', wildlife: 'Wildlife park', temple: 'Temple or shrine', fort: 'Fort or palace', heritage: 'Heritage site', viewpoint: 'Viewpoint or ghat road', nature: 'Nature spot' };
@@ -1293,7 +1453,7 @@ function snapPlace(e) {   // in "tap the map" mode, a tap on or near a named pla
     if (!PICKABLE(p)) continue;
     const lx = toX(p.lon), lz = toZ(p.lat); v3.set(lx, yAt(p.lat, p.lon) + 0.004 - dropAt(lx, lz), lz).project(camera);
     if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) continue;
-    const sx = (v3.x + 1) / 2 * w, sy = (1 - v3.y) / 2 * h, shown = p.el && p.el.style.display !== 'none';
+    const sx = (v3.x + 1) / 2 * w, sy = (1 - v3.y) / 2 * h, shown = p._vis === 1;
     let d = Math.hypot(x - sx, y - sy); const lim = shown ? 30 : 16;   // labelled places catch taps further out
     if (shown && x > sx - (p.mw || p.w) / 2 - 4 && x < sx + (p.mw || p.w) / 2 + 4 && y > sy - p.hgt - 4 && y < sy + 6) d = Math.min(d, 4);   // on the label itself
     if (d < lim && d < bd) { bd = d; best = p; }
@@ -1301,15 +1461,16 @@ function snapPlace(e) {   // in "tap the map" mode, a tap on or near a named pla
   return best;
 }
 let toastT;
-function tripToast(msg) { const t = $('tripToast'); t.textContent = msg; t.hidden = false; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; toastT = setTimeout(() => { t.hidden = true; }, 300); }, 1800); }
+function tripToast(msg) { const t = $('tripToast'); t.textContent = msg; t.hidden = false; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; toastT = setTimeout(() => { t.hidden = true; }, 180); }, 1800); }
 function tripPickAdd(p) {
   if (tripHas(p)) { tripToast(tripName(p) + ' is already in your trip'); return; }
   tripAdd(p); tripToast('Added ' + tripName(p) + ' · stop ' + (T.pts.findIndex(q => tripSame(q, p)) + 1));
 }
 function tripAdd(p) {   // new stops go before the end, so the start and end stay put
   if (tripHas(p)) return; const q = p.n ? { n: p.n, lat: p.lat, lon: p.lon } : { lat: +p.lat.toFixed(4), lon: +p.lon.toFixed(4) };
-  if (T.pts.length >= 2 && !T.round) T.pts.splice(T.pts.length - 1, 0, q); else T.pts.push(q); tripChanged();
+  if (T.pts.length >= 2 && !T.round) T.pts.splice(T.pts.length - 1, 0, q); else T.pts.push(q); tripChanged(); pickDoneText();
 }
+const pickDoneText = () => { $('pickDone').textContent = T.pts.length ? `Done · ${T.pts.length} stop${T.pts.length > 1 ? 's' : ''}` : 'Done'; };
 function tripToggle(p) { const i = T.pts.findIndex(q => tripSame(q, p)); if (i >= 0) { T.pts.splice(i, 1); tripChanged(); } else tripAdd(p); }
 function tripSave() { try { localStorage.setItem('wg3d-trip', JSON.stringify({ p: T.pts, r: T.round, k: T.maxKm, v: T.veh })); } catch (e) { } }
 function tripChanged(now) {
@@ -1319,7 +1480,7 @@ function tripChanged(now) {
 function tripCardBtn() {
   const b = $('cardTrip'); if (!b || !lastCard) return;
   const p = lastCard.place || lastCard, on = tripHas(p);
-  b.setAttribute('aria-pressed', on); b.textContent = on ? `In your trip (stop ${T.pts.findIndex(q => tripSame(q, p)) + 1}) · remove` : '+ Add to trip';
+  b.setAttribute('aria-pressed', on); b.textContent = on ? `✓ Stop ${T.pts.findIndex(q => tripSame(q, p)) + 1} · Remove` : '+ Add to trip';
 }
 
 // ---- road routes (OpenStreetMap OSRM), with a straight-line estimate when it cannot be reached
@@ -1370,27 +1531,28 @@ function ribbon(line, w) {
     const [a0, a1] = line[i - 1], [b0, b1] = line[i], n = Math.max(1, Math.ceil(Math.hypot(b0 - a0, b1 - a1) / 0.006));
     for (let k = 1; k <= n; k++) P.push([a0 + (b0 - a0) * k / n, a1 + (b1 - a1) * k / n]);
   }
-  const pos = [], idx = [], lift = 0.003 + 0.00016 * S.exag;
+  const pos = [], el = [], idx = [];
   P.forEach(([lon, lat], i) => {
-    const x = toX(lon), z = toZ(lat), y = yAt(lat, lon) + lift, A = P[Math.max(0, i - 1)], B = P[Math.min(P.length - 1, i + 1)];
+    const x = toX(lon), z = toZ(lat), e = elevAt(lat, lon), A = P[Math.max(0, i - 1)], B = P[Math.min(P.length - 1, i + 1)];
     let dx = toX(B[0]) - toX(A[0]), dz = toZ(B[1]) - toZ(A[1]); const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    pos.push(x - dz * w, y, z + dx * w, x + dz * w, y, z - dx * w);
+    pos.push(x - dz * w, 0, z + dx * w, x + dz * w, 0, z - dx * w); el.push(e, e);
     if (i) { const b = 2 * i; idx.push(b - 2, b - 1, b, b - 1, b + 1, b); }
   });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('elev', new THREE.Float32BufferAttribute(el, 1)); g.setIndex(idx); return g;
 }
 function tripLines() {
-  tripMeshes.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); tripMeshes = [];
+  tripMeshes.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); tripMeshes = []; invalidate();
   if (!T.res) return;
   tripW = camera.position.distanceTo(controls.target); const w = Math.min(0.03, Math.max(0.0012, tripW * 0.0024));
   T.res.days.forEach((dy, k) => {
     const pts = T.res.legs.slice(dy.from, dy.to + 1).flatMap((g, i) => i ? g.line.slice(1) : g.line);
-    const m = new THREE.Mesh(ribbon(pts, w), curveLines(new THREE.MeshBasicMaterial({ color: TCOL[k % TCOL.length], depthTest: false, transparent: true, opacity: T.day < 0 || T.day === k ? 0.95 : 0.3, side: THREE.DoubleSide })));
+    const m = new THREE.Mesh(ribbon(pts, w), drapeLines(new THREE.MeshBasicMaterial({ color: TCOL[k % TCOL.length], depthTest: false, transparent: true, opacity: T.day < 0 || T.day === k ? 0.95 : 0.3, side: THREE.DoubleSide })));
     m.renderOrder = 4; m.frustumCulled = false; scene.add(m); tripMeshes.push(m);
   });
 }
 setInterval(() => { if (!T.res) return; const d = camera.position.distanceTo(controls.target); if (d / tripW > 1.35 || tripW / d > 1.35) tripLines(); }, 300);
 function tripPinsDraw() {
+  invalidate();
   tripPins.forEach(p => { p.el.remove(); pins.splice(pins.indexOf(p), 1); }); tripPins = [];
   T.pts.forEach((p, i) => {
     const d = document.createElement('div'); d.className = 'lb pin trip'; d.textContent = i + 1; d.title = tripName(p); labelsEl.appendChild(d);
@@ -1436,7 +1598,7 @@ function tripFly(k) {
   const los = line.map(p => p[0]), las = line.map(p => p[1]), lo0 = Math.min(...los), lo1 = Math.max(...los), la0 = Math.min(...las), la1 = Math.max(...las);
   const dd = Math.max(1.2, Math.max(lo1 - lo0, la1 - la0) * 2.1);
   flyTo((la0 + la1) / 2 - dd * 0.1, (lo0 + lo1) / 2, dd, 200, 46);
-  if (narrow.matches && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
+  if (narrow.matches) sheet.snap(0);
 }
 function tripPickDay(k) { T.day = T.day === k ? -1 : k; tripLines(); tripRenderPlan(); if (T.day >= 0) { tripFly(k); tripProfile(k); } }
 
@@ -1511,7 +1673,8 @@ $('tripList').onclick = e => {
 $('tripDays').onclick = e => { const b = e.target.closest('.dh'); if (b) tripPickDay(+b.dataset.d); };
 $('tripOpt').onclick = tripOptimize;
 $('tripRound').onclick = () => { T.round = !T.round; tripControls(); tripChanged(true); };
-$('tripPick').onclick = () => { T.pick = !T.pick; $('tripPick').setAttribute('aria-pressed', T.pick); stage.classList.toggle('pick', T.pick); if (T.pick && profMode) $('profBtn').click(); if (T.pick) tripToast('Tap a place name to add it, or any spot for a point'); };
+$('tripPick').onclick = () => { T.pick = !T.pick; $('tripPick').setAttribute('aria-pressed', T.pick); stage.classList.toggle('pick', T.pick); if (T.pick && profMode) $('profBtn').click(); if (T.pick) { tripToast('Tap a place, or any spot on the map'); closeCard(); if (narrow.matches) sheet.snap(0); } pickDoneText(); $('pickDone').hidden = !T.pick; };
+$('pickDone').onclick = () => { $('tripPick').click(); if (narrow.matches) sheet.snap(1); };
 $('tripClear').onclick = () => { T.pts = []; clearProfile(); tripChanged(true); };
 $('tkm').oninput = () => { T.maxKm = +$('tkm').value; $('tkmOut').textContent = T.maxKm + ' km'; tripSave(); if (T.res) { T.day = -1; tripDays(); tripLines(); tripRenderPlan(); } };
 $('tveh').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.veh = b.dataset.v; if (T.veh === 'c' && T.maxKm < 250) T.maxKm = 300; if (T.veh === 'm' && T.maxKm > 250) T.maxKm = 200; tripControls(); tripSave(); if (T.res) { tripDays(); tripLines(); tripRenderPlan(); } };
@@ -1537,12 +1700,12 @@ function fromHash(instant) {
 }
 addEventListener('hashchange', () => fromHash(false));
 $('exagOut').textContent = 'auto 18×'; $('seaOut').textContent = '0 m';
-setSun(); setMode(ovSat ? 4 : 0); setHaze(); setTouchMode(); renderList(); buildOverlays(); resize();
+setSun(); setMode(ovSat ? 4 : 0); setHaze(); renderList(); buildOverlays(); resize();
 flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME), true);
 requestAnimationFrame(loop);
 $('load').remove();
 setTimeout(loadWorld, 300);
-if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && $('card').hidden && $('storyBox').hidden) flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); }, 1400); }
+if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && !cardOpen() && $('storyBox').hidden) flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); }, 1400); }
 }
 { const v = document.getElementById('phView'); if (v) { const close = () => { v.hidden = true; v.querySelector('img').src = ''; };
   v.querySelector('button').onclick = close; v.onclick = e => { if (e.target === v) close(); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !v.hidden) { e.stopPropagation(); close(); } }, true); } }
