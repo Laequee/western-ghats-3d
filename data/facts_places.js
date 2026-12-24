@@ -5239,6 +5239,15 @@
 "https://en.wikipedia.org/wiki/Kakkayam_Dam",
 "https://dams.kseb.in/?p=157"
 ]
+},
+"Ekkal (Ekkal waterfalls)": {
+"where": "Ekkal Power Station Road, off the Kuttiady–Pasukkadavu road near Chembanoda, Kozhikode district, Kerala (PIN 673513)",
+"see": "The rocky stream and small falls in the forest; the hill road towards Pasukkadavu",
+"visit": "About 12 km from Kuttiady by road; Peruvannamuzhi Dam lies about 6 km to the south",
+"est": true,
+"sources": [
+"https://www.google.com/maps/@11.6469917,75.8397497,17z"
+]
 }
 };
   const F = window.WG_FACTS = window.WG_FACTS || {};

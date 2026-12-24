@@ -2182,6 +2182,15 @@ window.WG_PLACES.push(...[
 "s": "Kerala",
 "h": "about 750 m",
 "note": "High reservoir of the Kuttiady Hydro Electric Project, the only hydro-electric station in Malabar, set in the forests of the Malabar Wildlife Sanctuary. Known for trekking, rock climbing and wildlife."
+},
+{
+"t": "spot",
+"cat": "waterfall",
+"n": "Ekkal (Ekkal waterfalls)",
+"lat": 11.647,
+"lon": 75.8397,
+"s": "Kerala",
+"note": "A boulder-strewn hill stream with small falls beside Ekkal Power Station Road, off the Kuttiady–Pasukkadavu road near Chembanoda, about 12 km by road east of Kuttiady. A short ride from town into the Ghat foothills."
 }
 ]);
 window.WG_TRIP_EXAMPLE = ["Kozhikode", "Lokanarkavu Temple", "Palakkad Fort", "Nelliampathy", "Athirappilly Falls", "Munnar", "Top Station", "Gap Road (Munnar–Devikulam)", "Thekkady", "Vagamon", "Fort Kochi", "Alappuzha Beach", "Varkala Beach", "Ponmudi", "Kovalam Beach", "Padmanabhapuram Palace", "Kanyakumari"];   // the Kerala hills and coast ride, route only
