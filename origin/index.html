@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>How the Western Ghats were made: a short animated film</title>
-<meta name="description" content="A two and a half minute animated film: how India tore away from Madagascar, crossed a hot spot, and was carved by rain into the Western Ghats.">
+<meta name="description" content="A three minute narrated, animated film: how India tore away from Madagascar, crossed a hot spot, and was carved by rain into the Western Ghats.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Hanken+Grotesk:wght@400..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
 <style>
@@ -69,6 +69,7 @@ button:hover{background:rgba(255,255,255,.2)}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="origin_data.js"></script>
+<script src="voice.js" async></script>
 <script>
 const D = window.ORIGIN, cv = document.getElementById('cv'), g = cv.getContext('2d'), $ = id => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = k => k * k * (3 - 2 * k), lerp = (a, b, k) => a + (b - a) * k, RAD = Math.PI / 180;
@@ -93,6 +94,8 @@ const SC = [
   { s: 88, d: 9, ma: [0, 0], kr: [0.57, 1], h: 'Rivers that turn away', p: 'The block still tilts east. So its great rivers rise within sight of the Arabian Sea, then run the other way, right across India.', cut: 'erode' },
   { s: 101, d: 7, ma: [0, 0], z: 1.9, h: 'Today', p: 'A torn edge, lifted, buried in lava, and carved by rain. That is the Western Ghats.' }
 ];
+const VD = [9.99, 5.19, 7.49, 8.39, 9.25, 7.03, 5.71, 9.56, 9.9, 8.41, 8.54, 7.47, 9.27, 7.47, 9.34, 9.74, 7.48, 5.37];   // length of each scene's narration, in seconds (written by build_voice.py)
+SC.forEach((c, i) => { if (VD[i]) c.d = Math.max(c.d, Math.ceil((VD[i] + 1.3) * 2) / 2); });
 { let t = 0; for (const c of SC) { c.s = t; t += c.d; } } window.__sc = SC;
 const DUR = SC[SC.length - 1].s + SC[SC.length - 1].d;
 SC.forEach(c => { const m = document.createElement('s'); m.style.left = (c.s / DUR * 100) + '%'; $('bar').appendChild(m); });
@@ -312,19 +315,33 @@ function block(kind, k, a, now) {
   if (kind === 'erode') { txt('Arabian Sea', 0.05, SEA, 0.4, 1, '#d6f0ff', 5); txt('Where the cliff began', XE, 0.9, 0.05, inn(0.15), '#fff', -30); txt('Coastal plain', XE + 0.13, 0.245, 0.8, inn(0.4), '#fff', 44); txt('Western Ghats', XE + 0.32, topAt(XE + 0.34, 0.1), 0.1, inn(0.3), '#ffb08a', -48); txt('Deccan plateau', 1.02, topAt(1.02, 0.25), 0.25, inn(0.5), '#fff', -34); txt('Rivers run east \u2192', 1.08, topAt(1.08, 0.8), 0.8, inn(0.72), '#8fe3ff', 40); txt('Bay of Bengal', 1.5, SEA, 0.05, inn(0.72), '#d6f0ff', -30); }
   og2.globalAlpha = a * 0.7; og2.font = '500 10px "Geist Mono",monospace'; og2.textAlign = 'right'; og2.fillStyle = '#9aa7b4'; og2.fillText('DIAGRAM \u00b7 NOT TO SCALE', W - 18, $('bot').getBoundingClientRect().top + 44); og2.globalAlpha = 1;
 }
-// ---- sound (only after the Sound button is pressed): a low drone, rumble, crackle and rain, all made in the browser
-let AC = null, au = null, sndOn = true;
-function initAudio() { AC = new (window.AudioContext || window.webkitAudioContext)(); const m = AC.createGain(), cp = AC.createDynamicsCompressor(); m.gain.value = 0; m.connect(cp); cp.connect(AC.destination);
-  const dr = AC.createGain(); dr.gain.value = 0.17; dr.connect(m); const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.05; lfo.connect(lg); lg.connect(dr.gain); lfo.start(); [110, 164.8, 220.7, 329.6, 440.9].forEach((f, i) => { const o = AC.createOscillator(), q = AC.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f; q.gain.value = [0.5, 0.42, 0.36, 0.2, 0.08][i]; o.connect(q); q.connect(dr); o.start(); });
+// ---- sound: light music made in the browser, a narrator (voice.js) and faint effects. Browsers start it only after a tap or click.
+let AC = null, au = null, sndOn = true, sndLab = '', vsrc = null, vi = -1, vEnd = 0; const VB = [];
+const hz = n => 220 * Math.pow(2, n / 12), CH = [[5, 9, 12, 16, 11], [7, 11, 14, 19, 16], [2, 5, 9, 12, 14], [0, 4, 7, 12, 16]], AR = [0, 2, 1, 3, 4, 2, 3, 1];   // a slow Lydian pattern: open and a little curious
+function initAudio() { AC = new (window.AudioContext || window.webkitAudioContext)(); const G = v => { const n = AC.createGain(); n.gain.value = v; return n; }, m = G(0), cp = AC.createDynamicsCompressor(); m.connect(cp); cp.connect(AC.destination);
+  const mus = G(0), nb = G(1), dl = AC.createDelay(1), fb = G(0.3), wet = G(0.33), vg = G(1.15); dl.delayTime.value = 0.39; mus.connect(m); nb.connect(mus); nb.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(mus); vg.connect(m);
   const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const mkN = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; s.connect(fl); fl.connect(gn); gn.connect(m); s.start(); return gn; };
-  au = { m, rumble: mkN('lowpass', 260, 0.7), rain: mkN('highpass', 3200, 0.5), crackle: mkN('bandpass', 1900, 4) }; au.rumble.k = 2.6; au.rain.k = 2.4; au.crackle.k = 3; }
-let sndLab = '';
-function sound(c, k, ma) { const lab = !sndOn ? 'Sound off' : AC && AC.state === 'running' ? 'Sound on' : 'Tap for sound'; if (lab !== sndLab) { sndLab = lab; $('snd').textContent = lab; $('snd').setAttribute('aria-pressed', sndOn); } if (!AC) return; const set = (n, v, tc = 0.35) => n.gain.setTargetAtTime(v * (n.k || 1), AC.currentTime, tc);
-  set(au.m, sndOn && playing ? 0.9 : 0, 0.15);
-  set(au.rumble, c.rift ? 0.5 : c.cut === 'rift' ? 0.3 * (1 - k) + 0.1 : c.lava || c.cut === 'lava' ? 0.55 : c.him && ma < 54 && ma > 38 ? 0.6 : c.rw ? 0.25 : 0.04);
-  set(au.crackle, c.cut === 'lava' && k < 0.78 ? 0.05 + 0.07 * Math.random() : c.lava ? 0.05 * Math.random() + 0.03 : c.rift ? 0.035 * Math.random() : 0, 0.05);
-  set(au.rain, c.cut === 'erode' ? 0.1 * clamp(k * 8) * (1 - 0.75 * clamp((k - 0.55) / 0.15)) : 0); }
+  const mkN = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = G(0); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); fl.connect(gn); gn.connect(m); s.start(); return gn; };
+  au = { m, mus, nb, vg, next: 0, step: 0, rumble: mkN('lowpass', 240, 0.7), rain: mkN('highpass', 3200, 0.5), crackle: mkN('bandpass', 1900, 4) }; }
+function pluck(f, t, v, len) { const o = AC.createOscillator(), o2 = AC.createOscillator(), g1 = AC.createGain(), g2 = AC.createGain(); o.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = 0.16;
+  g1.gain.setValueAtTime(0, t); g1.gain.linearRampToValueAtTime(v, t + 0.008); g1.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(g1); o2.connect(g2); g2.connect(g1); g1.connect(au.nb); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05); }
+function note(st, t) { const bar = Math.floor(st / 16), s = st % 16, ch = CH[bar % 4], r = hsh(st, 7.3), strong = [0, 3, 6, 8, 11, 14].includes(s);
+  if (s === 0) pluck(hz(ch[0] - 12), t, 0.2, 2.6);
+  if (strong || r < 0.14) pluck(hz(ch[AR[(s + bar * 3) % 8]] + (r > 0.86 ? 12 : 0)), t, strong ? 0.15 : 0.08, 1.1);
+  if (bar % 4 === 3 && s === 14) pluck(hz(ch[4] + 12), t + 0.19, 0.09, 1.4); }   // a small rising question at the end of each phrase
+function stopVoice() { if (vsrc) { try { vsrc.stop(); } catch (e) { } vsrc = null; } vi = -1; }
+function voice(i, c, live) {   // one narrator clip for each scene, started in step with the film clock
+  if (window.VOICE && !VB.length) window.VOICE.forEach((u, n) => { VB[n] = null; try { AC.decodeAudioData(Uint8Array.from(atob(u), ch => ch.charCodeAt(0)).buffer, b => VB[n] = b, () => { }); } catch (e) { } });
+  const off = tf - c.s - 0.35; if (!live || (vi !== i && vsrc)) stopVoice();
+  if (live && vi !== i && off >= 0 && VB[i] && off < VB[i].duration - 0.3) { vsrc = AC.createBufferSource(); vsrc.buffer = VB[i]; vsrc.connect(au.vg); vsrc.start(0, off); vi = i; vEnd = AC.currentTime + VB[i].duration - off; }
+  return vi === i && AC.currentTime < vEnd; }
+function sound(c, k, ma, i) { const lab = !sndOn ? 'Sound off' : AC && AC.state === 'running' ? 'Sound on' : 'Tap for sound'; if (lab !== sndLab) { sndLab = lab; $('snd').textContent = lab; $('snd').setAttribute('aria-pressed', sndOn); }
+  if (!AC) return; const now = AC.currentTime, live = sndOn && playing && !done && AC.state === 'running', set = (n, v, tc = 0.35) => n.gain.setTargetAtTime(v, now, tc), speaking = voice(i, c, live);
+  set(au.m, sndOn ? 0.9 : 0, 0.1); set(au.mus, live ? (speaking ? 0.32 : 0.62) : 0, 0.5);
+  if (live) { if (au.next < now) au.next = now + 0.05; while (au.next < now + 0.7) { note(au.step++, au.next); au.next += 0.39; } }
+  set(au.rumble, !live ? 0 : c.rift ? 0.3 : c.cut === 'rift' ? 0.16 * (1 - k) + 0.04 : c.lava || c.cut === 'lava' ? 0.3 : c.him && ma < 54 && ma > 38 ? 0.35 : c.rw ? 0.15 : 0);
+  set(au.crackle, live && c.cut === 'lava' && k > 0.3 && k < 0.85 ? 0.05 + 0.07 * Math.random() : live && c.rift ? 0.03 * Math.random() : 0, 0.05);
+  set(au.rain, live && c.cut === 'erode' ? 0.09 * clamp(k * 8) * (1 - 0.75 * clamp((k - 0.55) / 0.15)) : 0); }
 // ---- film
 let snap = false, tf = 0, playing = true, last = 0, cur = -1, cutA = 0, done = false, zoom = 1.9, lastCut = 'rift', lastK = 1;
 function frame(now) {
@@ -345,7 +362,7 @@ function frame(now) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = c.rw ? 'rgba(5,8,15,.3)' : '#05080f'; g.fillRect(0, 0, W, H);   // the rewind leaves a little smear
   for (let s = 0; s < 140; s++) { const x = (s * 7919 % 1000) / 1000 * W, y = (s * 104729 % 1000) / 1000 * H; g.globalAlpha = (0.15 + (s % 5) * 0.1) * (0.6 + 0.4 * Math.sin(now / 700 + s)); g.fillStyle = s % 7 ? '#fff' : '#ffe6b8'; g.fillRect(x, y, s % 11 ? 1.1 : 1.8, s % 11 ? 1.1 : 1.8); } g.globalAlpha = 1;
   g.globalAlpha = 1 - 0.25 * ce;
-  globe(ma, c, { rift: c.rift ? 1 : 0, pulse: c.rift || i === 0 || i === SC.length - 1 ? 0.5 + 0.5 * Math.sin(now / 280) : 0, lava: c.lava ? ease(clamp(k * 1.6)) : c.cut === 'lava' ? 1 : 0, plume: c.lava || c.cut === 'lava' ? 1 : (ma < 75 && ma > 60 ? 0.5 : 0), sey: c.sey ? clamp(k * 3) : 0, him: c.him ? clamp((52 - ma) / 8) * clamp(ma / 6 + 0.3) : 0, gond: c.gond ? clamp(k * 4) * clamp((1 - k) * 4) : 0, slice: c.cut ? 1 : nx && nx.cut ? ease(clamp((k - 0.8) / 0.15)) : 0, rk: c.rift ? k : 1 }, dt, now); sound(c, k, ma);
+  globe(ma, c, { rift: c.rift ? 1 : 0, pulse: c.rift || i === 0 || i === SC.length - 1 ? 0.5 + 0.5 * Math.sin(now / 280) : 0, lava: c.lava ? ease(clamp(k * 1.6)) : c.cut === 'lava' ? 1 : 0, plume: c.lava || c.cut === 'lava' ? 1 : (ma < 75 && ma > 60 ? 0.5 : 0), sey: c.sey ? clamp(k * 3) : 0, him: c.him ? clamp((52 - ma) / 8) * clamp(ma / 6 + 0.3) : 0, gond: c.gond ? clamp(k * 4) * clamp((1 - k) * 4) : 0, slice: c.cut ? 1 : nx && nx.cut ? ease(clamp((k - 0.8) / 0.15)) : 0, rk: c.rift ? k : 1 }, dt, now); sound(c, k, ma, i);
   g.globalAlpha = 1;
   if (B) block(lastCut, c.cut ? kk : lastK, ease(clamp((cutA - 0.45) / 0.55)), now); else if (c.cut) cut(c.cut, k, cutA);
   requestAnimationFrame(frame);
@@ -354,7 +371,7 @@ function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H 
 initBlock();
 addEventListener('resize', resize); resize();
 const setPlay = p => { playing = p; $('play').innerHTML = p ? '&#10074;&#10074;' : '&#9654;'; if (p && tf >= DUR) seek(0); };
-const seek = t => { snap = true; tf = clamp(t, 0, DUR - 0.01); done = false; $('end').classList.remove('on'); };
+const seek = t => { stopVoice(); snap = true; tf = clamp(t, 0, DUR - 0.01); done = false; $('end').classList.remove('on'); };
 $('play').onclick = () => setPlay(!playing);
 const EMB = parent !== window, tell = m => { if (EMB) parent.postMessage({ wgFilm: m }, '*'); else location.href = '../' + (m === 'tour' ? '#story' : ''); };
 $('toMap').onclick = () => tell('close'); $('toTour').onclick = () => tell('tour');
