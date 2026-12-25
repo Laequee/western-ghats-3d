@@ -883,6 +883,21 @@ function heroPhoto(place) {
   const q = ph[0];
   return `<figure class="hero"><button class="ph" data-ph="0" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" width="${q.w}" height="${q.h}"></button><a href="${esc(q.page)}" target="_blank" rel="noopener" title="Photo source on Wikimedia Commons">${esc(q.author)} · ${esc(q.license)}</a></figure>`;
 }
+// ---- typical season, Kerala places only: a rule of thumb from the two monsoons, not a forecast
+const SEAS = { good: ['#4caf7a', 'Good', 'നല്ല സമയം'], hot: ['#f0b24a', 'Hot and humid', 'ചൂടും ഈർപ്പവും'], rain: ['#2f7fc4', 'Heavy rain', 'കനത്ത മഴ'], shower: ['#8fc5e8', 'Showers', 'ഇടവിട്ട മഴ'], low: ['#c9c9c4', 'Little water', 'വെള്ളം കുറവ്'], risk: ['#d9534f', 'Landslide season', 'മണ്ണിടിച്ചിൽ കാലം'] };
+function seasonOf(p, e) {
+  if (!p || !(p.t === 'ghat' || /Kerala/.test(p.s || '')) || p.t === 'region' || p.t === 'city' || p.t === 'river') return null;
+  const m = ['good', 'good', 'hot', 'hot', 'hot', 'rain', 'rain', 'rain', 'shower', 'shower', 'good', 'good'];
+  if (e >= 800 || p.t === 'hill' || p.t === 'peak') m[2] = m[3] = m[4] = 'good';   // the hills stay pleasant through the hot months
+  if (p.t === 'falls' || p.cat === 'waterfall') { m[8] = m[9] = 'good'; m[1] = m[2] = m[3] = m[4] = 'low'; }
+  if (p.t === 'ghat') m[5] = m[6] = m[7] = 'risk';
+  return m;
+}
+function seasonHtml(p, e) {
+  const m = seasonOf(p, e); if (!m) return ''; const now = new Date().getMonth(), k = m[now], L = GML ? ['ജ', 'ഫെ', 'മാ', 'ഏ', 'മേ', 'ജൂ', 'ജൂ', 'ഓ', 'സെ', 'ഒ', 'ന', 'ഡി'] : ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const keys = [...new Set(m)];
+  return `<div class="seas" data-noml><div class="sh"><b>${GML ? 'ഈ മാസം: ' + SEAS[k][2] : 'This month: ' + SEAS[k][1].toLowerCase()}</b><span>${GML ? 'സാധാരണ കാലാവസ്ഥ' : 'typical season'}</span></div><div class="sm">${m.map((x, i) => `<i style="background:${SEAS[x][0]}"${i === now ? ' class="now"' : ''} title="${SEAS[x][GML ? 2 : 1]}">${L[i]}</i>`).join('')}</div><div class="sk">${keys.map(x => `<span><i style="background:${SEAS[x][0]}"></i>${SEAS[x][GML ? 2 : 1]}</span>`).join('')}</div></div>`;
+}
 function leadFact(o, st, wet) {
   if (o.place && o.place.ch) { const c = o.place.ch, gm = (Math.round(c.up / 10) * 10).toLocaleString(); return GML ? [c.hp ? c.hp + ' ഹെയർപിൻ വളവുകൾ' : c.km + ' കി.മീ', (c.hp ? c.km + ' കി.മീ റോഡ് · ' : '') + 'ഏകദേശം ' + gm + ' മീ കയറ്റം'] : [c.hp ? c.hp + ' hairpins' : c.km + ' km', (c.hp ? c.km + ' km of road · ' : '') + 'climbs about ' + gm + ' m']; }   // the one figure a card leads with
   const p = o.place, f = p && FACTS[p.n], n = v => Math.round(v).toLocaleString();
@@ -936,6 +951,7 @@ function openCard(o, refresh) {
     ? `താഴെ <b>${esc(gtx(gh, 'foot'))}</b>, മുകളിൽ <b>${esc(gtx(gh, 'top'))}</b>${gh.road ? ' · ' + esc(gh.road) : ''}${' · റോഡിന്റെ ഏറ്റവും ഉയർന്ന ഭാഗം ഏകദേശം ' + (Math.round(Math.max(...gh.el) / 10) * 10).toLocaleString() + ' മീ'}. ${esc(gtx(gh, 'con'))}.`
     : `<b>${esc(gh.foot)}</b> at the foot to <b>${esc(gh.top)}</b> at the top${gh.road ? ' · ' + esc(gh.road) : ''}${' · road tops out near ' + (Math.round(Math.max(...gh.el) / 10) * 10).toLocaleString() + ' m'}. Links ${esc(gh.con)}.`}</p>
     <p class="note ghw"><b>${GML ? 'പോകും മുമ്പ്.' : 'Before you go.'}</b> ${gh.warn ? esc(gtx(gh, 'warn')) + ' ' : ''}${GML ? '2026 ഡിസംബർ വരെയുള്ള വാർത്തകൾ പ്രകാരം. മഴക്കാലത്ത് ചുരം റോഡുകൾ പെട്ടെന്ന് അടയാം; പുറപ്പെടും മുമ്പ് നിലവിലെ സ്ഥിതി അന്വേഷിക്കുക.' : 'As reported up to December 2026. Ghat roads can close at short notice in the monsoon, so check the current status before you set out.'}</p>
+    <p class="note"><a href="https://github.com/Laequee/western-ghats-3d/issues/new?title=${encodeURIComponent('Road update: ' + gh.n)}" target="_blank" rel="noopener">${GML ? 'മാറ്റമുണ്ടോ? അറിയിക്കുക' : 'Something changed? Report it'}</a></p>
     <div class="acts"><button id="ghProf">${GML ? 'കയറ്റത്തിന്റെ രേഖാചിത്രം' : 'Climb profile'}</button><button id="ghMap">${GML ? 'ഗൂഗിൾ മാപ്പിൽ തുറക്കുക' : 'Open in Google Maps'}</button></div></div>`;
   const nat = o.place && (window.WG_ML_ON && WG_ML.names[o.place.n] ? [[o.place.n, 'en']] : NATIVE[o.place.n]), lead = leadFact(o, st, wet), hero = heroPhoto(o.place);
   const third = wet || isRegion ? null : st.shore ? ['Coast', 'sea within 2 km'] : st.sea !== null && st.sea <= 100 && !(side && side.k === 'east') ? [fmt(st.sea) + ' km', 'to the Arabian Sea'] : o.place && o.place.h ? [fmt(Math.max(0, st.e)) + ' m', 'on this model'] : null;
@@ -951,7 +967,7 @@ function openCard(o, refresh) {
   const tab = panes.some(x => x[0] === cardTab) ? cardTab : panes[0] ? panes[0][0] : '';
   $('card').innerHTML = `<div class="top"><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="face">${hero}<div class="hd"><div class="kind">${kind}</div><h3${o.place ? '' : ' class="coord"'}>${esc(title)}</h3>${nat ? `<div class="nat">${nat.map(([v, l]) => `<span lang="${l}">${esc(v)}</span>`).join(' · ')}</div>` : ''}</div>
-    ${lead ? `<div class="lead"><b>${esc(lead[0])}</b><span>${lead[1]}</span></div>` : ''}${note}${ghat}${st3}
+    ${lead ? `<div class="lead"><b>${esc(lead[0])}</b><span>${lead[1]}</span></div>` : ''}${note}${ghat}${wet ? '' : seasonHtml(o.place, st.e)}${st3}
     <div class="acts"><button id="cardTrip" class="addTrip" aria-pressed="false">Add to trip</button>${o.place ? '<button id="cardLink">Copy link</button>' : ''}</div></div>
     ${panes.length > 1 ? `<div class="ctabs" role="tablist">${panes.map(x => `<button role="tab" data-ct="${x[0]}" aria-selected="${x[0] === tab}">${x[1]}</button>`).join('')}</div>` : '<div style="height:16px"></div>'}
     ${panes.map(x => `<div class="cp" data-cp="${x[0]}" role="tabpanel"${x[0] === tab ? '' : ' hidden'}>${x[2]}</div>`).join('')}`;
@@ -1640,6 +1656,43 @@ function ghatProfile(c) {
   }
   clearProfile(); closeCard(); prof.pts = pts; prof.total = c.km; prof.la = gtx(c, 'foot'); prof.lb = gtx(c, 'top'); $('prof').hidden = false; drawChart();
 }
+// ---- which way up: compare the ghat roads between a lowland town and a hill destination
+const WAY_A = [['Kozhikode', 'കോഴിക്കോട്', 11.25, 75.78], ['Vatakara', 'വടകര', 11.61, 75.59], ['Kuttiady', 'കുറ്റ്യാടി', 11.65, 75.75], ['Thalassery', 'തലശ്ശേരി', 11.75, 75.49], ['Kannur', 'കണ്ണൂർ', 11.87, 75.37], ['Kasaragod', 'കാസർഗോഡ്', 12.50, 74.99], ['Malappuram', 'മലപ്പുറം', 11.05, 76.07], ['Nilambur', 'നിലമ്പൂർ', 11.28, 76.23], ['Palakkad', 'പാലക്കാട്', 10.78, 76.65], ['Thrissur', 'തൃശ്ശൂർ', 10.52, 76.21], ['Kochi', 'കൊച്ചി', 9.97, 76.28], ['Alappuzha', 'ആലപ്പുഴ', 9.50, 76.34], ['Kottayam', 'കോട്ടയം', 9.59, 76.52], ['Kollam', 'കൊല്ലം', 8.89, 76.61], ['Thiruvananthapuram', 'തിരുവനന്തപുരം', 8.52, 76.94]];
+const WAY_B = [['Kalpetta', 'കൽപ്പറ്റ', 11.61, 76.08], ['Mananthavady', 'മാനന്തവാടി', 11.80, 76.00], ['Sulthan Bathery', 'സുൽത്താൻ ബത്തേരി', 11.66, 76.26], ['Madikeri (Coorg)', 'മടിക്കേരി (കുടക്)', 12.42, 75.74], ['Mysuru', 'മൈസൂരു', 12.30, 76.64], ['Gudalur', 'ഗൂഡല്ലൂർ', 11.50, 76.49], ['Ooty', 'ഊട്ടി', 11.41, 76.70], ['Agali (Attappadi)', 'അഗളി (അട്ടപ്പാടി)', 11.10, 76.58], ['Nelliampathy', 'നെല്ലിയാമ്പതി', 10.53, 76.69], ['Valparai', 'വാൽപ്പാറ', 10.33, 76.95], ['Munnar', 'മൂന്നാർ', 10.09, 77.06], ['Vagamon', 'വാഗമൺ', 9.69, 76.90], ['Thekkady (Kumily)', 'തേക്കടി (കുമളി)', 9.60, 77.16], ['Theni', 'തേനി', 10.01, 77.48], ['Ponmudi', 'പൊന്മുടി', 8.76, 77.11], ['Tenkasi', 'തെങ്കാശി', 8.96, 77.31]];
+let wayReq = 0;
+function wayFind() {
+  const A = WAY_A[+$('wayA').value], B = WAY_B[+$('wayB').value], out = $('wayOut'), my = ++wayReq; if (!A || !B) { out.innerHTML = ''; return; }
+  const a = { n: A[0], lat: A[2], lon: A[3] }, b = { n: B[0], lat: B[2], lon: B[3] }, pt = q => ({ lat: q[1], lon: q[0] });
+  let C = CHURAM.map(c => { const f = pt(c.line[0]), t = pt(c.line[c.line.length - 1]), d1 = km(a, f) * 1.3 + c.km + km(t, b) * 1.3, d2 = km(a, t) * 1.3 + c.km + km(f, b) * 1.3; return { c, up: d1 <= d2, km: Math.min(d1, d2), est: true, via: d1 <= d2 ? [f, t] : [t, f] }; }).sort((x, y) => x.km - y.km);
+  C = C.filter(x => x.km <= C[0].km * 1.3 + 8).slice(0, 3);
+  const draw = () => { C.sort((x, y) => x.km - y.km); const real = C.filter(x => !x.est).map(x => x.km), best = real.length ? Math.min(...real) : Infinity, V = C.filter(x => x.est || x.km <= best * 1.25 + 10);   // a road that makes the journey much longer is not an alternative
+    out.innerHTML = V.map((x, i) => { const c = x.c, hrs = x.h ? x.h * tripFac() : x.km / 32, hm = Math.floor(hrs) + (GML ? ' മ ' : ' h ') + String(Math.round(hrs % 1 * 60)).padStart(2, '0') + (GML ? ' മി' : ' min');
+      return `<button class="way" data-n="${esc(c.n)}"><b>${i === 0 ? (GML ? 'ഏറ്റവും ചെറിയ വഴി · ' : 'Shortest · ') : ''}${esc(GML ? c.ml : c.n)}</b><span>${x.est ? '~' : ''}${Math.round(x.km)} ${GML ? 'കി.മീ' : 'km'} · ${GML ? 'ഏകദേശം ' : 'about '}${hm}</span><span>${GML ? 'ചുരം' : 'Ghat'} ${c.km} ${GML ? 'കി.മീ' : 'km'} · ${x.up ? (GML ? 'കയറ്റം' : 'climbs') : (GML ? 'ഇറക്കം' : 'descends')} ${(Math.round(c.up / 10) * 10).toLocaleString()} ${GML ? 'മീ' : 'm'}${c.hp ? ' · ' + c.hp + (GML ? ' വളവുകൾ' : ' hairpins') : ''}</span>${c.warn ? `<span class="ww">${GML ? 'മുന്നറിയിപ്പുണ്ട്: തുറന്നു വായിക്കുക' : 'Has a caution: open to read'}</span>` : ''}</button>`; }).join('')
+      + `<p class="note">${GML ? 'ദൂരം OpenStreetMap റോഡ് വഴി; സമയം ഏകദേശ കണക്ക്. ഒരു വഴിയിൽ തൊട്ടാൽ ആ ചുരം ഭൂപടത്തിൽ തുറക്കും.' : 'Distances by road from OpenStreetMap; times are estimates. Tap a route to open that ghat road on the map.'}</p><button id="wayTrip">${GML ? 'ഒന്നാമത്തെ വഴി യാത്രാ പ്ലാനിൽ ചേർക്കുക' : 'Send the first route to the trip planner'}</button>`;
+    $('wayTrip').onclick = () => { const x = V[0], m = x.c.line[x.c.line.length >> 1]; T.pts = [a, { n: x.c.n, lat: m[1], lon: m[0] }, b]; T.round = false; tripChanged(true); $('tTrip').click(); };
+  };
+  draw();
+  C.forEach(async x => { try {
+    const key = [a, ...x.via, b].map(p => p.lon.toFixed(4) + ',' + p.lat.toFixed(4)).join(';'), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+    const j = await (await fetch(`${OSRM}/route/v1/driving/${key}?overview=false`, { signal: ctl.signal })).json(); clearTimeout(to);
+    if (my !== wayReq || j.code !== 'Ok') return; x.km = j.routes[0].distance / 1000; x.h = j.routes[0].duration / 3600; x.est = false; draw();
+  } catch (e) { } });
+}
+if (CHURAM.length && $('wayA')) {
+  const opt = (L, ph) => `<option value="">${ph}</option>` + L.map((x, i) => `<option value="${i}">${GML ? x[1] : x[0]}</option>`).join('');
+  $('wayA').innerHTML = opt(WAY_A, GML ? 'എവിടെ നിന്ന്' : 'From'); $('wayB').innerHTML = opt(WAY_B, GML ? 'എവിടേക്ക്' : 'To');
+  $('wayH').textContent = GML ? 'ഏതു ചുരം വഴി?' : 'Which way up?'; $('wayP').textContent = GML ? 'ഒരു പട്ടണവും ഒരു മലയോര കേന്ദ്രവും തിരഞ്ഞെടുക്കൂ. അവയ്ക്കിടയിലെ ചുരം റോഡുകൾ താരതമ്യം ചെയ്തു കാണാം.' : 'Pick a town and a hill destination to compare the ghat roads between them.';
+  $('wayA').onchange = $('wayB').onchange = wayFind;
+  $('wayOut').onclick = e => { const w = e.target.closest('.way'); if (w) { const p = PLACES.find(q => q.n === w.dataset.n); if (p) selectPlace(p, true); } };
+  $('wayBox').hidden = false;
+}
+// ---- three tips, once, for a first visit
+try { if (!localStorage.getItem('wg-tips') && !location.hash) setTimeout(() => {
+  const d = document.createElement('div'); d.id = 'tips'; d.setAttribute('data-noml', ''); d.innerHTML = GML
+    ? '<b>തുടങ്ങാൻ</b><ul><li>വലിച്ചാൽ ഭൂപടം നീങ്ങും; രണ്ടു വിരൽ കൊണ്ട് വലുതാക്കാം, ചരിക്കാം.</li><li>ഏതു പേരിലും തൊട്ടാൽ അതിന്റെ വിവരങ്ങൾ കാണാം.</li><li><em>കഥ</em> അമർത്തിയാൽ പശ്ചിമഘട്ടം ഉണ്ടായ കഥ കാണാം.</li></ul><button>മനസ്സിലായി</button>'
+    : '<b>Getting started</b><ul><li>Drag to move the map; pinch or scroll to zoom and tilt.</li><li>Tap any name to read about that place.</li><li>Press <em>Story</em> for the film of how the Ghats were made.</li></ul><button>Got it</button>';
+  document.body.appendChild(d); d.querySelector('button').onclick = () => { d.remove(); try { localStorage.setItem('wg-tips', '1'); } catch (e) { } };
+}, 2500); } catch (e) { }
 function tripPinsDraw() {
   invalidate();
   tripPins.forEach(p => { p.el.remove(); pins.splice(pins.indexOf(p), 1); }); tripPins = [];
