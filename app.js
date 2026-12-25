@@ -927,7 +927,7 @@ function openCard(o, refresh) {
   const parK = !subK && o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].n !== o.place.n && FACTS[LAND[placeLand[o.place.n]].n] ? placeLand[o.place.n] : 0;
   const nest = parK ? `<p class="nest"><b>Part of the ${LAND[parK].n}.</b> <button class="lnk" data-land="${parK}">See the ${LAND[parK].n}</button></p>` : subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
   const isRegion = !!(o.place && o.place.t === 'region');
-  const nat = o.place && NATIVE[o.place.n], lead = leadFact(o, st, wet), hero = heroPhoto(o.place);
+  const nat = o.place && (window.WG_ML_ON && WG_ML.names[o.place.n] ? [[o.place.n, 'en']] : NATIVE[o.place.n]), lead = leadFact(o, st, wet), hero = heroPhoto(o.place);
   const third = wet || isRegion ? null : st.shore ? ['Coast', 'sea within 2 km'] : st.sea !== null && st.sea <= 100 && !(side && side.k === 'east') ? [fmt(st.sea) + ' km', 'to the Arabian Sea'] : o.place && o.place.h ? [fmt(Math.max(0, st.e)) + ' m', 'on this model'] : null;
   const st3 = wet || isRegion ? '' : `<div class="st3"><div><b>${fmt(st.relief)} m</b><span>local relief</span></div><div><b>${Math.round(st.steep)}°</b><span>steepest slope</span></div>${third ? `<div><b>${third[0]}</b><span>${third[1]}</span></div>` : '<div></div>'}</div>`;
   const about = `${nest}${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
@@ -1199,7 +1199,7 @@ function openFilm() {   // the film page loads once and is kept, so opening it a
   if (v) { v.hidden = false; try { v.lastChild.contentWindow.postMessage({ wgFilm: 'restart' }, '*'); v.lastChild.focus(); } catch (e) { } return; }
   v = document.createElement('div'); v.id = 'film'; v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#05080f';
   v.innerHTML = '<p style="position:absolute;inset:0;margin:auto;height:1.4em;text-align:center;color:#9aa7b4;font:500 14px var(--fb,sans-serif)">Loading the film\u2026</p>';
-  const f = document.createElement('iframe'); f.src = 'origin/index.html'; f.title = 'How the Western Ghats were made'; f.setAttribute('sandbox', 'allow-scripts'); f.allow = 'autoplay'; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+  const f = document.createElement('iframe'); f.src = 'origin/index.html' + (window.WG_ML_ON ? '?lang=ml' : ''); f.title = 'How the Western Ghats were made'; f.setAttribute('sandbox', 'allow-scripts'); f.allow = 'autoplay'; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
   v.appendChild(f); document.body.appendChild(v); f.onload = () => { try { f.focus(); } catch (e) { } };
 }
 addEventListener('message', e => { const v = $('film'); if (!v || e.source !== v.lastChild.contentWindow || !e.data || !e.data.wgFilm) return; closeFilm(e.data.wgFilm === 'tour'); });

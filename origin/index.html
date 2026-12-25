@@ -69,8 +69,14 @@ button:hover{background:rgba(255,255,255,.2)}
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="origin_data.js"></script>
-<script src="voice.js" async></script>
+<script>window.LANG_ML = /[?&]lang=ml/.test(location.search);
+document.write(LANG_ML ? '<script src="ml.js"><\/script><script src="voice_ml.js" async><\/script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600&family=Noto+Serif+Malayalam:wght@400;500&display=swap">' : '<script src="voice.js" async><\/script>');</script>
+<style>html[lang=ml]{--fd:"Noto Serif Malayalam",Newsreader,Georgia,serif;--fb:"Noto Sans Malayalam","Hanken Grotesk",system-ui,sans-serif;--fm:"Noto Sans Malayalam","Geist Mono",ui-monospace,monospace}html[lang=ml] *{letter-spacing:normal!important}html[lang=ml] #cap p{line-height:1.5}html[lang=ml] #cap h2,html[lang=ml] #maL,html[lang=ml] #brand{font-size:13px}</style>
 <script>
+const ML = window.LANG_ML && window.FILM_ML || null; if (ML) document.documentElement.lang = 'ml';
+const tr = s => { if (!ML) return s; const m = /^Lava flow (\d+) of (\d+)$/.exec(s); return m ? ML.lava.replace('{a}', m[1]).replace('{b}', m[2]) : ML.s[s] || s; };
+if (ML) { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while (n = w.nextNode()) { const t = n.nodeValue.trim(); if (t && ML.s[t]) n.nodeValue = ML.s[t]; } document.querySelectorAll('[aria-label]').forEach(e => e.setAttribute('aria-label', tr(e.getAttribute('aria-label')))); }
+
 const D = window.ORIGIN, cv = document.getElementById('cv'), g = cv.getContext('2d'), $ = id => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = k => k * k * (3 - 2 * k), lerp = (a, b, k) => a + (b - a) * k, RAD = Math.PI / 180;
 // ---- film script: s = seconds on the film clock; ma = [from, to] million years ago; cut = cut-away drawing
@@ -95,7 +101,8 @@ const SC = [
   { s: 101, d: 7, ma: [0, 0], z: 1.9, h: 'Today', p: 'A torn edge, lifted, buried in lava, and carved by rain. That is the Western Ghats.' }
 ];
 const VD = [9.99, 5.19, 7.49, 8.39, 9.25, 7.03, 5.71, 9.56, 9.9, 8.41, 8.54, 7.47, 9.27, 7.47, 9.34, 9.74, 7.48, 5.37];   // length of each scene's narration, in seconds (written by build_voice.py)
-SC.forEach((c, i) => { if (VD[i]) c.d = Math.max(c.d, Math.ceil((VD[i] + 1.3) * 2) / 2); });
+if (ML) SC.forEach((c, i) => { c.h = ML.sc[i].h; c.p = ML.sc[i].p; });
+{ const D = ML && ML.d || VD; SC.forEach((c, i) => { if (D[i]) c.d = Math.max(c.d, Math.ceil((D[i] + 1.3) * 2) / 2); }); }
 { let t = 0; for (const c of SC) { c.s = t; t += c.d; } } window.__sc = SC;
 const DUR = SC[SC.length - 1].s + SC[SC.length - 1].d;
 SC.forEach(c => { const m = document.createElement('s'); m.style.left = (c.s / DUR * 100) + '%'; $('bar').appendChild(m); });
@@ -127,7 +134,7 @@ function proj(lon, lat) { const l = (lon - lon0) * RAD, p = lat * RAD, p0 = lat0
   return [cx + R * x, cy - R * y, cc]; }
 function ring(o, n) { let vis = false, first = true; g.beginPath(); for (let i = o; i < o + n; i++) { if (!OK[i]) continue; const q = proj(P[2 * i], P[2 * i + 1]); if (q[2] > 0) vis = true; first ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); first = false; } g.closePath(); return vis; }
 function line(i0, n, close) { g.beginPath(); let pen = false; for (let i = i0; i < i0 + n; i++) { const q = proj(P[2 * i], P[2 * i + 1]); if (q[2] <= 0.02) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; } if (close) g.closePath(); }
-function label(txt, lon, lat, a, dx = 0, dy = 0, it, fsz = 14) { const q = proj(lon, lat); if (q[2] < 0.15 || a <= 0) return; g.globalAlpha = a; g.font = `${it ? 'italic ' : ''}500 ${fsz}px Newsreader,Georgia,serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.fillText(txt, q[0] + dx, q[1] + dy); g.shadowBlur = 0; g.globalAlpha = 1; }
+function label(txt, lon, lat, a, dx = 0, dy = 0, it, fsz = 14) { txt = tr(txt); const q = proj(lon, lat); if (q[2] < 0.15 || a <= 0) return; g.globalAlpha = a; g.font = `${it ? 'italic ' : ''}500 ${fsz}px Newsreader,Georgia,serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.fillText(txt, q[0] + dx, q[1] + dy); g.shadowBlur = 0; g.globalAlpha = 1; }
 function centroid(o, n) { let x = 0, y = 0, c = 0; for (let i = o; i < o + n; i++) if (OK[i]) { x += P[2 * i]; y += P[2 * i + 1]; c++; } return [x / c, y / c]; }
 const TR = D.F.map(F => { let x = 0, y = 0; for (let n = iG; n < iG + D.ng; n++) { x += F[2 * n]; y += F[2 * n + 1]; } return [x / D.ng / 10, y / D.ng / 10]; });   // India's path
 const parts = [];   // sparks and embers, in screen space
@@ -163,7 +170,7 @@ function globe(ma, c, fx, dt, now) {
   { g.beginPath(); let pen = false; for (let i = 0; i < T.length; i++) { if (T[i] < ma) break; const q = proj(TR[i][0], TR[i][1]); if (q[2] <= 0.05) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; }
     if (pen && ma < 178) { const m = [0, 0]; for (let n = iG; n < iG + D.ng; n++) { m[0] += P[2 * n]; m[1] += P[2 * n + 1]; } const q = proj(m[0] / D.ng, m[1] / D.ng); g.lineTo(q[0], q[1]); }
     g.setLineDash([2, 7]); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,225,170,.75)'; g.lineWidth = 3; g.stroke(); g.setLineDash([]); }
-  if (fx.plume > 0) { const q = proj(55.5, -21.1); if (q[2] > 0) { if (R > 200) { g.font = `600 ${Math.max(11, Math.min(15, R * 0.03))}px "Hanken Grotesk",sans-serif`; g.textAlign = 'left'; g.fillStyle = `rgba(255,214,160,${fx.plume})`; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText('Hot spot', q[0] + R * 0.09, q[1] + R * 0.1); g.shadowBlur = 0; } const pr = R * (0.15 + 0.03 * Math.sin(now / 300)), gr = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], pr); gr.addColorStop(0, `rgba(255,150,60,${0.85 * fx.plume})`); gr.addColorStop(0.4, `rgba(255,80,20,${0.4 * fx.plume})`); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(q[0], q[1], pr, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; } }
+  if (fx.plume > 0) { const q = proj(55.5, -21.1); if (q[2] > 0) { if (R > 200) { g.font = `600 ${Math.max(11, Math.min(15, R * 0.03))}px "Hanken Grotesk",sans-serif`; g.textAlign = 'left'; g.fillStyle = `rgba(255,214,160,${fx.plume})`; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText(tr('Hot spot'), q[0] + R * 0.09, q[1] + R * 0.1); g.shadowBlur = 0; } const pr = R * (0.15 + 0.03 * Math.sin(now / 300)), gr = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], pr); gr.addColorStop(0, `rgba(255,150,60,${0.85 * fx.plume})`); gr.addColorStop(0.4, `rgba(255,80,20,${0.4 * fx.plume})`); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(q[0], q[1], pr, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; } }
   if (fx.lava > 0) { line(iD, D.nd, true); const m = proj(P[2 * iD + 12], P[2 * iD + 13]), lv = g.createRadialGradient(m[0], m[1], 0, m[0], m[1], R * 0.22); lv.addColorStop(0, `rgba(255,220,120,${fx.lava})`); lv.addColorStop(0.5, `rgba(255,90,20,${0.9 * fx.lava})`); lv.addColorStop(1, `rgba(150,20,0,${0.75 * fx.lava})`);
     g.fillStyle = lv; g.shadowColor = '#ff5a1a'; g.shadowBlur = 40 * fx.lava; g.fill(); g.shadowBlur = 0;
     for (let k = 0; k < 3; k++) { const j = iD + (Math.random() * D.nd | 0), q = proj(P[2 * j], P[2 * j + 1]), t = Math.random(); spawn(lerp(q[0], m[0], t), lerp(q[1], m[1], t), (Math.random() - 0.5) * 30, -20 - Math.random() * 50, 0.8 + Math.random(), Math.random() < 0.5 ? '#ffb347' : '#ff5a1a', 1.2 + Math.random() * 1.8); } }
@@ -175,7 +182,7 @@ function globe(ma, c, fx, dt, now) {
   if (fx.rift) { g.strokeStyle = '#fff3d6'; g.lineWidth = Math.max(1, R * 0.004); g.stroke(); g.shadowBlur = 0; const m = ind ? proj(...centroid(...ind)) : [cx, cy];
     for (let k = 0; k < 2; k++) { const j = iG + (Math.random() * D.ng | 0), q = proj(P[2 * j], P[2 * j + 1]), dx = q[0] - m[0], dy = q[1] - m[1], l = Math.hypot(dx, dy) || 1; spawn(q[0], q[1], dx / l * (20 + Math.random() * 50) + (Math.random() - 0.5) * 30, dy / l * (20 + Math.random() * 50) + (Math.random() - 0.5) * 30, 0.5 + Math.random() * 0.7, Math.random() < 0.5 ? '#ffd9a0' : '#ff6a3d', 1 + Math.random() * 1.6); } }
   g.shadowBlur = 0; g.setLineDash([]);
-  if (fx.slice > 0) { const a = proj(P[2 * (iG + 4)] - 7, P[2 * (iG + 4) + 1] - 1), b = proj(P[2 * (iG + 4)] + 13, P[2 * (iG + 4) + 1] + 2); g.globalAlpha *= fx.slice; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(lerp(a[0], b[0], fx.slice), lerp(a[1], b[1], fx.slice)); g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, R * 0.012); g.shadowColor = '#fff'; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0; g.font = `600 ${Math.max(10, R * 0.05)}px "Hanken Grotesk",sans-serif`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.textAlign = 'right'; if (R > 160) g.fillText('slice here', a[0] - 8, a[1] + 4); g.globalAlpha /= fx.slice; }
+  if (fx.slice > 0) { const a = proj(P[2 * (iG + 4)] - 7, P[2 * (iG + 4) + 1] - 1), b = proj(P[2 * (iG + 4)] + 13, P[2 * (iG + 4) + 1] + 2); g.globalAlpha *= fx.slice; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(lerp(a[0], b[0], fx.slice), lerp(a[1], b[1], fx.slice)); g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, R * 0.012); g.shadowColor = '#fff'; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0; g.font = `600 ${Math.max(10, R * 0.05)}px "Hanken Grotesk",sans-serif`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.textAlign = 'right'; if (R > 160) g.fillText(tr('slice here'), a[0] - 8, a[1] + 4); g.globalAlpha /= fx.slice; }
   if (fx.him > 0 && ind) { let hx = 0, hy = 0, hn = 0; g.beginPath(); let pen = false; const F0 = D.F[D.F.length - 1];
     for (let i = ind[0]; i < ind[0] + ind[1]; i++) { if (F0[2 * i + 1] < 250 || F0[2 * i + 1] > 280 || F0[2 * i] > 885 || !OK[i]) { pen = false; continue; } const q = proj(P[2 * i], P[2 * i + 1]); hx += q[0]; hy += q[1]; hn++; pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; }
     g.strokeStyle = `rgba(255,255,255,${fx.him})`; g.shadowColor = '#fff'; g.shadowBlur = 24 * fx.him; g.lineWidth = Math.max(3, R * 0.015); g.stroke(); g.shadowBlur = 0;
@@ -189,7 +196,7 @@ function globe(ma, c, fx, dt, now) {
   if (mad) { const m = centroid(...mad); label('Madagascar', m[0], m[1], clamp((135 - ma) / 10), 0, fsz * 2.2, 0, fsz); }
   if (fx.sey && OK[iS]) label('Seychelles', P[2 * iS], P[2 * iS + 1], fx.sey, 0, -fsz, 0, fsz);
   if (fx.him > 0) label('Himalaya', 84, 30, fx.him, 0, -fsz * 1.2, 0, fsz);
-  if (fx.gond > 0) { g.globalAlpha = fx.gond; g.font = `italic 500 ${fsz * 1.7}px Newsreader,Georgia,serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.92)'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.fillText('G o n d w a n a', cx - R * 0.28, cy - R * 0.5); g.shadowBlur = 0; g.globalAlpha = 1; }
+  if (fx.gond > 0) { g.globalAlpha = fx.gond; g.font = `italic 500 ${fsz * 1.7}px Newsreader,Georgia,serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.92)'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.fillText(tr('G o n d w a n a'), cx - R * 0.28, cy - R * 0.5); g.shadowBlur = 0; g.globalAlpha = 1; }
   if (ma > 100) { label('Africa', 22 + (ma - 100) * 0.02, -8, clamp((ma - 100) / 20), 0, 0, 1, fsz); label('Antarctica', 60, -72, clamp((ma - 110) / 20), 0, 0, 1, fsz); }
   if (ma < 30) label('Asia', 95, 45, clamp((30 - ma) / 20), 0, 0, 1, fsz);
   g.restore();
@@ -290,7 +297,7 @@ function block(kind, k, a, now) {
   B.r.render(B.scene, B.cam);
   og2.setTransform(dpr, 0, 0, dpr, 0, 0); og2.clearRect(0, 0, W, H); og2.textAlign = 'center';
   const fs = Math.max(12, Math.min(17, W * 0.016));
-  const txt = (s, x, y, z, al = 1, col = '#fff', dy = 0) => { if (al <= 0) return; B.v.set(x, y, z).project(B.cam); const px = (B.v.x + 1) / 2 * W, py = (1 - B.v.y) / 2 * H; og2.globalAlpha = a * clamp(al);
+  const txt = (s, x, y, z, al = 1, col = '#fff', dy = 0) => { if (al <= 0) return; s = tr(s); B.v.set(x, y, z).project(B.cam); const px = (B.v.x + 1) / 2 * W, py = (1 - B.v.y) / 2 * H; og2.globalAlpha = a * clamp(al);
     if (Math.abs(dy) > 14) { og2.beginPath(); og2.moveTo(px, py); og2.lineTo(px, py + dy + (dy < 0 ? 6 : -fs)); og2.strokeStyle = col; og2.lineWidth = 1.2; og2.stroke(); og2.beginPath(); og2.arc(px, py, 2.5, 0, 7); og2.fillStyle = col; og2.fill(); }
     og2.font = `600 ${fs}px "Hanken Grotesk",system-ui,sans-serif`; og2.shadowColor = 'rgba(0,0,0,.95)'; og2.shadowBlur = 7; og2.fillStyle = col; og2.fillText(s, px, py + dy); og2.fillText(s, px, py + dy); og2.shadowBlur = 0; };
   const topAt = (x, z = 0.4) => fI(x, z)[0], inn = (k0) => clamp((k - k0) * 6);
@@ -313,7 +320,7 @@ function block(kind, k, a, now) {
     txt('India drifts over the plume \u2192', 1.02, topAt(1.02, 0.3), 0.3, inn(0.06) * (1 - inn(0.3)), '#ffd98a', -40);
     txt('Seychelles, still attached', 0.24, 0.26, 0.8, inn(0.4), '#9fe0cf', 52); txt(`Lava flow ${Math.max(1, Math.min(NL, Lf + 1))} of ${NL}`, fx, topAt(fx, 0.1), 0.1, inn(0.33), '#ffb08a', -48); txt('The old rim, buried', 1.05, 0.2, 0.8, inn(0.62), '#fff', 5); txt('Steps', XE - 0.02, topAt(XE + 0.06, 0.8) - 0.05, 0.8, inn(0.78), '#fff', -8); }
   if (kind === 'erode') { txt('Arabian Sea', 0.05, SEA, 0.4, 1, '#d6f0ff', 5); txt('Where the cliff began', XE, 0.9, 0.05, inn(0.15), '#fff', -30); txt('Coastal plain', XE + 0.13, 0.245, 0.8, inn(0.4), '#fff', 44); txt('Western Ghats', XE + 0.32, topAt(XE + 0.34, 0.1), 0.1, inn(0.3), '#ffb08a', -48); txt('Deccan plateau', 1.02, topAt(1.02, 0.25), 0.25, inn(0.5), '#fff', -34); txt('Rivers run east \u2192', 1.08, topAt(1.08, 0.8), 0.8, inn(0.72), '#8fe3ff', 40); txt('Bay of Bengal', 1.5, SEA, 0.05, inn(0.72), '#d6f0ff', -30); }
-  og2.globalAlpha = a * 0.7; og2.font = '500 10px "Geist Mono",monospace'; og2.textAlign = 'right'; og2.fillStyle = '#9aa7b4'; og2.fillText('DIAGRAM \u00b7 NOT TO SCALE', W - 18, $('bot').getBoundingClientRect().top + 44); og2.globalAlpha = 1;
+  og2.globalAlpha = a * 0.7; og2.font = '500 10px "Geist Mono",monospace'; og2.textAlign = 'right'; og2.fillStyle = '#9aa7b4'; og2.fillText(tr('DIAGRAM \u00b7 NOT TO SCALE'), W - 18, $('bot').getBoundingClientRect().top + 44); og2.globalAlpha = 1;
 }
 // ---- sound: light music made in the browser, a narrator (voice.js) and faint effects. Browsers start it only after a tap or click.
 let AC = null, au = null, sndOn = true, sndLab = '', vsrc = null, vi = -1, vEnd = 0; const VB = [];
@@ -335,7 +342,7 @@ function voice(i, c, live) {   // one narrator clip for each scene, started in s
   const off = tf - c.s - 0.35; if (!live || (vi !== i && vsrc)) stopVoice();
   if (live && vi !== i && off >= 0 && VB[i] && off < VB[i].duration - 0.3) { vsrc = AC.createBufferSource(); vsrc.buffer = VB[i]; vsrc.connect(au.vg); vsrc.start(0, off); vi = i; vEnd = AC.currentTime + VB[i].duration - off; }
   return vi === i && AC.currentTime < vEnd; }
-function sound(c, k, ma, i) { const lab = !sndOn ? 'Sound off' : AC && AC.state === 'running' ? 'Sound on' : 'Tap for sound'; if (lab !== sndLab) { sndLab = lab; $('snd').textContent = lab; $('snd').setAttribute('aria-pressed', sndOn); }
+function sound(c, k, ma, i) { const lab = !sndOn ? 'Sound off' : AC && AC.state === 'running' ? 'Sound on' : 'Tap for sound'; if (lab !== sndLab) { sndLab = lab; $('snd').textContent = tr(lab); $('snd').setAttribute('aria-pressed', sndOn); }
   if (!AC) return; const now = AC.currentTime, live = sndOn && playing && !done && AC.state === 'running', set = (n, v, tc = 0.35) => n.gain.setTargetAtTime(v, now, tc), speaking = voice(i, c, live);
   set(au.m, sndOn ? 0.9 : 0, 0.1); set(au.mus, live ? (speaking ? 0.32 : 0.62) : 0, 0.5);
   if (live) { if (au.next < now) au.next = now + 0.05; while (au.next < now + 0.7) { note(au.step++, au.next); au.next += 0.39; } }
@@ -348,8 +355,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
   if (playing) { tf += dt; if (tf >= DUR) { tf = DUR; playing = false; done = true; $('end').classList.add('on'); $('play').innerHTML = '&#9654;'; } }
   let i = SC.length - 1; while (i > 0 && SC[i].s > tf) i--; const c = SC[i], nx = SC[i + 1], k = clamp((tf - c.s) / c.d), ma = lerp(c.ma[0], c.ma[1], c.rw ? ease(k) : c.rift ? clamp((k - 0.25) / 0.75) : k), kk = c.kr ? lerp(c.kr[0], c.kr[1], k) : k;
-  if (i !== cur) { cur = i; const el = $('cap'); el.querySelector('h2').textContent = c.h; el.querySelector('p').textContent = c.p; el.classList.remove('sw'); void el.offsetWidth; el.classList.add('sw'); $('rd').textContent = c.rd || ''; }
-  $('ma').textContent = Math.round(ma); $('maL').textContent = ma >= 0.5 ? 'million years ago' : 'today'; { const f = (180 - ma) / 180 * 100; $('tb').querySelector('u').style.width = f + '%'; $('tb').querySelector('b').style.left = f + '%'; }
+  if (i !== cur) { cur = i; const el = $('cap'); el.querySelector('h2').textContent = c.h; el.querySelector('p').textContent = c.p; el.classList.remove('sw'); void el.offsetWidth; el.classList.add('sw'); $('rd').textContent = tr(c.rd || ''); }
+  $('ma').textContent = ML && ma >= 0.5 ? (ma / 10).toFixed(1) : Math.round(ma); $('maL').textContent = tr(ma >= 0.5 ? 'million years ago' : 'today'); { const f = (180 - ma) / 180 * 100; $('tb').querySelector('u').style.width = f + '%'; $('tb').querySelector('b').style.left = f + '%'; }
   $('bar').querySelector('u').style.width = (tf / DUR * 100) + '%';
   cutA += ((c.cut ? 1 : 0) - cutA) * Math.min(1, dt * 3.5); if (c.cut) { lastCut = c.cut; lastK = kk; }
   zoom += ((c.z || zoom) - zoom) * Math.min(1, dt * 1.3);
@@ -375,7 +382,7 @@ const seek = t => { stopVoice(); snap = true; tf = clamp(t, 0, DUR - 0.01); done
 $('play').onclick = () => setPlay(!playing);
 const EMB = parent !== window, tell = m => { if (EMB) parent.postMessage({ wgFilm: m }, '*'); else location.href = '../' + (m === 'tour' ? '#story' : ''); };
 $('toMap').onclick = () => tell('close'); $('toTour').onclick = () => tell('tour');
-if (EMB) { addEventListener('keydown', e => { if (e.key === 'Escape') tell('close'); }); setTimeout(() => { $('rs').textContent = 'Skip'; $('rs').onclick = () => tell('close'); }, 0);
+if (EMB) { addEventListener('keydown', e => { if (e.key === 'Escape') tell('close'); }); setTimeout(() => { $('rs').textContent = tr('Skip'); $('rs').onclick = () => tell('close'); }, 0);
   addEventListener('message', e => { if (e.source !== parent || !e.data) return; if (e.data.wgFilm === 'pause') setPlay(false); if (e.data.wgFilm === 'restart') { seek(0); setPlay(true); } }); }
 let woke = -1e9;
 const wake = () => { if (!sndOn) return; try { if (!AC) initAudio(); if (AC.state !== 'running') { AC.resume(); woke = performance.now(); } } catch (e) { } };

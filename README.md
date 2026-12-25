@@ -49,6 +49,8 @@ On a phone, one finger scrolls the page and two fingers move the map. The card a
 
 <p><img src="docs/card.png" width="62%" alt="Place card for Anamudi"> <img src="docs/phone.png" width="30%" alt="Phone layout"></p>
 
+**മലയാളം:** the map has a Malayalam mode (button beside Story, or add `?lang=ml`). Place names, detail cards, fact files, the guided flight and the origin film with its narrator are in Malayalam. The trip planner's stops stay in English. The translation is machine-made; corrections are welcome as issues or pull requests (`data/ml.js`, `origin/ml.js`).
+
 ## Run it
 
 No build step and no server needed: clone the repo and open `index.html` in a browser. All data loads through plain `<script>` tags, so it works from `file://` too.
@@ -133,6 +135,7 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 
 - Continent positions in the film: [GPlates Web Service](https://gws.gplates.org/), plate model of Müller et al. 2019. The cut-away blocks are diagrams, not to scale.
 - Film narration: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) text-to-speech (Apache-2.0). The music is generated in the browser.
+- Malayalam narrator: Microsoft Edge neural voice `ml-IN-SobhanaNeural`, generated with [edge-tts](https://github.com/rany2/edge-tts).
 
 - **Elevation:** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen / Tilezen). Sources include SRTM (NASA, USGS), GMTED2010 and ETOPO1; see [the full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Satellite imagery:** [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0. The 2016 mosaic is used because later years carry a non-commercial licence.
