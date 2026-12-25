@@ -15,6 +15,7 @@
     'html[lang=ml] *{letter-spacing:normal!important;text-transform:none!important}html[lang=ml] [role=tab]{font-size:12.5px;padding-left:6px;padding-right:6px}'; document.head.appendChild(css);
   // ---- data: the app keeps its English data (it reads numbers out of it); card text is translated as it is shown, from M.t.
   (window.WG_STORY || []).forEach((c, i) => { if (M.story[i]) { c.h = M.story[i].h; c.p = M.story[i].p; } });
+  (window.WG_CHURAM || []).forEach(c => { if (c.ml) M.names[c.n] = c.ml; });
   const NV = window.WG_NATIVE = window.WG_NATIVE || {}; for (const n in M.names) if (!(NV[n] || []).some(x => x[0] === M.names[n])) (NV[n] = NV[n] || []).push([M.names[n], 'ml']);   // so the search box finds Malayalam names
   // ---- interface: every text node and label is looked up as it appears
   const D = Object.assign({}, M.t, M.ui, M.states, M.names), norm = s => s.replace(/\d[\d,.]*\d|\d/g, '#'), DN = {}; for (const k in D) { const n = norm(k); if (n !== k) DN[n] = D[k]; }
@@ -27,12 +28,13 @@
     if (m = /^, part of the (.+?)\. (.*)$/.exec(t)) return ', ' + (D[m[1]] || m[1]) + 'യുടെ ഭാഗം. ' + (one(m[2]) || m[2]);
     if ((m = /^\. (.{20,})$/.exec(t)) && one(m[1])) return '. ' + one(m[1]);
     if (m = /^in the (.+?) · ([\d,–]+) m up$/.exec(t)) return (D[m[1]] || D[m[1] + ' Plateau'] || m[1]) + ' · ' + m[2] + ' മീ ഉയരത്തിൽ';
-    if (m = /^· (.+)$/.exec(t)) { const r2 = tx(m[1]); return r2 ? '· ' + r2 : null; }
+    if ((m = /^· (.+)$/.exec(t)) && !/^· highest/.test(t)) { const r2 = tx(m[1]); return r2 ? '· ' + r2 : null; }
     if (m = /^Wikipedia: (.*)$/.exec(t)) return 'വിക്കിപീഡിയ: ' + (D[m[1]] || m[1]);
     if (m = /^Places · (\d+)$/.exec(t)) return 'സ്ഥലങ്ങൾ · ' + m[1];
     if (m = /^Chapter (\d+): (.*)$/.exec(t)) return 'അധ്യായം ' + m[1] + ': ' + ((M.story[m[1] - 1] || {}).h || m[2]);
     if (m = /^Chapter (\d+) of (\d+)$/.exec(t)) return 'അധ്യായം ' + m[1] + ' / ' + m[2];
     if (m = /^summit on this model \(surveyed ([\d,]+) m; the (~[\d.]+) (m|km) grid rounds off peaks\)$/.exec(t)) return 'ഈ മാതൃകയിലെ കൊടുമുടി ഉയരം (സർവേ പ്രകാരം ' + m[1] + ' മീ; ' + m[2] + (m[3] === 'm' ? ' മീ' : ' കി.മീ') + ' ഗ്രിഡ് കൊടുമുടികളെ പരത്തുന്നു)';
+    if (m = /^· highest ([\d,]+) m at ([\d,]+) km · total climb ([\d,]+) m$/.exec(t)) return '· ഏറ്റവും ഉയരം ' + m[1] + ' മീ (' + m[2] + ' കി.മീ-ൽ) · ആകെ കയറ്റം ' + m[3] + ' മീ';
     if (m = /^Detail: (\d+) tiles?, ~(\d+) m$/.exec(t)) return 'വിശദാംശം: ' + m[1] + ' ടൈൽ, ~' + m[2] + ' മീ';
     if (/^[\d,.~–\- ]+(m|km|km²|mm)$/.test(t) || /^(West · )?[\d,.]+ km( · East)?$/.test(t) || /^auto [\d.]+×$/.test(t)) { U.forEach(([a, b]) => t = t.replace(a, b)); return t; }
     if (/, | · /.test(t) && t.length < 160) { const parts = t.split(/(, | · )/); let hit = 0; const o = parts.map((p, i) => { if (i % 2) return p; const q = p.replace(/^· /, ''), v = one(q.trim()); if (v) { hit++; return p.replace(q.trim(), v); } return p; }); if (hit && hit >= (parts.length + 1) / 2 - 1) return o.join(''); }

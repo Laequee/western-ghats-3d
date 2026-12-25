@@ -49,6 +49,8 @@ On a phone, one finger scrolls the page and two fingers move the map. The card a
 
 <p><img src="docs/card.png" width="62%" alt="Place card for Anamudi"> <img src="docs/phone.png" width="30%" alt="Phone layout"></p>
 
+**Ghat roads (ചുരം):** 18 roads that climb the Ghats in and around Kerala are drawn on the terrain. Each has a card with its hairpins, length, climb, a climb profile, cautions reported in the news, and a Google Maps link. Road lines come from OpenStreetMap (via OSRM), heights from SRTM 30 m (via Open Topo Data), and the facts and their sources are in `data/churam.js`. Road conditions change: always check the current status before travelling.
+
 **മലയാളം:** the map has a Malayalam mode (button beside Story, or add `?lang=ml`). Place names, detail cards, fact files, the guided flight and the origin film with its narrator are in Malayalam. The trip planner's stops stay in English. The translation is machine-made; corrections are welcome as issues or pull requests (`data/ml.js`, `origin/ml.js`).
 
 ## Run it

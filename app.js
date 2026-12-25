@@ -40,7 +40,7 @@ const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >=
 const indiaAt = (lat, lon, notForeign) => { if (!CTX) return 1; const c = Math.round((lon - CTX.west) / CTX.step), r = Math.round((CTX.north - lat) / CTX.step); const v = c < 0 || r < 0 || c >= CTX.w || r >= CTX.h ? 2 : CTX.mk[r * CTX.w + c]; return notForeign ? v !== 2 : v === 1; };
 
 const S = { exag: 18, autoEx: true, sea: 0, mode: 0, rivers: true, states: true, labels: true, regions: true, land: true, curve: true, haze: true, glow: false,
-  cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city', 'river', 'spot']) };
+  cats: new Set(['region', 'peak', 'pass', 'hill', 'falls', 'dam', 'heritage', 'city', 'river', 'spot', 'ghat']) };
 const seaEff = () => Math.max(3, S.sea);
 const chunks = new Map();
 
@@ -545,13 +545,17 @@ function status() {
 
 // ================= places + labels =================
 const CAT = {
-  region: { n: 'Regions', one: 'Region', c: '#ffffff' }, peak: { n: 'Peaks', one: 'Peak', c: '#e2552d' }, pass: { n: 'Passes & gaps', one: 'Pass or gap', c: '#f2c14e' },
+  region: { n: 'Regions', one: 'Region', c: '#ffffff' }, peak: { n: 'Peaks', one: 'Peak', c: '#e2552d' }, pass: { n: 'Passes & gaps', one: 'Pass or gap', c: '#f2c14e' }, ghat: { n: 'Ghat roads', one: 'Ghat road', c: '#ff9d2e' },
   hill: { n: 'Hill stations', one: 'Hill station', c: '#9be07a' }, falls: { n: 'Waterfalls', one: 'Waterfall', c: '#5cc8ff' }, dam: { n: 'Dams & reservoirs', one: 'Dam', c: '#2f8fd6' },
   heritage: { n: 'Parks & heritage', one: 'Park or heritage site', c: '#c88cf0' }, city: { n: 'Cities', one: 'City', c: '#ffffff' }, river: { n: 'Rivers', one: 'River', c: '#3fa9e0' }, spot: { n: 'Tourist places', one: 'Tourist place', c: '#ff7eb6' }
 };
+// ghat roads (churam): each is a place (so it is listed, searched, labelled and has a card) plus a line on the terrain
+const CHURAM = window.WG_CHURAM || [];
+const GML = !!window.WG_ML_ON, gtx = (c, k) => GML && c.m && c.m[k] || c[k];   // ghat-road text in the page's language
+CHURAM.forEach(c => { const m = c.line[c.line.length >> 1]; window.WG_PLACES.push({ t: 'ghat', n: c.n, alt: c.alt + (GML ? '' : ' ' + c.ml), lat: m[1], lon: m[0], s: gtx(c, 'dist').join(', '), h: c.hp ? c.hp + (GML ? ' വളവുകൾ' : ' hairpins') : c.km + ' km', note: gtx(c, 'note'), ch: c }); });
 const PLACES = window.WG_PLACES.filter(p => CAT[p.t] && inCtx(p.lat, p.lon));
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const RANK = { sel: -2, pin: -1, region: 0, pass: 1, peak: 2, heritage: 3, falls: 4, hill: 5, dam: 6, city: 7, spot: 8 };
+const RANK = { sel: -2, pin: -1, region: 0, pass: 1, ghat: 1, peak: 2, heritage: 3, falls: 4, hill: 5, dam: 6, city: 7, spot: 8 };
 const labelsEl = $('labels');
 PLACES.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'lb ' + p.t; d.style.setProperty('--c', CAT[p.t].c);
@@ -709,7 +713,7 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
   return regionDistC[p.n] = d;
 }
 const HOME = [15.1, 77.4, 17, 205, 52], INDIA = [21.6, 80, 42, 190, 52];
-const placeDist = p => p.t === 'region' ? regionDist(p) * (placeLand[p.n] && LAND[placeLand[p.n]].sub ? 2.2 : 1) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
+const placeDist = p => p.t === 'region' ? regionDist(p) * (placeLand[p.n] && LAND[placeLand[p.n]].sub ? 2.2 : 1) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : p.t === 'ghat' ? Math.min(1.1, Math.max(0.35, p.ch.km * 0.022)) : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
 // ScrollZoomHandler); the zoom eases towards a target distance on a time constant, so it feels the
@@ -879,7 +883,8 @@ function heroPhoto(place) {
   const q = ph[0];
   return `<figure class="hero"><button class="ph" data-ph="0" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" width="${q.w}" height="${q.h}"></button><a href="${esc(q.page)}" target="_blank" rel="noopener" title="Photo source on Wikimedia Commons">${esc(q.author)} · ${esc(q.license)}</a></figure>`;
 }
-function leadFact(o, st, wet) {   // the one figure a card leads with
+function leadFact(o, st, wet) {
+  if (o.place && o.place.ch) { const c = o.place.ch, gm = (Math.round(c.up / 10) * 10).toLocaleString(); return GML ? [c.hp ? c.hp + ' ഹെയർപിൻ വളവുകൾ' : c.km + ' കി.മീ', (c.hp ? c.km + ' കി.മീ റോഡ് · ' : '') + 'ഏകദേശം ' + gm + ' മീ കയറ്റം'] : [c.hp ? c.hp + ' hairpins' : c.km + ' km', (c.hp ? c.km + ' km of road · ' : '') + 'climbs about ' + gm + ' m']; }   // the one figure a card leads with
   const p = o.place, f = p && FACTS[p.n], n = v => Math.round(v).toLocaleString();
   if (p && p.h) { const m = /^(?:(drop|about)\s+)?(.+)$/.exec(p.h); return [(m[1] === 'about' ? '~' : '') + m[2], m[1] === 'drop' ? 'drop' : p.t === 'peak' ? 'surveyed summit height' : p.t === 'pass' ? 'height of the pass' : 'above sea level']; }
   const el = f && f.elev, num = el && /(about |around |~)?([\d,.]*\d(?:–[\d,.]*\d)?)\s*m\b(?!²)(\s+above sea level)?(\s+high)?/i.exec(el), ab = num && num[1] ? '~' : '';
@@ -927,6 +932,11 @@ function openCard(o, refresh) {
   const parK = !subK && o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].n !== o.place.n && FACTS[LAND[placeLand[o.place.n]].n] ? placeLand[o.place.n] : 0;
   const nest = parK ? `<p class="nest"><b>Part of the ${LAND[parK].n}.</b> <button class="lnk" data-land="${parK}">See the ${LAND[parK].n}</button></p>` : subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
   const isRegion = !!(o.place && o.place.t === 'region');
+  const gh = o.place && o.place.ch, ghat = !gh ? '' : `<div class="ghat" data-noml><p class="note">${GML
+    ? `താഴെ <b>${esc(gtx(gh, 'foot'))}</b>, മുകളിൽ <b>${esc(gtx(gh, 'top'))}</b>${gh.road ? ' · ' + esc(gh.road) : ''}${' · റോഡിന്റെ ഏറ്റവും ഉയർന്ന ഭാഗം ഏകദേശം ' + (Math.round(Math.max(...gh.el) / 10) * 10).toLocaleString() + ' മീ'}. ${esc(gtx(gh, 'con'))}.`
+    : `<b>${esc(gh.foot)}</b> at the foot to <b>${esc(gh.top)}</b> at the top${gh.road ? ' · ' + esc(gh.road) : ''}${' · road tops out near ' + (Math.round(Math.max(...gh.el) / 10) * 10).toLocaleString() + ' m'}. Links ${esc(gh.con)}.`}</p>
+    <p class="note ghw"><b>${GML ? 'പോകും മുമ്പ്.' : 'Before you go.'}</b> ${gh.warn ? esc(gtx(gh, 'warn')) + ' ' : ''}${GML ? '2026 ഡിസംബർ വരെയുള്ള വാർത്തകൾ പ്രകാരം. മഴക്കാലത്ത് ചുരം റോഡുകൾ പെട്ടെന്ന് അടയാം; പുറപ്പെടും മുമ്പ് നിലവിലെ സ്ഥിതി അന്വേഷിക്കുക.' : 'As reported up to December 2026. Ghat roads can close at short notice in the monsoon, so check the current status before you set out.'}</p>
+    <div class="acts"><button id="ghProf">${GML ? 'കയറ്റത്തിന്റെ രേഖാചിത്രം' : 'Climb profile'}</button><button id="ghMap">${GML ? 'ഗൂഗിൾ മാപ്പിൽ തുറക്കുക' : 'Open in Google Maps'}</button></div></div>`;
   const nat = o.place && (window.WG_ML_ON && WG_ML.names[o.place.n] ? [[o.place.n, 'en']] : NATIVE[o.place.n]), lead = leadFact(o, st, wet), hero = heroPhoto(o.place);
   const third = wet || isRegion ? null : st.shore ? ['Coast', 'sea within 2 km'] : st.sea !== null && st.sea <= 100 && !(side && side.k === 'east') ? [fmt(st.sea) + ' km', 'to the Arabian Sea'] : o.place && o.place.h ? [fmt(Math.max(0, st.e)) + ' m', 'on this model'] : null;
   const st3 = wet || isRegion ? '' : `<div class="st3"><div><b>${fmt(st.relief)} m</b><span>local relief</span></div><div><b>${Math.round(st.steep)}°</b><span>steepest slope</span></div>${third ? `<div><b>${third[0]}</b><span>${third[1]}</span></div>` : '<div></div>'}</div>`;
@@ -941,7 +951,7 @@ function openCard(o, refresh) {
   const tab = panes.some(x => x[0] === cardTab) ? cardTab : panes[0] ? panes[0][0] : '';
   $('card').innerHTML = `<div class="top"><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="face">${hero}<div class="hd"><div class="kind">${kind}</div><h3${o.place ? '' : ' class="coord"'}>${esc(title)}</h3>${nat ? `<div class="nat">${nat.map(([v, l]) => `<span lang="${l}">${esc(v)}</span>`).join(' · ')}</div>` : ''}</div>
-    ${lead ? `<div class="lead"><b>${esc(lead[0])}</b><span>${lead[1]}</span></div>` : ''}${note}${st3}
+    ${lead ? `<div class="lead"><b>${esc(lead[0])}</b><span>${lead[1]}</span></div>` : ''}${note}${ghat}${st3}
     <div class="acts"><button id="cardTrip" class="addTrip" aria-pressed="false">Add to trip</button>${o.place ? '<button id="cardLink">Copy link</button>' : ''}</div></div>
     ${panes.length > 1 ? `<div class="ctabs" role="tablist">${panes.map(x => `<button role="tab" data-ct="${x[0]}" aria-selected="${x[0] === tab}">${x[1]}</button>`).join('')}</div>` : '<div style="height:16px"></div>'}
     ${panes.map(x => `<div class="cp" data-cp="${x[0]}" role="tabpanel"${x[0] === tab ? '' : ' hidden'}>${x[2]}</div>`).join('')}`;
@@ -954,6 +964,7 @@ function openCard(o, refresh) {
     ct.querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b)); cardEl.querySelectorAll('.cp').forEach(p => p.hidden = p.dataset.cp !== cardTab);
     if (cardTab === 'terrain') sectionSvg(lat, lon); if (narrow.matches && cardSheet.cur === 0) cardSheet.snap(1); };
   const cl = $('cardLink'); if (cl) cl.onclick = () => { const u = location.href.split('#')[0] + '#' + slug(o.place.n); const ok = () => tripToast('Link copied'); try { navigator.clipboard.writeText(u).then(ok, () => tripToast(u)); } catch (e) { tripToast(u); } };
+  if (gh) { $('ghProf').onclick = () => ghatProfile(gh); $('ghMap').onclick = () => { const L = gh.line, P = [0, 0.33, 0.66, 1].map(f => L[Math.round(f * (L.length - 1))]).map(q => ({ lat: q[1], lon: q[0] })); open(gmaps(P), '_blank', 'noopener'); }; }
   $('cardX').onclick = closeCard;
   $('cardTrip').onclick = () => { tripToggle(o.place ? { n: o.place.n, lat: o.place.lat, lon: o.place.lon } : { lat: o.lat, lon: o.lon }); }; tripCardBtn();
   fillPhotos(o.place);
@@ -1233,7 +1244,7 @@ document.querySelector('.tabs').addEventListener('keydown', e => {   // arrow ke
   const j = e.key === 'ArrowRight' ? (i + 1) % bs.length : e.key === 'ArrowLeft' ? (i + bs.length - 1) % bs.length : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
   if (j < 0) return; e.preventDefault(); bs[j].focus(); bs[j].click();
 });
-const LO = ['peak', 'hill', 'falls', 'pass', 'heritage', 'dam', 'spot', 'river', 'region', 'city'], openCats = new Set();
+const LO = ['peak', 'hill', 'falls', 'ghat', 'pass', 'heritage', 'dam', 'spot', 'river', 'region', 'city'], openCats = new Set();
 function renderList() {
   const q = $('q').value.trim().toLowerCase(), L = $('list');
   const dot = p => CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c;
@@ -1607,6 +1618,28 @@ function tripLines() {
   });
 }
 setInterval(() => { if (!T.res) return; const d = camera.position.distanceTo(controls.target); if (d / tripW > 1.35 || tripW / d > 1.35) tripLines(); }, 300);
+// ---- ghat roads: lines on the terrain, redrawn when the zoom, the layer switch or the selected road changes
+let ghatMeshes = [], ghatKey = '';
+function ghatLines() {
+  const on = S.cats.has('ghat') && CHURAM.length, d = camera.position.distanceTo(controls.target), sel = lastCard && lastCard.place && lastCard.place.ch && cardOpen() ? lastCard.place.n : '';
+  const key = on ? Math.round(Math.log(d) / Math.log(1.3)) + '|' + sel + '|' + chunks.size : ''; if (key === ghatKey) return; ghatKey = key;
+  ghatMeshes.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); ghatMeshes = []; invalidate(); if (!on) return;
+  const w = Math.min(0.02, Math.max(0.0007, d * 0.0015));
+  CHURAM.forEach(c => { const s = c.n === sel, m = new THREE.Mesh(ribbon(c.line, s ? w * 1.7 : w), drapeLines(new THREE.MeshBasicMaterial({ color: s ? 0xffffff : 0xff9d2e, depthTest: false, transparent: true, opacity: s ? 1 : 0.9, side: THREE.DoubleSide })));
+    m.renderOrder = s ? 4 : 3; m.frustumCulled = false; scene.add(m); ghatMeshes.push(m); });
+}
+if (CHURAM.length) setInterval(ghatLines, 350);
+function ghatProfile(c) {
+  const line = c.line, cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + km({ lat: line[i - 1][1], lon: line[i - 1][0] }, { lat: line[i][1], lon: line[i][0] }));
+  const sc = c.km / Math.max(0.001, cum[cum.length - 1]), N = 300, pts = [];
+  for (let s = 0, j = 0; s <= N; s++) {
+    const t = cum[cum.length - 1] * s / N; while (j < cum.length - 2 && cum[j + 1] < t) j++;
+    const f = cum[j + 1] > cum[j] ? (t - cum[j]) / (cum[j + 1] - cum[j]) : 0, lon = line[j][0] + (line[j + 1][0] - line[j][0]) * f, lat = line[j][1] + (line[j + 1][1] - line[j][1]) * f;
+    const u = s / N * (c.el.length - 1), u0 = Math.floor(u), e = c.el[u0] + ((c.el[Math.min(c.el.length - 1, u0 + 1)] - c.el[u0]) * (u - u0));
+    pts.push({ lat, lon, d: t * sc, e, e0: e });   // heights stored with the road (SRTM 30 m), so the figures do not depend on which map tiles have loaded
+  }
+  clearProfile(); closeCard(); prof.pts = pts; prof.total = c.km; prof.la = gtx(c, 'foot'); prof.lb = gtx(c, 'top'); $('prof').hidden = false; drawChart();
+}
 function tripPinsDraw() {
   invalidate();
   tripPins.forEach(p => { p.el.remove(); pins.splice(pins.indexOf(p), 1); }); tripPins = [];
