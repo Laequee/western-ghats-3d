@@ -1192,7 +1192,18 @@ function endStory() {
 }
 let storyRaf = 0;
 $('storyBox').addEventListener('scroll', () => { cancelAnimationFrame(storyRaf); storyRaf = requestAnimationFrame(storyScroll); }, { passive: true });
-$('storyBtn').onclick = () => $('storyBox').hidden ? startStory() : endStory();
+// The Story button plays the origin film (origin/index.html) over the map; the film can hand over to the guided flight.
+function closeFilm(tour) { const v = $('film'); if (v && !v.hidden) { v.hidden = true; try { v.lastChild.contentWindow.postMessage({ wgFilm: 'pause' }, '*'); } catch (e) { } } if (tour) startStory(); else invalidate(400); }
+function openFilm() {   // the film page loads once and is kept, so opening it again is instant
+  closeCard(); let v = $('film');
+  if (v) { v.hidden = false; try { v.lastChild.contentWindow.postMessage({ wgFilm: 'restart' }, '*'); v.lastChild.focus(); } catch (e) { } return; }
+  v = document.createElement('div'); v.id = 'film'; v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#05080f';
+  v.innerHTML = '<p style="position:absolute;inset:0;margin:auto;height:1.4em;text-align:center;color:#9aa7b4;font:500 14px var(--fb,sans-serif)">Loading the film\u2026</p>';
+  const f = document.createElement('iframe'); f.src = 'origin/index.html'; f.title = 'How the Western Ghats were made'; f.setAttribute('sandbox', 'allow-scripts'); f.allow = 'autoplay'; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+  v.appendChild(f); document.body.appendChild(v); f.onload = () => { try { f.focus(); } catch (e) { } };
+}
+addEventListener('message', e => { const v = $('film'); if (!v || e.source !== v.lastChild.contentWindow || !e.data || !e.data.wgFilm) return; closeFilm(e.data.wgFilm === 'tour'); });
+$('storyBtn').onclick = () => $('storyBox').hidden ? openFilm() : endStory();
 if (!STORY.length) $('storyBtn').hidden = true;   // story data failed to load
 $('storyEnd').onclick = () => { endStory(); flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapter(+b.dataset.i); };

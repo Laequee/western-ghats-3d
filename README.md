@@ -29,6 +29,7 @@ An interactive 3D terrain atlas of peninsular India: the Western Ghats, the Decc
   - which side of the Ghats crest the point drains to
 
   Tap empty terrain to get the same card for any spot.
+- **Watch how it was made.** The Story button plays a 2.5 minute animated film: India and Madagascar as one land, the tear, the hot spot and its lava, and sixty million years of rain. It is also a page of its own at `origin/`. From its last card you can take the guided flight below.
 - **Read the story.** Scroll through 14 chapters. The camera is scrubbed by your scroll position: it holds still while you read, then glides to the next view as the next chapter comes in, with the sea level blending between chapters too. The tour runs along the range from the Satpura to Kanyakumari and across to the Eastern Ghats, switching layers to make each point (slope on the Sahyadri scarp, a 100 m sea-level rise on the Konkan, contours on the Nilgiris).
 - **Explore freely:**
   - Zoom towards the cursor: the point under it stays put, with mouse wheels, trackpads and pinch each tuned separately; double-click to fly in.
@@ -129,6 +130,8 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 - State lines are Natural Earth's 1:10m boundaries, for orientation only.
 
 ## Data and credits
+
+- Continent positions in the film: [GPlates Web Service](https://gws.gplates.org/), plate model of Müller et al. 2019. The cut-away blocks are diagrams, not to scale.
 
 - **Elevation:** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (Mapzen / Tilezen). Sources include SRTM (NASA, USGS), GMTED2010 and ETOPO1; see [the full attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Satellite imagery:** [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), CC BY 4.0. The 2016 mosaic is used because later years carry a non-commercial licence.

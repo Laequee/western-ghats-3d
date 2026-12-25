@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>How the Western Ghats were made: a short animated film</title>
+<meta name="description" content="A two and a half minute animated film: how India tore away from Madagascar, crossed a hot spot, and was carved by rain into the Western Ghats.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=Hanken+Grotesk:wght@400..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<style>
+:root{--fd:Newsreader,Georgia,serif;--fb:"Hanken Grotesk",system-ui,sans-serif;--fm:"Geist Mono",ui-monospace,monospace;--acc:#ff7a4d;--ink:#f1ece0;--mute:#9aa7b4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05080f;color:var(--ink);font:16px/1.5 var(--fb);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#gl,#ov{pointer-events:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(0,0,0,.62) 100%)}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 18px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#brand{font:500 12px/1.4 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+#clock{text-align:right}
+#clock b{display:block;font:500 clamp(34px,7vw,64px)/1 var(--fd);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#clock span{font:500 11px/1.4 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+#tb{position:relative;width:min(210px,46vw);height:16px;margin:8px 0 0 auto}#tb:before{content:'';position:absolute;left:0;right:0;top:7px;height:2px;background:rgba(255,255,255,.25)}#tb u{position:absolute;left:0;top:7px;height:2px;background:var(--acc)}#tb s{position:absolute;top:3px;width:2px;height:10px;background:rgba(255,255,255,.6)}#tb b{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+#tbl{display:flex;justify-content:space-between;width:min(210px,46vw);margin-left:auto;font:500 9.5px var(--fm);letter-spacing:.08em;color:var(--mute)}
+#clock i{display:block;font:500 12px/1.4 var(--fm);font-style:normal;color:var(--acc);min-height:17px;margin-top:4px}
+#bot{position:fixed;left:0;right:0;bottom:0;padding:60px 18px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,8,15,.86) 38%)}
+#cap{max-width:780px;margin:0 auto 14px;min-height:5.2em;display:flex;flex-direction:column;justify-content:flex-end}
+#cap h2{font:500 12px/1.4 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:0 0 6px}
+#cap p{font:400 clamp(19px,2.6vw,27px)/1.32 var(--fd);margin:0;text-wrap:balance}
+#cap.sw h2,#cap.sw p{animation:up .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+#ctl{max-width:780px;margin:0 auto;display:flex;align-items:center;gap:12px}
+button{font:600 14px var(--fb);color:var(--ink);background:rgba(255,255,255,.12);border:0;border-radius:99px;min-height:40px;padding:0 16px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.2)}
+#play{width:44px;padding:0;background:var(--acc);color:#1a0d07;font-size:15px}
+#bar{flex:1;position:relative;height:40px;cursor:pointer;touch-action:none}
+#bar i{position:absolute;left:0;right:0;top:19px;height:3px;border-radius:2px;background:rgba(255,255,255,.2)}
+#bar u{position:absolute;left:0;top:19px;height:3px;border-radius:2px;background:var(--acc)}
+#bar s{position:absolute;top:15px;width:3px;height:11px;margin-left:-1px;border-radius:2px;background:rgba(255,255,255,.55)}
+#end{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(5,8,15,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#end.on{display:flex;animation:up .7s both}
+#end div{max-width:640px;width:100%}
+#end h3{font:500 clamp(28px,5vw,44px)/1.08 var(--fd);margin:0 0 18px;text-wrap:balance}
+#end dl{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;margin:0 0 22px;align-items:baseline}
+#end dt{font:500 clamp(22px,3.4vw,32px)/1 var(--fd);color:var(--acc);white-space:nowrap}
+#end dd{margin:0;font-size:15.5px;color:#d5dbe2}
+#end p{font:400 12px/1.5 var(--fm);color:var(--mute);margin:16px 0 0}
+#end button{background:var(--acc);color:#1a0d07;margin:0 6px 8px 0}#end button.sec{background:rgba(255,255,255,.12);color:#fff}
+@media(max-width:600px){#cap{min-height:7.2em}#brand{max-width:120px}#ctl{gap:8px}#rs,#snd{padding:0 11px;font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><canvas id="gl"></canvas><canvas id="ov"></canvas><div id="vig"></div>
+<div id="top"><div id="brand">The making of<br>the Western Ghats</div><div id="clock"><b id="ma">0</b><span id="maL">million years ago</span><div id="tb"><u></u><s style="left:51.1%"></s><s style="left:63.3%"></s><s style="left:72.2%"></s><b></b></div><div id="tbl"><span>180</span><span>TODAY</span></div><i id="rd"></i></div></div>
+<div id="bot">
+  <div id="cap"><h2></h2><p></p></div>
+  <div id="ctl"><button id="play" aria-label="Play or pause">&#10074;&#10074;</button><div id="bar" role="slider" aria-label="Position in the film" tabindex="0"><i></i><u></u></div><button id="snd" aria-pressed="false">Sound off</button><button id="rs">Restart</button></div>
+</div>
+<div id="end"><div>
+  <h3>So how old is the wall?</h3>
+  <p style="font:400 19px/1.4 var(--fd);color:#e6e0d2;margin:-6px 0 18px">Its edge is 88 million years old. Its rock is far older, and its shape is still changing.</p>
+  <dl>
+    <dt>3.4 billion years</dt><dd>The oldest rock beneath its southern half.</dd>
+    <dt>88 million years</dt><dd>The tear from Madagascar that made the edge.</dd>
+    <dt>66 million years</dt><dd>The lava that built its northern half, in under a million years.</dd>
+    <dt>Today</dt><dd>Rain is still moving the cliff inland, up to 2.4 mm a year.</dd>
+  </dl>
+  <button id="toMap">Explore the 3D map</button> <button id="toTour" class="sec">Take the guided flight</button> <button id="again" class="sec">Watch again</button>
+  <p>Continent positions: GPlates, plate model of M&uuml;ller et al. 2019. Cut-away drawings are diagrams, not to scale.</p>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="origin_data.js"></script>
+<script>
+const D = window.ORIGIN, cv = document.getElementById('cv'), g = cv.getContext('2d'), $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = k => k * k * (3 - 2 * k), lerp = (a, b, k) => a + (b - a) * k, RAD = Math.PI / 180;
+// ---- film script: s = seconds on the film clock; ma = [from, to] million years ago; cut = cut-away drawing
+const SC = [
+  { s: 0, d: 8, ma: [0, 0], z: 1.9, h: 'Today', p: 'This is the Western Ghats: a wall 1,600 km long down the west side of India. Where did it come from? Run the clock backwards.' },
+  { s: 6, d: 5, rw: 1, ma: [0, 180], z: 0.95, h: 'Rewind', p: 'Back through the ice ages. Back past the dinosaurs. Back 180 million years.' },
+  { s: 11, d: 7, gond: 1, ma: [180, 135], z: 1.05, h: 'One southern continent', p: 'India is not in Asia. It is locked inside a southern supercontinent, Gondwana, with Madagascar fused to its western side.' },
+  { s: 19, d: 8, ma: [135, 96], z: 1.2, h: 'The supercontinent breaks', p: 'Gondwana comes apart piece by piece. India drifts free of Africa and Antarctica, but India and Madagascar are still one piece of land.' },
+  { s: 27, d: 11, ma: [96, 72], z: 3.1, cam: [39.5, -37.5], h: 'The tear', p: 'About 88 million years ago that land splits down the dotted line. Madagascar is left behind. The line of the tear is the line of the Western Ghats.', rift: 1 },
+  { s: 34, d: 7, ma: [72, 72], kr: [0, 0.24], h: 'Heat from below', p: 'Cut through the land along that line. Before the tear, a plume of heat rising in the mantle swells the crust into a broad dome.', cut: 'rift' },
+  { s: 34, d: 9, ma: [72, 72], kr: [0.24, 0.7], h: 'The crust tears', p: 'The stretched crust cracks along the top of the dome. The two halves pull apart and a new sea floods the gap.', cut: 'rift' },
+  { s: 34, d: 9, ma: [72, 72], kr: [0.7, 1], h: 'The wall is born', p: 'India\u2019s broken edge stays lifted: a cliff about a kilometre high facing the new sea, with the land behind it tilted east. This is the first Western Ghats.', cut: 'rift' },
+  { s: 46, d: 10, ma: [72, 67], z: 1.2, cam: [64, -24], h: 'India runs north', p: 'Free at last, India races north at up to 20 cm a year. Most plates move about as fast as fingernails grow. India went four to five times faster.', rd: 'India 20 cm a year · most plates about 4' },
+  { s: 54, d: 8, ma: [67, 65.6], z: 1.9, h: 'Fire from below', p: 'Then India drifts over a hot spot: a place where hot rock rises from deep inside the Earth. It is still active today, under R\u00e9union island.', lava: 1 },
+  { s: 60, d: 8, ma: [65.6, 65.6], kr: [0, 0.2], h: 'Where the lava came from', p: 'Cut through India again. Far below, a column of hot rock, a plume, rises through the mantle. It stays in one place while India drifts over it.', cut: 'lava' },
+  { s: 60, d: 8, ma: [65.6, 65.6], kr: [0.2, 0.36], h: 'Up through the cracks', p: 'Under India the top of the plume melts. The molten rock forces its way up through long cracks in the crust and pours out at the surface.', cut: 'lava' },
+  { s: 60, d: 12, ma: [65.6, 65.6], kr: [0.36, 1], h: 'A mountain of lava', p: 'Lava pours out flow upon flow, most of it in under a million years, and buries the north-west more than a kilometre deep. Each flow becomes a step in the cliff.', cut: 'lava' },
+  { s: 72, d: 8, ma: [65.6, 57], z: 1.8, h: 'The second tear', p: 'About 63 million years ago the Seychelles break away as well. The western edge of India is now exactly the coast we know.', sey: 1 },
+  { s: 78, d: 11, ma: [57, 0], z: 1.15, cam: [80, 6], h: 'Collision', p: 'India runs on until it strikes Asia about 50 million years ago. That collision raises the Himalaya. The Ghats did not need it: they were already standing.', him: 1 },
+  { s: 88, d: 10, ma: [0, 0], kr: [0, 0.57], h: 'Sixty million years of rain', p: 'Rain has been cutting the rim back ever since, up to 2.4 mm a year. Valleys bite into the wall and carve it into peaks, leaving a low coast at its foot.', cut: 'erode' },
+  { s: 88, d: 9, ma: [0, 0], kr: [0.57, 1], h: 'Rivers that turn away', p: 'The block still tilts east. So its great rivers rise within sight of the Arabian Sea, then run the other way, right across India.', cut: 'erode' },
+  { s: 101, d: 7, ma: [0, 0], z: 1.9, h: 'Today', p: 'A torn edge, lifted, buried in lava, and carved by rain. That is the Western Ghats.' }
+];
+{ let t = 0; for (const c of SC) { c.s = t; t += c.d; } } window.__sc = SC;
+const DUR = SC[SC.length - 1].s + SC[SC.length - 1].d;
+SC.forEach(c => { const m = document.createElement('s'); m.style.left = (c.s / DUR * 100) + '%'; $('bar').appendChild(m); });
+
+// ---- data: every coastline vertex at each time step
+const T = D.T, NP = D.F[0].length / 2, off = []; { let o = 0; for (const [, n] of D.polys) { off.push(o); o += n; } }
+const iG = NP - D.ng - D.nd - 1, iD = iG + D.ng, iS = NP - 1;
+const P = new Float32Array(NP * 2), OK = new Uint8Array(NP);
+// A coastline piece can straddle two plates in the model, which would smear it across the globe when the clock runs back.
+// So at every time step, drop the vertices that have wandered away from the rest of their piece.
+{ const med = a => { a.sort((x, y) => x - y); return a[a.length >> 1]; }, F0 = D.F[D.F.length - 1];
+  const spread = (F, o, n) => { const xs = [], ys = []; for (let i = o; i < o + n; i++) if (F[2 * i] < 5000) { xs.push(F[2 * i]); ys.push(F[2 * i + 1]); } if (!xs.length) return null; const span = Math.max(...xs) - Math.min(...xs); if (span > 1800) for (let i = 0; i < xs.length; i++) if (xs[i] < 0) xs[i] += 3600; return [med(xs.slice()), med(ys.slice())]; };
+  const dist = (x, y, m) => { let dx = Math.abs(x - m[0]) % 3600; if (dx > 1800) dx = 3600 - dx; return Math.hypot(dx * Math.cos(m[1] / 10 * Math.PI / 180), y - m[1]); };
+  D.polys.forEach(([tag, n], k) => { const o = off[k], m0 = spread(F0, o, n); let r0 = 0; for (let i = o; i < o + n; i++) r0 = Math.max(r0, dist(F0[2 * i], F0[2 * i + 1], m0));
+    if (tag === 'india') for (const F of D.F) if (F !== F0) for (let i = o; i < o + n; i++) if (F0[2 * i + 1] > 280 || (F0[2 * i] > 885 && F0[2 * i + 1] > 215)) F[2 * i] = F[2 * i + 1] = 10000;   // the far north of the plate was later crushed into the Himalaya; the model stretches it
+    for (const F of D.F) { if (F === F0) continue; const m = spread(F, o, n); if (!m) continue; for (let i = o; i < o + n; i++) if (F[2 * i] < 5000 && dist(F[2 * i], F[2 * i + 1], m) > r0 * 1.25 + 30) F[2 * i] = F[2 * i + 1] = 10000; } }); }
+function setTime(ma) {   // positions of all vertices at a time, blended between the two nearest steps
+  let i = 0; while (i < T.length - 2 && T[i + 1] > ma) i++; const k = clamp((T[i] - ma) / (T[i] - T[i + 1])), A = D.F[i], B = D.F[i + 1];
+  for (let n = 0; n < NP; n++) { let ax = A[2 * n], ay = A[2 * n + 1], bx = B[2 * n], by = B[2 * n + 1];
+    if (ax > 5000 || bx > 5000) { if (ax > 5000 && bx > 5000) { OK[n] = 0; continue; } if (ax > 5000) { ax = bx; ay = by; } else { bx = ax; by = ay; } }
+    if (bx - ax > 1800) bx -= 3600; else if (ax - bx > 1800) bx += 3600;
+    P[2 * n] = (ax + (bx - ax) * k) / 10; P[2 * n + 1] = (ay + (by - ay) * k) / 10; OK[n] = 1; }
+}
+// ---- globe (orthographic)
+let W = 0, H = 0, dpr = 1, cx, cy, R, lon0 = 70, lat0 = 5;
+function proj(lon, lat) { const l = (lon - lon0) * RAD, p = lat * RAD, p0 = lat0 * RAD, cc = Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l);
+  let x = Math.cos(p) * Math.sin(l), y = Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l);
+  if (cc < 0) { const m = Math.hypot(x, y) || 1e-6; x /= m; y /= m; }   // behind the globe: push to the rim so shapes close cleanly
+  return [cx + R * x, cy - R * y, cc]; }
+function ring(o, n) { let vis = false, first = true; g.beginPath(); for (let i = o; i < o + n; i++) { if (!OK[i]) continue; const q = proj(P[2 * i], P[2 * i + 1]); if (q[2] > 0) vis = true; first ? g.moveTo(q[0], q[1]) : g.lineTo(q[0], q[1]); first = false; } g.closePath(); return vis; }
+function line(i0, n, close) { g.beginPath(); let pen = false; for (let i = i0; i < i0 + n; i++) { const q = proj(P[2 * i], P[2 * i + 1]); if (q[2] <= 0.02) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; } if (close) g.closePath(); }
+function label(txt, lon, lat, a, dx = 0, dy = 0, it, fsz = 14) { const q = proj(lon, lat); if (q[2] < 0.15 || a <= 0) return; g.globalAlpha = a; g.font = `${it ? 'italic ' : ''}500 ${fsz}px Newsreader,Georgia,serif`; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.fillText(txt, q[0] + dx, q[1] + dy); g.shadowBlur = 0; g.globalAlpha = 1; }
+function centroid(o, n) { let x = 0, y = 0, c = 0; for (let i = o; i < o + n; i++) if (OK[i]) { x += P[2 * i]; y += P[2 * i + 1]; c++; } return [x / c, y / c]; }
+const TR = D.F.map(F => { let x = 0, y = 0; for (let n = iG; n < iG + D.ng; n++) { x += F[2 * n]; y += F[2 * n + 1]; } return [x / D.ng / 10, y / D.ng / 10]; });   // India's path
+const parts = [];   // sparks and embers, in screen space
+function spawn(x, y, vx, vy, life, col, r) { if (parts.length < 500) parts.push({ x, y, vx, vy, life, t: 0, col, r }); }
+function drawParts(dt) { g.globalCompositeOperation = 'lighter'; for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; if (p.t > p.life) { parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; const a = 1 - p.t / p.life; g.globalAlpha = a; g.fillStyle = p.col; g.beginPath(); g.arc(p.x, p.y, p.r * (0.4 + a), 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+function globe(ma, c, fx, dt, now) {
+  const halo = g.createRadialGradient(cx, cy, R * 0.97, cx, cy, R * 1.2); halo.addColorStop(0, 'rgba(110,175,255,.42)'); halo.addColorStop(1, 'rgba(110,175,255,0)'); g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.2, 0, 7); g.fill();
+  const og = g.createRadialGradient(cx - R * 0.4, cy - R * 0.45, R * 0.05, cx, cy, R * 1.05); og.addColorStop(0, '#2c6f93'); og.addColorStop(0.55, '#123d5e'); og.addColorStop(1, '#06182b');
+  g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fillStyle = og; g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip();
+  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
+  for (let la = -60; la <= 60; la += 30) { g.beginPath(); let pen = false; for (let lo = -180; lo <= 180; lo += 6) { const q = proj(lo, la); if (q[2] <= 0) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; } g.stroke(); }
+  for (let lo = -180; lo < 180; lo += 30) { g.beginPath(); let pen = false; for (let la = -80; la <= 80; la += 5) { const q = proj(lo, la); if (q[2] <= 0) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; } g.stroke(); }
+  let ind, mad; const land = []; D.polys.forEach(([tag, n], k) => { const o = off[k]; if (tag === 'india') ind = [o, n]; else if (tag === 'mad') mad = [o, n]; else land.push([o, n, tag]); });
+  // continents cast a soft shadow on the sea, so they read as raised
+  g.save(); g.translate(R * 0.012, R * 0.02); g.fillStyle = 'rgba(0,8,20,.42)'; for (const [o, n] of land) if (ring(o, n)) g.fill(); if (mad && ring(...mad)) g.fill(); if (ind && ring(...ind)) g.fill(); g.restore();
+  const lg = g.createLinearGradient(cx - R, cy - R, cx + R, cy + R); lg.addColorStop(0, '#a3b08e'); lg.addColorStop(0.5, '#76876f'); lg.addColorStop(1, '#4c5b50');
+  g.lineWidth = 0.9; g.lineJoin = 'round';
+  for (const [o, n, tag] of land) if (ring(o, n)) { g.fillStyle = tag === 'lanka' ? '#d9a65c' : lg; g.fill(); g.strokeStyle = 'rgba(235,245,225,.11)'; g.stroke(); }
+  const fuse = clamp((ma - 90) / 4), ga = g.globalAlpha; let ig = null, hull = null;
+  if (ind) { const m = proj(...centroid(...ind)); ig = g.createRadialGradient(m[0] - R * 0.05, m[1] - R * 0.08, 0, m[0], m[1], R * 0.5); ig.addColorStop(0, '#ffd98a'); ig.addColorStop(1, '#d8893a'); }
+  if (mad && ind && ma > 70) { const pts = []; for (let i = mad[0]; i < mad[0] + mad[1]; i++) if (OK[i]) { const q = proj(P[2 * i], P[2 * i + 1]); if (q[2] > 0) pts.push(q); } for (let i = iG; i < iG + D.ng; i++) { const q = proj(P[2 * i], P[2 * i + 1]); if (q[2] > 0) pts.push(q); }
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+    hull = lo.slice(0, -1).concat(up.slice(0, -1)); if (hull.length < 3) hull = null; }
+  const hp = () => { g.beginPath(); hull.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); };
+  if (hull && fuse < 1) { hp(); g.fillStyle = `rgba(120,205,255,${0.4 * (1 - fuse) * clamp((ma - 70) / 8)})`; g.fill(); }   // the young sea that opens in the tear
+  if (hull && fuse > 0) { g.globalAlpha = ga * fuse; hp(); g.fillStyle = ig; g.fill(); g.globalAlpha = ga; }   // before the tear the two are one piece of land
+  if (mad && ring(...mad)) { g.fillStyle = fx.rift ? '#63d1bd' : '#8fb8a4'; if (fx.rift && fuse < 0.5) { g.shadowColor = '#63d1bd'; g.shadowBlur = 16; } g.fill(); g.shadowBlur = 0;
+    if (fuse > 0 && ig) { g.globalAlpha = ga * fuse; g.fillStyle = ig; g.fill(); } g.globalAlpha = ga * (1 - fuse); g.strokeStyle = fx.rift ? 'rgba(255,170,110,.9)' : 'rgba(235,245,225,.4)'; g.stroke(); g.globalAlpha = ga; }
+  if (ind && ring(...ind)) { g.fillStyle = ig; g.shadowColor = 'rgba(255,190,90,.55)'; g.shadowBlur = 22; g.fill(); g.shadowBlur = 0; g.strokeStyle = `rgba(255,240,210,${lerp(0.6, 0.1, fuse)})`; g.stroke(); }
+  // the journey so far, as a dotted trail
+  { g.beginPath(); let pen = false; for (let i = 0; i < T.length; i++) { if (T[i] < ma) break; const q = proj(TR[i][0], TR[i][1]); if (q[2] <= 0.05) { pen = false; continue; } pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; }
+    if (pen && ma < 178) { const m = [0, 0]; for (let n = iG; n < iG + D.ng; n++) { m[0] += P[2 * n]; m[1] += P[2 * n + 1]; } const q = proj(m[0] / D.ng, m[1] / D.ng); g.lineTo(q[0], q[1]); }
+    g.setLineDash([2, 7]); g.lineCap = 'round'; g.strokeStyle = 'rgba(255,225,170,.75)'; g.lineWidth = 3; g.stroke(); g.setLineDash([]); }
+  if (fx.plume > 0) { const q = proj(55.5, -21.1); if (q[2] > 0) { if (R > 200) { g.font = `600 ${Math.max(11, Math.min(15, R * 0.03))}px "Hanken Grotesk",sans-serif`; g.textAlign = 'left'; g.fillStyle = `rgba(255,214,160,${fx.plume})`; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText('Hot spot', q[0] + R * 0.09, q[1] + R * 0.1); g.shadowBlur = 0; } const pr = R * (0.15 + 0.03 * Math.sin(now / 300)), gr = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], pr); gr.addColorStop(0, `rgba(255,150,60,${0.85 * fx.plume})`); gr.addColorStop(0.4, `rgba(255,80,20,${0.4 * fx.plume})`); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(q[0], q[1], pr, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; } }
+  if (fx.lava > 0) { line(iD, D.nd, true); const m = proj(P[2 * iD + 12], P[2 * iD + 13]), lv = g.createRadialGradient(m[0], m[1], 0, m[0], m[1], R * 0.22); lv.addColorStop(0, `rgba(255,220,120,${fx.lava})`); lv.addColorStop(0.5, `rgba(255,90,20,${0.9 * fx.lava})`); lv.addColorStop(1, `rgba(150,20,0,${0.75 * fx.lava})`);
+    g.fillStyle = lv; g.shadowColor = '#ff5a1a'; g.shadowBlur = 40 * fx.lava; g.fill(); g.shadowBlur = 0;
+    for (let k = 0; k < 3; k++) { const j = iD + (Math.random() * D.nd | 0), q = proj(P[2 * j], P[2 * j + 1]), t = Math.random(); spawn(lerp(q[0], m[0], t), lerp(q[1], m[1], t), (Math.random() - 0.5) * 30, -20 - Math.random() * 50, 0.8 + Math.random(), Math.random() < 0.5 ? '#ffb347' : '#ff5a1a', 1.2 + Math.random() * 1.8); } }
+  else if (ma < 65.6) { line(iD, D.nd, true); g.fillStyle = 'rgba(96,52,40,.6)'; g.fill(); }
+  // the line of the Ghats, carried on India the whole way
+  if (fx.rift && fx.rk < 0.25) { line(iG, D.ng); g.setLineDash([R * 0.012, R * 0.02]); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); const m = (D.ng - 1) * fx.rk / 0.25; g.beginPath(); for (let j = 0; j <= Math.floor(m); j++) { const q = proj(P[2 * (iG + j)], P[2 * (iG + j) + 1]); j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); } if (m < D.ng - 1) { const j = iG + Math.floor(m), f = m % 1, q = proj(lerp(P[2 * j], P[2 * j + 2], f), lerp(P[2 * j + 1], P[2 * j + 3], f)); g.lineTo(q[0], q[1]); for (let k = 0; k < 4; k++) spawn(q[0], q[1], (Math.random() - 0.5) * 120, (Math.random() - 0.5) * 120, 0.4 + Math.random() * 0.5, '#ffd9a0', 1.5); } } else line(iG, D.ng);
+  g.lineCap = 'round'; g.lineJoin = 'round'; if (ma > 90 && !fx.rift) g.setLineDash([R * 0.012, R * 0.02]); const flick = fx.rift ? 0.75 + 0.25 * Math.sin(now / 60) * Math.sin(now / 37) : 1;
+  g.strokeStyle = fx.rift ? '#ff6a3d' : 'rgba(255,255,255,.95)'; g.shadowColor = fx.rift ? '#ff4a1c' : '#ffe2b0'; g.shadowBlur = (14 + 16 * fx.pulse) * flick; g.lineWidth = Math.max(2.5, R * 0.011) * (1 + 0.45 * fx.pulse); g.stroke();
+  if (fx.rift) { g.strokeStyle = '#fff3d6'; g.lineWidth = Math.max(1, R * 0.004); g.stroke(); g.shadowBlur = 0; const m = ind ? proj(...centroid(...ind)) : [cx, cy];
+    for (let k = 0; k < 2; k++) { const j = iG + (Math.random() * D.ng | 0), q = proj(P[2 * j], P[2 * j + 1]), dx = q[0] - m[0], dy = q[1] - m[1], l = Math.hypot(dx, dy) || 1; spawn(q[0], q[1], dx / l * (20 + Math.random() * 50) + (Math.random() - 0.5) * 30, dy / l * (20 + Math.random() * 50) + (Math.random() - 0.5) * 30, 0.5 + Math.random() * 0.7, Math.random() < 0.5 ? '#ffd9a0' : '#ff6a3d', 1 + Math.random() * 1.6); } }
+  g.shadowBlur = 0; g.setLineDash([]);
+  if (fx.slice > 0) { const a = proj(P[2 * (iG + 4)] - 7, P[2 * (iG + 4) + 1] - 1), b = proj(P[2 * (iG + 4)] + 13, P[2 * (iG + 4) + 1] + 2); g.globalAlpha *= fx.slice; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(lerp(a[0], b[0], fx.slice), lerp(a[1], b[1], fx.slice)); g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, R * 0.012); g.shadowColor = '#fff'; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0; g.font = `600 ${Math.max(10, R * 0.05)}px "Hanken Grotesk",sans-serif`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.textAlign = 'right'; if (R > 160) g.fillText('slice here', a[0] - 8, a[1] + 4); g.globalAlpha /= fx.slice; }
+  if (fx.him > 0 && ind) { let hx = 0, hy = 0, hn = 0; g.beginPath(); let pen = false; const F0 = D.F[D.F.length - 1];
+    for (let i = ind[0]; i < ind[0] + ind[1]; i++) { if (F0[2 * i + 1] < 250 || F0[2 * i + 1] > 280 || F0[2 * i] > 885 || !OK[i]) { pen = false; continue; } const q = proj(P[2 * i], P[2 * i + 1]); hx += q[0]; hy += q[1]; hn++; pen ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); pen = true; }
+    g.strokeStyle = `rgba(255,255,255,${fx.him})`; g.shadowColor = '#fff'; g.shadowBlur = 24 * fx.him; g.lineWidth = Math.max(3, R * 0.015); g.stroke(); g.shadowBlur = 0;
+    if (hn && ma > 30 && ma < 54) { hx /= hn; hy /= hn; for (let k = 0; k < 3; k++) { const ph = ((54 - ma) / 9 + k / 3) % 1; g.beginPath(); g.arc(hx, hy, R * (0.04 + 0.3 * ph), 0, 7); g.strokeStyle = `rgba(255,255,255,${0.5 * (1 - ph) * fx.him})`; g.lineWidth = 2; g.stroke(); } } }
+  if (ma > 60 && OK[iS]) { const q = proj(P[2 * iS], P[2 * iS + 1]); if (q[2] > 0) { g.beginPath(); g.arc(q[0], q[1], Math.max(3, R * 0.012), 0, 7); g.fillStyle = fx.sey ? '#63d1bd' : '#8fb8a4'; if (fx.sey) { g.shadowColor = '#63d1bd'; g.shadowBlur = 14; } g.fill(); g.shadowBlur = 0; } }
+  drawParts(dt);
+  // day side to night side, and a soft glint on the sea
+  const sh = g.createRadialGradient(cx - R * 0.45, cy - R * 0.5, R * 0.1, cx - R * 0.2, cy - R * 0.2, R * 1.45); sh.addColorStop(0, 'rgba(255,255,255,.13)'); sh.addColorStop(0.4, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,2,14,.72)'); g.fillStyle = sh; g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+  const fsz = Math.max(12, Math.min(22, R * 0.045));
+  if (ind) { const m = centroid(...ind); label('India', m[0] + 3, m[1] + 1, 1, 0, 0, 0, fsz); }
+  if (mad) { const m = centroid(...mad); label('Madagascar', m[0], m[1], clamp((135 - ma) / 10), 0, fsz * 2.2, 0, fsz); }
+  if (fx.sey && OK[iS]) label('Seychelles', P[2 * iS], P[2 * iS + 1], fx.sey, 0, -fsz, 0, fsz);
+  if (fx.him > 0) label('Himalaya', 84, 30, fx.him, 0, -fsz * 1.2, 0, fsz);
+  if (fx.gond > 0) { g.globalAlpha = fx.gond; g.font = `italic 500 ${fsz * 1.7}px Newsreader,Georgia,serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.92)'; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.fillText('G o n d w a n a', cx - R * 0.28, cy - R * 0.5); g.shadowBlur = 0; g.globalAlpha = 1; }
+  if (ma > 100) { label('Africa', 22 + (ma - 100) * 0.02, -8, clamp((ma - 100) / 20), 0, 0, 1, fsz); label('Antarctica', 60, -72, clamp((ma - 110) / 20), 0, 0, 1, fsz); }
+  if (ma < 30) label('Asia', 95, 45, clamp((30 - ma) / 20), 0, 0, 1, fsz);
+  g.restore();
+  g.beginPath(); g.arc(cx, cy, R, 0, 7); g.strokeStyle = 'rgba(150,200,255,.5)'; g.lineWidth = 1.5; g.stroke();
+}
+// ---- cut-away drawings: a slice through the land, looking north (west is left)
+function cut(kind, k, a) {
+  if (a <= 0) return; g.save(); g.globalAlpha = a;
+  const portrait = H > W, w = Math.min(W * 0.94, 980), h = Math.min(H * (portrait ? 0.3 : 0.4), w * 0.46), x0 = (W - w) / 2, yb = H * (portrait ? 0.6 : 0.66), X = x => x0 + x * w, Y = y => yb - y * h;
+  const gap = kind === 'rift' ? ease(clamp(k / 0.7)) : 1, up = kind === 'rift' ? ease(clamp((k - 0.25) / 0.7)) : 1, N = 9, L = kind === 'lava' ? clamp(k / 0.85) * N : kind === 'erode' ? N : 0, ret = kind === 'erode' ? ease(clamp((k - 0.1) / 0.7)) : 0;
+  const xe = 0.4, xs = xe + ret * 0.17, sea = 0.2, base = x => 0.3 + up * 0.26 * Math.exp(-(x - xe) / 0.42), lt = x => 0.2 * Math.exp(-(x - xe) / 0.7), top = x => base(x) + (L / N) * lt(x);
+  g.fillStyle = '#0c1420'; g.fillRect(x0, Y(0.92), w, Y(-0.06) - Y(0.92)); g.save(); g.beginPath(); g.rect(x0, Y(0.92), w, Y(-0.06) - Y(0.92)); g.clip();
+  const sky = g.createLinearGradient(0, Y(0.92), 0, Y(0.2)); sky.addColorStop(0, '#101c2c'); sky.addColorStop(1, '#27405a'); g.fillStyle = sky; g.fillRect(x0, Y(0.92), w, Y(0.2) - Y(0.92));
+  g.fillStyle = '#1b5f8a'; g.globalAlpha = a * gap; g.fillRect(x0, Y(sea), w, Y(-0.06) - Y(sea)); g.globalAlpha = a;   // the new sea
+  g.fillStyle = '#3a2a22'; g.fillRect(x0, Y(0.05), w, Y(-0.06) - Y(0.05));   // deep rock
+  const mx = -gap * 0.55;   // Madagascar's half slides away to the west
+  g.beginPath(); g.moveTo(X(mx - 0.2), Y(0.05)); g.lineTo(X(mx - 0.2), Y(0.3)); for (let x = 0; x <= xe; x += 0.01) g.lineTo(X(mx + x), Y(0.3 + up * 0.1 * Math.exp(-(xe - x) / 0.3))); g.lineTo(X(mx + xe - 0.03 * gap), Y(0.05)); g.closePath(); g.fillStyle = '#6f8f80'; g.fill();
+  // India's half: coastal lowland (after the cliff has retreated), then the rim and the long slope east
+  g.beginPath(); g.moveTo(X(xe + 0.03 * gap), Y(0.05)); g.lineTo(X(xe), Y(ret ? 0.235 : base(xe)));
+  if (ret) { g.lineTo(X(xs - 0.012), Y(0.25)); }
+  for (let x = xs; x <= 1.001; x += 0.01) g.lineTo(X(x), Y(base(x))); g.lineTo(X(1), Y(0.05)); g.closePath(); g.fillStyle = '#b98a52'; g.fill();
+  for (let i = 0; i < Math.ceil(L); i++) { const f0 = i / N, f1 = Math.min(L, i + 1) / N, hot = i === Math.ceil(L) - 1 && kind === 'lava' && L < N;   // lava flows, one on another
+    g.beginPath(); for (let x = xs; x <= 1.001; x += 0.01) { const px = X(x), py = Y(base(x) + f0 * lt(x)); x === xs ? g.moveTo(px, py) : g.lineTo(px, py); } for (let x = 1; x >= xs - 0.001; x -= 0.01) g.lineTo(X(x), Y(base(x) + f1 * lt(x))); g.closePath();
+    g.fillStyle = hot ? '#ff6a2a' : i % 2 ? '#5b4038' : '#6c4b40'; if (hot) { g.shadowColor = '#ff5a1a'; g.shadowBlur = 18; } g.fill(); g.shadowBlur = 0; }
+  if (ret) { g.setLineDash([5, 5]); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(X(xe), Y(0.25)); g.lineTo(X(xe), Y(top(xe))); for (let x = xe; x <= xs; x += 0.01) g.lineTo(X(x), Y(top(x))); g.stroke(); g.setLineDash([]); }
+  if (kind === 'erode') { g.strokeStyle = 'rgba(170,210,255,.55)'; g.lineWidth = 1.2; const t = performance.now() / 1000;   // monsoon rain from the west, heaviest on the rim
+    for (let i = 0; i < 70; i++) { const u = (i * 0.6180339) % 1, x = xe - 0.12 + u * 0.5, den = Math.exp(-Math.abs(x - xs) / 0.1); if (((i * 7) % 10) / 10 > den + 0.15) continue; const ph = (t * 0.9 + i * 0.37) % 1, yt = 0.9 - ph * (0.9 - (x < xs ? 0.25 : top(x))); g.beginPath(); g.moveTo(X(x), Y(yt)); g.lineTo(X(x + 0.012), Y(yt - 0.05)); g.stroke(); }
+    const rk = clamp((k - 0.55) / 0.3); if (rk > 0) { g.strokeStyle = '#8fe3ff'; g.lineWidth = 2.5; g.beginPath(); for (let x = xs + 0.03; x <= xs + 0.03 + rk * (0.95 - xs); x += 0.01) { const px = X(x), py = Y(top(x)) - 2; x === xs + 0.03 ? g.moveTo(px, py) : g.lineTo(px, py); } g.stroke(); } }
+  g.restore(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1; g.strokeRect(x0, Y(0.92), w, Y(-0.06) - Y(0.92));
+  const fs = Math.max(11, Math.min(15, w * 0.019)), txt = (s, x, y, al = 1, anchor = 'center', col = '#fff') => { if (al <= 0) return; g.globalAlpha = a * clamp(al); g.font = `500 ${fs}px "Hanken Grotesk",system-ui,sans-serif`; g.textAlign = anchor; g.fillStyle = col; g.fillText(s, X(x), Y(y)); g.globalAlpha = a; };
+  txt('WEST', 0.015, 0.86, 1, 'left', '#9aa7b4'); txt('EAST', 0.985, 0.86, 1, 'right', '#9aa7b4');
+  if (kind === 'rift') { txt('one continent', 0.5, 0.42, 1 - k * 5); txt('Madagascar', mx + 0.2, 0.36, clamp(k * 4 - 0.6) * (1 - clamp((k - 0.75) * 6))); txt('new sea', 0.2, 0.1, clamp((k - 0.6) * 4)); txt('India', 0.75, 0.2, clamp(k * 4 - 0.6)); txt('the rim rises', xe + 0.07, base(xe) + 0.1, clamp((k - 0.55) * 4), 'left', '#ffb08a'); }
+  if (kind === 'lava') { txt('Arabian Sea', 0.17, 0.1); txt(`lava flow ${Math.min(N, Math.ceil(L))}`, xe + 0.06, top(xe) + 0.09, 1, 'left', '#ffb08a'); txt('the old rim, buried', 0.72, 0.2, clamp(k * 3)); }
+  if (kind === 'erode') { txt('Arabian Sea', 0.17, 0.1); txt('Konkan and Malabar coast', (xe + xs) / 2, 0.36, clamp((k - 0.5) * 4)); txt('Western Ghats', xs + 0.01, top(xs) + 0.07, clamp((k - 0.35) * 4), 'left', '#ffb08a'); txt('Deccan plateau', 0.82, top(0.82) + 0.07, clamp((k - 0.5) * 4)); txt('rivers run east  \u2192', 0.72, top(0.72) - 0.1, clamp((k - 0.7) * 4), 'center', '#8fe3ff'); txt('where the cliff began', xe - 0.012, 0.56, clamp((k - 0.3) * 4), 'right', '#cfd6dd'); }
+  g.restore();
+}
+// ---- cut-aways in 3D: a block of land seen from the south, west on the left
+const ov = $('ov'), og2 = ov.getContext('2d'); let B = null;
+const hsh = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return lerp(lerp(hsh(i, j), hsh(i + 1, j), a), lerp(hsh(i, j + 1), hsh(i + 1, j + 1), a), b); };
+const XE = 0.4, SEA = 0.2, NL = 7, FX = '0.66';
+function initBlock() {
+  if (!window.THREE) return; try {
+  const r = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true }); r.setClearColor(0, 0);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 80), U = { uT: { value: 0 }, uHot: { value: 0 }, uL: { value: 0 }, uFront: { value: 0 }, uGreen: { value: 0 }, uRiver: { value: 0 }, uXs: { value: 0 } };
+  const VS = 'attribute float aBase,aLt,aTop;varying vec3 vP;varying float vBase,vLt,vTop;void main(){vBase=aBase;vLt=aLt;vTop=aTop;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
+  const FS = `varying vec3 vP;varying float vBase,vLt,vTop;uniform float uT,uHot,uL,uFront,uGreen,uRiver,uXs,uEm;uniform vec3 uTint;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+    void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(dot(n,cameraPosition-vP)<0.)n=-n;
+      float dif=clamp(dot(n,normalize(vec3(-.45,.8,.55))),0.,1.),h=vP.y-vBase;vec3 col,glow=vec3(0.);
+      if(h>.003&&vLt>0.){float f=h/vLt*${NL}.;col=mod(floor(f+.02),2.)<1.?vec3(.29,.2,.18):vec3(.4,.28,.24);col*=.88+.2*noise(vP.xz*30.);col=mix(col,vec3(.58,.45,.38),smoothstep(.86,1.,fract(f))*.45);
+        float cur=step(uL-1.001,f)*uHot,heat=cur*exp(-max(0.,uFront-abs(vP.x-${FX}))*5.),crack=smoothstep(.08,0.,abs(noise(vP.xz*15.+uT*.12)-.5));
+        if(vTop>.5){col=mix(col,vec3(.1,.06,.05),cur*.55);glow=vec3(1.,.42,.08)*(heat*(.5+1.3*crack)+cur*crack*.3);}else glow=vec3(1.,.4,.1)*heat*.9;}
+      else{col=uTint*(.82+.22*noise(vec2(vP.x*5.,vP.y*70.)));col*=.92+.08*step(.5,fract(vP.y*26.));}
+      if(vTop>.5&&uEm<.01){float wet=exp(-max(0.,vP.x-${XE})*3.2);vec3 veg=mix(vec3(.62,.52,.3),vec3(.16,.4,.2),wet)*(.85+.3*noise(vP.xz*60.));col=mix(col,veg,uGreen*smoothstep(.2,.7,n.y));
+        if(uRiver>0.&&vP.x>uXs&&n.y>.9){for(int i=0;i<5;i++){float zc=.09+.155*float(i)+.022*sin(vP.x*9.+float(i)*2.1)+.01*sin(vP.x*23.+float(i));float m=smoothstep(.01,.003,abs(vP.z-zc))*step(vP.x,uXs+uRiver*1.2);
+          col=mix(col,vec3(.4,.8,1.),m*.9);glow+=vec3(.2,.5,.7)*m*(.5+.5*sin(vP.x*45.-uT*5.));}}}
+      gl_FragColor=vec4(col*(.4+.8*dif)*mix(.7,1.,smoothstep(-.04,.3,vP.y))+glow+uTint*uEm*(.7+.6*noise(vec2(vP.x*7.-uT*.25,vP.y*20.+uT*.15))),1.);}`;
+  const mk = (nx, nz, x0, x1, z0, z1, tint, em = 0) => {
+    const nT = (nx + 1) * (nz + 1), strips = [[...Array(nx + 1).keys()], [...Array(nx + 1).keys()].map(i => nz * (nx + 1) + i), [...Array(nz + 1).keys()].map(j => j * (nx + 1)), [...Array(nz + 1).keys()].map(j => j * (nx + 1) + nx)];
+    const N = nT + strips.reduce((a, s) => a + 2 * s.length, 0), pos = new Float32Array(N * 3), base = new Float32Array(N), lt = new Float32Array(N), top = new Float32Array(N), idx = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const k = j * (nx + 1) + i; pos[3 * k] = lerp(x0, x1, i / nx); pos[3 * k + 2] = lerp(z0, z1, j / nz); top[k] = 1; if (i < nx && j < nz) idx.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1); }
+    let o = nT; const map = []; for (const st of strips) { st.forEach((src, q) => { const a = o + 2 * q; map.push([src, a]); pos[3 * a] = pos[3 * (a + 1)] = pos[3 * src]; pos[3 * a + 2] = pos[3 * (a + 1) + 2] = pos[3 * src + 2]; if (q < st.length - 1) idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }); o += 2 * st.length; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aBase', new THREE.BufferAttribute(base, 1)); geo.setAttribute('aLt', new THREE.BufferAttribute(lt, 1)); geo.setAttribute('aTop', new THREE.BufferAttribute(top, 1)); geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...U, uTint: { value: new THREE.Color(tint) }, uEm: { value: em } }, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, extensions: { derivatives: true } })); mesh.frustumCulled = false; scene.add(mesh);
+    return { mesh, set(f, fb) { for (let k = 0; k < nT; k++) { const v = f(pos[3 * k], pos[3 * k + 2]); pos[3 * k + 1] = v[0]; base[k] = v[1]; lt[k] = v[2]; } for (const [src, a] of map) { pos[3 * a + 1] = pos[3 * src + 1]; pos[3 * a + 4] = fb ? fb(pos[3 * src]) : -0.04; base[a] = base[a + 1] = base[src]; lt[a] = lt[a + 1] = lt[src]; }
+      geo.attributes.position.needsUpdate = geo.attributes.aBase.needsUpdate = geo.attributes.aLt.needsUpdate = true; } };
+  };
+  const india = mk(150, 56, XE, 1.32, 0, 0.8, '#b98a52'), madg = mk(60, 56, -0.34, XE, 0, 0.8, '#6f9a86'), mant = mk(100, 4, -0.88, 1.62, 0, 0.8, '#a83a18', 0.5);
+  const sea = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x2a86b8, transparent: true, opacity: 0.78 })); scene.add(sea);
+  const seaE = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), sea.material); seaE.scale.set(0.3, SEA + 0.04, 0.8); seaE.position.set(1.47, (SEA - 0.04) / 2, 0.4); scene.add(seaE);
+  const mantle = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x7a2814 })); mantle.scale.set(2.5, 0.13, 0.8); mantle.position.set(0.37, -0.105, 0.4);
+  const old = new THREE.Line(new THREE.BufferGeometry().setFromPoints([[XE, 0.24, 0.8], [XE, 0.9, 0.8], [XE, 0.9, 0], [XE, 0.24, 0]].map(p => new THREE.Vector3(...p))), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.03, gapSize: 0.025, transparent: true, opacity: 0.8 })); old.computeLineDistances(); scene.add(old);
+  const NR = 900, rp = new Float32Array(NR * 3), rs = new Float32Array(NR); for (let i = 0; i < NR; i++) rs[i] = Math.random();
+  const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.55 })); rain.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NR * 6), 3)); rain.frustumCulled = false; scene.add(rain);
+  B = { r, scene, cam, U, india, madg, mant, sea, seaE, mantle, old, rain, rs, NR, v: new THREE.Vector3() }; } catch (e) { B = null; }
+}
+function block(kind, k, a, now) {
+  $('gl').style.opacity = a; if (a <= 0.01) { og2.setTransform(1, 0, 0, 1, 0, 0); og2.clearRect(0, 0, ov.width, ov.height); return; }
+  const fx = +FX, rf = kind === 'rift', heat = rf ? ease(clamp(k / 0.2)) : 0, gap = rf ? ease(clamp((k - 0.26) / 0.4)) : 1, up = gap, dome = heat * (1 - gap) * 0.14, lv = kind === 'lava', pl = lv ? ease(clamp(k / 0.17)) : 0, dyk = lv ? ease(clamp((k - 0.2) / 0.12)) : 0, L = lv ? clamp((k - 0.33) / 0.5) * NL : kind === 'erode' ? NL : 0, ret = kind === 'erode' ? ease(clamp((k - 0.06) / 0.5)) : 0, mx = -gap * 0.62, t = now / 1000;
+  const xc = XE + mx / 2, mt = xw => rf ? -0.04 + (heat * 0.15 + gap * 0.05) * Math.exp(-(((xw - xc) / 0.42) ** 2)) : -0.04, dm = x => dome * Math.exp(-(((x - XE) / 0.5) ** 2));
+  const Lf = Math.floor(L), front = (L - Lf) * 0.85;
+  const fI = (x, z) => { const base = 0.3 + dm(x) + up * 0.3 * Math.exp(-(x - XE) / 0.42) + up * 0.014 * (vn(x * 7, z * 7) - 0.5), lt = 0.34 * Math.exp(-(x - XE) / 0.8);
+    let l = rf || L <= 0 ? 0 : L >= NL ? NL : Lf + ease(clamp((front - Math.abs(x - fx) + 0.05 * vn(z * 9, Lf)) / 0.06)); l = Math.min(l, (x - XE) / 0.016 + 1); let y = base + (l / NL) * lt;   // each flow stops a little short of the one below: steps
+    if (ret > 0) { const xs = XE + ret * (0.2 + 0.14 * vn(3.7, z * 5) + 0.04 * vn(9.1, z * 16)), d = x - xs; const val = 1 - Math.pow(Math.abs(Math.sin(z * 19 + 2.5 * vn(x * 4, z * 3))), 0.7); y -= ret * (0.24 * clamp(1 - d / 0.45) * val + 0.05 * clamp(1 - d / 0.2) * vn(x * 12, z * 26)); y += ret * 0.035 * clamp(1 - Math.abs(d - 0.05) / 0.09) * vn(x * 15, z * 33); const low = 0.228 + 0.012 * vn(x * 14, z * 14) + 0.035 * clamp((x - XE) / 0.4); y = lerp(low, y, ease(clamp((d + 0.03) / 0.03))); }
+    return [y, base, lt]; };
+  B.india.set(fI, mt); B.mant.set(x => { const y = mt(x); return [y, y + 1, 0]; }, () => lv ? -0.66 : -0.19);
+  const sey = kind === 'lava'; B.madg.mesh.visible = kind === 'rift' || sey; B.madg.mesh.scale.x = sey ? 0.35 : 1; B.madg.mesh.position.x = sey ? 0.26 : mx;
+  B.madg.set((x, z) => { const y = sey ? 0.25 + 0.012 * vn(x * 9, z * 9) : 0.3 + dm(x) + up * 0.1 * Math.exp(-(XE - x) / 0.3) + up * 0.012 * (vn(x * 7 + 5, z * 7) - 0.5); return [y, y + 1, 0]; }, x => sey ? -0.04 : mt(x + mx));
+  const sr = sey ? 0.141 : XE, sw = Math.max(0.001, kind === 'rift' ? -mx : sey ? 0.5 : 0.75); B.sea.visible = gap > 0.01; B.sea.scale.set(sw, SEA + 0.04, 0.79); B.sea.position.set(sr - sw / 2, (SEA - 0.04) / 2, 0.4);
+  B.seaE.visible = kind === 'erode'; B.old.visible = kind === 'erode' && ret > 0.03; B.old.material.opacity = 0.8 * clamp(ret * 4);
+  const U = B.U; U.uT.value = t; U.uL.value = Math.min(NL, Lf + 1); U.uFront.value = front; U.uHot.value = kind === 'lava' && L < NL && L > 0 ? 1 : 0; U.uGreen.value = kind === 'erode' ? clamp(k / 0.4) : 0; U.uRiver.value = kind === 'erode' ? ease(clamp((k - 0.6) / 0.32)) : 0; U.uXs.value = XE + ret * 0.4 + 0.04;
+  { const p = B.rain.geometry.attributes.position.array, ra = kind === 'erode' ? clamp(k * 8) * (1 - 0.75 * clamp((k - 0.55) / 0.15)) : 0; B.rain.visible = ra > 0; B.rain.material.opacity = 0.4 * ra; if (ra > 0) { for (let i = 0; i < B.NR; i++) { const s = B.rs[i], x = XE - 0.15 + ((i * 0.6180339) % 1) * 0.8, z = ((i * 0.7548776) % 1) * 0.8, den = Math.exp(-Math.abs(x - XE - 0.3) / 0.2), ph = (t * (0.9 + s * 0.5) + s * 7) % 1, y = (i % 2 || s > den + 0.1) ? -5 : 1.25 - ph * 0.9;
+      p[6 * i] = x; p[6 * i + 1] = y; p[6 * i + 2] = z; p[6 * i + 3] = x + 0.012; p[6 * i + 4] = y - 0.045; p[6 * i + 5] = z; } B.rain.geometry.attributes.position.needsUpdate = true; } }
+  const push = rf ? ease(clamp((k - 0.7) / 0.2)) : kind === 'erode' ? 0.5 * ease(clamp((k - 0.1) / 0.3)) * (1 - ease(clamp((k - 0.56) / 0.12))) : 0, asp = W / H, dist = Math.max(4.3, 4.5 / asp) * (kind === 'erode' ? 1.08 : lv ? 1.14 : 1) * (1 - 0.24 * push), az = -0.42 + 0.1 * Math.sin(now / 5000), el = kind === 'erode' ? 0.5 : 0.4, tx = (kind === 'rift' ? 0.42 + mx * 0.45 * (1 - 0.5 * push) : kind === 'erode' ? 0.62 : 0.4) - (asp > 1 ? 0.22 : 0), ty = (asp < 1 ? -0.15 : 0.1) - (lv ? 0.2 : 0);
+  B.cam.aspect = asp; B.cam.updateProjectionMatrix(); B.cam.position.set(tx + dist * Math.sin(az) * Math.cos(el), 0.25 + dist * Math.sin(el), 0.4 + dist * Math.cos(az) * Math.cos(el)); B.cam.lookAt(tx, ty, 0.4);
+  B.r.render(B.scene, B.cam);
+  og2.setTransform(dpr, 0, 0, dpr, 0, 0); og2.clearRect(0, 0, W, H); og2.textAlign = 'center';
+  const fs = Math.max(12, Math.min(17, W * 0.016));
+  const txt = (s, x, y, z, al = 1, col = '#fff', dy = 0) => { if (al <= 0) return; B.v.set(x, y, z).project(B.cam); const px = (B.v.x + 1) / 2 * W, py = (1 - B.v.y) / 2 * H; og2.globalAlpha = a * clamp(al);
+    if (Math.abs(dy) > 14) { og2.beginPath(); og2.moveTo(px, py); og2.lineTo(px, py + dy + (dy < 0 ? 6 : -fs)); og2.strokeStyle = col; og2.lineWidth = 1.2; og2.stroke(); og2.beginPath(); og2.arc(px, py, 2.5, 0, 7); og2.fillStyle = col; og2.fill(); }
+    og2.font = `600 ${fs}px "Hanken Grotesk",system-ui,sans-serif`; og2.shadowColor = 'rgba(0,0,0,.95)'; og2.shadowBlur = 7; og2.fillStyle = col; og2.fillText(s, px, py + dy); og2.fillText(s, px, py + dy); og2.shadowBlur = 0; };
+  const topAt = (x, z = 0.4) => fI(x, z)[0], inn = (k0) => clamp((k - k0) * 6);
+  const seg = (p, q, col, al) => { if (al <= 0) return; B.v.set(...p).project(B.cam); const x1 = (B.v.x + 1) / 2 * W, y1 = (1 - B.v.y) / 2 * H; B.v.set(...q).project(B.cam); const x2 = (B.v.x + 1) / 2 * W, y2 = (1 - B.v.y) / 2 * H; og2.globalAlpha = a * clamp(al); og2.strokeStyle = col; og2.lineWidth = 2; og2.beginPath(); og2.moveTo(x1, y1); og2.lineTo(x2, y2); og2.moveTo(x1 - 6, y1); og2.lineTo(x1 + 6, y1); og2.moveTo(x2 - 6, y2); og2.lineTo(x2 + 6, y2); og2.stroke(); };
+  if (rf) { const out = k0 => 1 - inn(k0);
+    txt('One continent', XE, topAt(XE), 0.4, out(0.05), '#fff', -40); txt('Heat rises in the mantle', xc, mt(xc), 0.8, inn(0.03) * out(0.45), '#ffc9b0', 46); txt('The crust swells into a dome', XE, topAt(XE, 0.05), 0.05, inn(0.09) * out(0.3), '#ffd98a', -44);
+    txt('\u2190 pulled apart \u2192', xc, 0.62, 0.4, inn(0.27) * out(0.62), '#fff', 0);
+    txt('Madagascar', mx + 0.03, 0.31, 0.4, inn(0.38), '#9fe0cf', -38); txt('India', 1.02, topAt(1.02), 0.4, inn(0.38), '#ffd98a', -36); txt('New sea', xc, SEA, 0.4, inn(0.5), '#d6f0ff', 5); txt('New sea floor', xc, mt(xc), 0.8, inn(0.55), '#ffc9b0', 46);
+    const rim = topAt(XE, 0.8); seg([XE - 0.03, SEA, 0.8], [XE - 0.03, rim, 0.8], '#fff', inn(0.74)); txt('About 1 km', XE - 0.15, (SEA + rim) / 2, 0.8, inn(0.74), '#fff', 4);
+    txt('The first Western Ghats', XE + 0.03, topAt(XE + 0.03, 0.05), 0.05, inn(0.72), '#ffb08a', -44); txt('Tilted east \u2192', 0.9, topAt(0.9, 0.8) - 0.06, 0.8, inn(0.82), '#fff', 4); }
+  if (lv) {   // the plume and its feeder cracks, drawn on the front face of the block
+    const S = (x, y) => { B.v.set(x, y, 0.8).project(B.cam); return [(B.v.x + 1) / 2 * W, (1 - B.v.y) / 2 * H]; }, yb = -0.66, yt = lerp(yb, -0.05, clamp(pl / 0.75)), hw = 0.05 + 0.3 * ease(clamp((pl - 0.7) / 0.3)), cool = L >= NL ? 0.45 : 1;
+    const shape = [[fx - 0.05, yb], [fx - 0.05, yt - 0.13], [fx - hw * 0.75, yt - 0.1], [fx - hw, yt - 0.045], [fx - hw * 0.85, yt], [fx + hw * 0.85, yt], [fx + hw, yt - 0.045], [fx + hw * 0.75, yt - 0.1], [fx + 0.05, yt - 0.13], [fx + 0.05, yb]].map(p => S(p[0], Math.max(yb, p[1])));
+    og2.save(); og2.globalAlpha = a * cool; og2.globalCompositeOperation = 'lighter'; const p0 = S(fx, yb), p1 = S(fx, yt), gr = og2.createLinearGradient(p0[0], p0[1], p1[0], p1[1]); gr.addColorStop(0, 'rgba(255,120,30,.55)'); gr.addColorStop(1, 'rgba(255,225,130,.95)');
+    og2.beginPath(); shape.forEach((q, i) => i ? og2.lineTo(q[0], q[1]) : og2.moveTo(q[0], q[1])); og2.closePath(); og2.fillStyle = gr; og2.shadowColor = '#ffb040'; og2.shadowBlur = 26; og2.lineJoin = 'round'; og2.fill();
+    for (let i = 0; i < 7; i++) { const ph = (t * 0.22 + i / 7) % 1, y = lerp(yb, yt - 0.06, ph), q = S(fx + 0.025 * Math.sin(i * 2.4 + t), y); if (y < yt - 0.05) { og2.beginPath(); og2.arc(q[0], q[1], 3 + 2 * Math.sin(i), 0, 7); og2.fillStyle = 'rgba(255,240,190,.8)'; og2.fill(); } }
+    if (dyk > 0) { og2.strokeStyle = 'rgba(255,215,120,.95)'; og2.lineCap = 'round'; og2.shadowBlur = 14; [[-0.13, 0.7], [0, 1], [0.13, 0.8], [0.25, 0.55]].forEach(([dx, hgt], i) => { const x = fx + dx, top = lerp(-0.04, topAt(x, 0.8), Math.min(1, dyk / hgt * (i === 1 || L > 0.3 ? 1 : 0.8))), n = 8; og2.lineWidth = i === 1 ? 4 : 2.5; og2.beginPath(); for (let j = 0; j <= n; j++) { const y = lerp(-0.05, top, j / n), q = S(x + 0.008 * Math.sin(j * 2.1 + i * 3), y); j ? og2.lineTo(q[0], q[1]) : og2.moveTo(q[0], q[1]); } og2.stroke(); }); }
+    og2.restore(); og2.textAlign = 'center';
+    txt('Plume of hot rock', fx + 0.05, -0.5, 0.8, inn(0.04), '#fff0c8', 30); txt('It melts here', fx - 0.3, -0.1, 0.8, inn(0.15) * (1 - inn(0.42)), '#fff0c8', 34); txt('Cracks carry molten rock up', fx + 0.13, 0.12, 0.8, inn(0.22) * (1 - inn(0.4)), '#fff0c8', 0);
+    txt('India drifts over the plume \u2192', 1.02, topAt(1.02, 0.3), 0.3, inn(0.06) * (1 - inn(0.3)), '#ffd98a', -40);
+    txt('Seychelles, still attached', 0.24, 0.26, 0.8, inn(0.4), '#9fe0cf', 52); txt(`Lava flow ${Math.max(1, Math.min(NL, Lf + 1))} of ${NL}`, fx, topAt(fx, 0.1), 0.1, inn(0.33), '#ffb08a', -48); txt('The old rim, buried', 1.05, 0.2, 0.8, inn(0.62), '#fff', 5); txt('Steps', XE - 0.02, topAt(XE + 0.06, 0.8) - 0.05, 0.8, inn(0.78), '#fff', -8); }
+  if (kind === 'erode') { txt('Arabian Sea', 0.05, SEA, 0.4, 1, '#d6f0ff', 5); txt('Where the cliff began', XE, 0.9, 0.05, inn(0.15), '#fff', -30); txt('Coastal plain', XE + 0.13, 0.245, 0.8, inn(0.4), '#fff', 44); txt('Western Ghats', XE + 0.32, topAt(XE + 0.34, 0.1), 0.1, inn(0.3), '#ffb08a', -48); txt('Deccan plateau', 1.02, topAt(1.02, 0.25), 0.25, inn(0.5), '#fff', -34); txt('Rivers run east \u2192', 1.08, topAt(1.08, 0.8), 0.8, inn(0.72), '#8fe3ff', 40); txt('Bay of Bengal', 1.5, SEA, 0.05, inn(0.72), '#d6f0ff', -30); }
+  og2.globalAlpha = a * 0.7; og2.font = '500 10px "Geist Mono",monospace'; og2.textAlign = 'right'; og2.fillStyle = '#9aa7b4'; og2.fillText('DIAGRAM \u00b7 NOT TO SCALE', W - 18, $('bot').getBoundingClientRect().top + 44); og2.globalAlpha = 1;
+}
+// ---- sound (only after the Sound button is pressed): a low drone, rumble, crackle and rain, all made in the browser
+let AC = null, au = null, sndOn = false;
+function initAudio() { AC = new (window.AudioContext || window.webkitAudioContext)(); const m = AC.createGain(); m.gain.value = 0; m.connect(AC.destination);
+  const dr = AC.createGain(); dr.gain.value = 0.05; dr.connect(m); [55, 82.4, 110.4].forEach((f, i) => { const o = AC.createOscillator(), q = AC.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f; q.gain.value = i ? 0.5 : 0.35; o.connect(q); q.connect(dr); o.start(); });
+  const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const mkN = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; s.connect(fl); fl.connect(gn); gn.connect(m); s.start(); return gn; };
+  au = { m, rumble: mkN('lowpass', 85, 1), rain: mkN('highpass', 4200, 0.5), crackle: mkN('bandpass', 1900, 4) }; }
+function sound(c, k, ma) { if (!AC) return; const set = (n, v, tc = 0.35) => n.gain.setTargetAtTime(v, AC.currentTime, tc);
+  set(au.m, sndOn && playing ? 0.9 : 0, 0.15);
+  set(au.rumble, c.rift ? 0.5 : c.cut === 'rift' ? 0.3 * (1 - k) + 0.1 : c.lava || c.cut === 'lava' ? 0.55 : c.him && ma < 54 && ma > 38 ? 0.6 : c.rw ? 0.25 : 0.04);
+  set(au.crackle, c.cut === 'lava' && k < 0.78 ? 0.05 + 0.07 * Math.random() : c.lava ? 0.05 * Math.random() + 0.03 : c.rift ? 0.035 * Math.random() : 0, 0.05);
+  set(au.rain, c.cut === 'erode' ? 0.1 * clamp(k * 8) * (1 - 0.75 * clamp((k - 0.55) / 0.15)) : 0); }
+// ---- film
+let snap = false, tf = 0, playing = true, last = 0, cur = -1, cutA = 0, done = false, zoom = 1.9, lastCut = 'rift', lastK = 1;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  if (playing) { tf += dt; if (tf >= DUR) { tf = DUR; playing = false; done = true; $('end').classList.add('on'); $('play').innerHTML = '&#9654;'; } }
+  let i = SC.length - 1; while (i > 0 && SC[i].s > tf) i--; const c = SC[i], nx = SC[i + 1], k = clamp((tf - c.s) / c.d), ma = lerp(c.ma[0], c.ma[1], c.rw ? ease(k) : c.rift ? clamp((k - 0.25) / 0.75) : k), kk = c.kr ? lerp(c.kr[0], c.kr[1], k) : k;
+  if (i !== cur) { cur = i; const el = $('cap'); el.querySelector('h2').textContent = c.h; el.querySelector('p').textContent = c.p; el.classList.remove('sw'); void el.offsetWidth; el.classList.add('sw'); $('rd').textContent = c.rd || ''; }
+  $('ma').textContent = Math.round(ma); $('maL').textContent = ma >= 0.5 ? 'million years ago' : 'today'; { const f = (180 - ma) / 180 * 100; $('tb').querySelector('u').style.width = f + '%'; $('tb').querySelector('b').style.left = f + '%'; }
+  $('bar').querySelector('u').style.width = (tf / DUR * 100) + '%';
+  cutA += ((c.cut ? 1 : 0) - cutA) * Math.min(1, dt * 3.5); if (c.cut) { lastCut = c.cut; lastK = kk; }
+  zoom += ((c.z || zoom) - zoom) * Math.min(1, dt * 1.3);
+  setTime(ma);
+  // keep India in view: the globe turns to follow it
+  let ix = 0, iy = 0; for (let n = iG; n < iG + D.ng; n++) { ix += P[2 * n]; iy += P[2 * n + 1]; } ix /= D.ng; iy /= D.ng;
+  const wide = 1 - clamp((zoom - 1) / 0.8), tl = c.cam ? c.cam[0] : ix - 7 * wide + 2, tp = c.cam ? c.cam[1] : clamp(iy * lerp(1, 0.75, wide) - 2 * wide - 5 * (1 - wide), -60, 32), sn = snap ? 1 : 0; snap = false; lon0 += (tl - lon0) * Math.min(1, dt * 3 + sn + (Math.abs(tl - lon0) > 40 ? 1 : 0)); lat0 += (tp - lat0) * Math.min(1, dt * 3 + sn); if (sn) { zoom = c.z || zoom; cutA = c.cut ? 1 : 0; }
+  const portrait = H > W, Rb = Math.min(W, H * (portrait ? 0.62 : 0.8)) * (portrait ? 0.46 : 0.42), ce = ease(clamp(cutA));
+  R = lerp(Rb * zoom, Rb * (portrait ? 0.3 : 0.34), ce); cx = lerp(W / 2, portrait ? W * 0.3 : W * 0.13, ce); cy = lerp(H * (portrait ? 0.36 : 0.4), H * (portrait ? 0.17 : 0.36), ce);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = c.rw ? 'rgba(5,8,15,.3)' : '#05080f'; g.fillRect(0, 0, W, H);   // the rewind leaves a little smear
+  for (let s = 0; s < 140; s++) { const x = (s * 7919 % 1000) / 1000 * W, y = (s * 104729 % 1000) / 1000 * H; g.globalAlpha = (0.15 + (s % 5) * 0.1) * (0.6 + 0.4 * Math.sin(now / 700 + s)); g.fillStyle = s % 7 ? '#fff' : '#ffe6b8'; g.fillRect(x, y, s % 11 ? 1.1 : 1.8, s % 11 ? 1.1 : 1.8); } g.globalAlpha = 1;
+  g.globalAlpha = 1 - 0.25 * ce;
+  globe(ma, c, { rift: c.rift ? 1 : 0, pulse: c.rift || i === 0 || i === SC.length - 1 ? 0.5 + 0.5 * Math.sin(now / 280) : 0, lava: c.lava ? ease(clamp(k * 1.6)) : c.cut === 'lava' ? 1 : 0, plume: c.lava || c.cut === 'lava' ? 1 : (ma < 75 && ma > 60 ? 0.5 : 0), sey: c.sey ? clamp(k * 3) : 0, him: c.him ? clamp((52 - ma) / 8) * clamp(ma / 6 + 0.3) : 0, gond: c.gond ? clamp(k * 4) * clamp((1 - k) * 4) : 0, slice: c.cut ? 1 : nx && nx.cut ? ease(clamp((k - 0.8) / 0.15)) : 0, rk: c.rift ? k : 1 }, dt, now); sound(c, k, ma);
+  g.globalAlpha = 1;
+  if (B) block(lastCut, c.cut ? kk : lastK, ease(clamp((cutA - 0.45) / 0.55)), now); else if (c.cut) cut(c.cut, k, cutA);
+  requestAnimationFrame(frame);
+}
+function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = ov.width = W * dpr; cv.height = ov.height = H * dpr; if (B) { B.r.setPixelRatio(dpr); B.r.setSize(W, H, false); } }
+initBlock();
+addEventListener('resize', resize); resize();
+const setPlay = p => { playing = p; $('play').innerHTML = p ? '&#10074;&#10074;' : '&#9654;'; if (p && tf >= DUR) seek(0); };
+const seek = t => { snap = true; tf = clamp(t, 0, DUR - 0.01); done = false; $('end').classList.remove('on'); };
+$('play').onclick = () => setPlay(!playing);
+const EMB = parent !== window, tell = m => { if (EMB) parent.postMessage({ wgFilm: m }, '*'); else location.href = '../' + (m === 'tour' ? '#story' : ''); };
+$('toMap').onclick = () => tell('close'); $('toTour').onclick = () => tell('tour');
+if (EMB) { addEventListener('keydown', e => { if (e.key === 'Escape') tell('close'); }); setTimeout(() => { $('rs').textContent = 'Skip'; $('rs').onclick = () => tell('close'); }, 0);
+  addEventListener('message', e => { if (e.source !== parent || !e.data) return; if (e.data.wgFilm === 'pause') setPlay(false); if (e.data.wgFilm === 'restart') { seek(0); setPlay(true); } }); }
+$('snd').onclick = () => { sndOn = !sndOn; if (sndOn && !AC) initAudio(); if (AC && AC.state === 'suspended') AC.resume(); $('snd').textContent = sndOn ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', sndOn); };
+{ const n = document.createElement('canvas'); n.width = n.height = 128; const x = n.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 16; } x.putImageData(im, 0, 0); $('vig').style.backgroundImage = `radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(0,0,0,.62) 100%),url(${n.toDataURL()})`; }   // a little film grain $('rs').onclick = $('again').onclick = () => { seek(0); setPlay(true); };
+{ const b = $('bar'); let drag = false; const at = e => { const r = b.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * DUR); };
+  b.onpointerdown = e => { drag = true; b.setPointerCapture(e.pointerId); at(e); }; b.onpointermove = e => drag && at(e); b.onpointerup = () => drag = false;
+  addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); setPlay(!playing); } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = SC.findIndex(c => c.s > tf + 0.01), j = e.key === 'ArrowRight' ? (n < 0 ? SC.length - 1 : n) : Math.max(0, (n < 0 ? SC.length : n) - 2); seek(SC[j].s); } }); }
+cv.onclick = () => setPlay(!playing);
+window.__seek = t => { seek(t); setPlay(false); };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
