@@ -53,7 +53,7 @@ button:hover{background:rgba(255,255,255,.2)}
 <div id="top"><div id="brand">The making of<br>the Western Ghats</div><div id="clock"><b id="ma">0</b><span id="maL">million years ago</span><div id="tb"><u></u><s style="left:51.1%"></s><s style="left:63.3%"></s><s style="left:72.2%"></s><b></b></div><div id="tbl"><span>180</span><span>TODAY</span></div><i id="rd"></i></div></div>
 <div id="bot">
   <div id="cap"><h2></h2><p></p></div>
-  <div id="ctl"><button id="play" aria-label="Play or pause">&#10074;&#10074;</button><div id="bar" role="slider" aria-label="Position in the film" tabindex="0"><i></i><u></u></div><button id="snd" aria-pressed="false">Sound off</button><button id="rs">Restart</button></div>
+  <div id="ctl"><button id="play" aria-label="Play or pause">&#10074;&#10074;</button><div id="bar" role="slider" aria-label="Position in the film" tabindex="0"><i></i><u></u></div><button id="snd" aria-pressed="true">Sound on</button><button id="rs">Restart</button></div>
 </div>
 <div id="end"><div>
   <h3>So how old is the wall?</h3>
@@ -313,13 +313,14 @@ function block(kind, k, a, now) {
   og2.globalAlpha = a * 0.7; og2.font = '500 10px "Geist Mono",monospace'; og2.textAlign = 'right'; og2.fillStyle = '#9aa7b4'; og2.fillText('DIAGRAM \u00b7 NOT TO SCALE', W - 18, $('bot').getBoundingClientRect().top + 44); og2.globalAlpha = 1;
 }
 // ---- sound (only after the Sound button is pressed): a low drone, rumble, crackle and rain, all made in the browser
-let AC = null, au = null, sndOn = false;
-function initAudio() { AC = new (window.AudioContext || window.webkitAudioContext)(); const m = AC.createGain(); m.gain.value = 0; m.connect(AC.destination);
-  const dr = AC.createGain(); dr.gain.value = 0.05; dr.connect(m); [55, 82.4, 110.4].forEach((f, i) => { const o = AC.createOscillator(), q = AC.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f; q.gain.value = i ? 0.5 : 0.35; o.connect(q); q.connect(dr); o.start(); });
+let AC = null, au = null, sndOn = true;
+function initAudio() { AC = new (window.AudioContext || window.webkitAudioContext)(); const m = AC.createGain(), cp = AC.createDynamicsCompressor(); m.gain.value = 0; m.connect(cp); cp.connect(AC.destination);
+  const dr = AC.createGain(); dr.gain.value = 0.17; dr.connect(m); const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.05; lfo.connect(lg); lg.connect(dr.gain); lfo.start(); [110, 164.8, 220.7, 329.6, 440.9].forEach((f, i) => { const o = AC.createOscillator(), q = AC.createGain(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f; q.gain.value = [0.5, 0.42, 0.36, 0.2, 0.08][i]; o.connect(q); q.connect(dr); o.start(); });
   const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const mkN = (type, f, q) => { const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), gn = AC.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gn.gain.value = 0; s.connect(fl); fl.connect(gn); gn.connect(m); s.start(); return gn; };
-  au = { m, rumble: mkN('lowpass', 85, 1), rain: mkN('highpass', 4200, 0.5), crackle: mkN('bandpass', 1900, 4) }; }
-function sound(c, k, ma) { if (!AC) return; const set = (n, v, tc = 0.35) => n.gain.setTargetAtTime(v, AC.currentTime, tc);
+  au = { m, rumble: mkN('lowpass', 260, 0.7), rain: mkN('highpass', 3200, 0.5), crackle: mkN('bandpass', 1900, 4) }; au.rumble.k = 2.6; au.rain.k = 2.4; au.crackle.k = 3; }
+let sndLab = '';
+function sound(c, k, ma) { const lab = !sndOn ? 'Sound off' : AC && AC.state === 'running' ? 'Sound on' : 'Tap for sound'; if (lab !== sndLab) { sndLab = lab; $('snd').textContent = lab; $('snd').setAttribute('aria-pressed', sndOn); } if (!AC) return; const set = (n, v, tc = 0.35) => n.gain.setTargetAtTime(v * (n.k || 1), AC.currentTime, tc);
   set(au.m, sndOn && playing ? 0.9 : 0, 0.15);
   set(au.rumble, c.rift ? 0.5 : c.cut === 'rift' ? 0.3 * (1 - k) + 0.1 : c.lava || c.cut === 'lava' ? 0.55 : c.him && ma < 54 && ma > 38 ? 0.6 : c.rw ? 0.25 : 0.04);
   set(au.crackle, c.cut === 'lava' && k < 0.78 ? 0.05 + 0.07 * Math.random() : c.lava ? 0.05 * Math.random() + 0.03 : c.rift ? 0.035 * Math.random() : 0, 0.05);
@@ -359,12 +360,15 @@ const EMB = parent !== window, tell = m => { if (EMB) parent.postMessage({ wgFil
 $('toMap').onclick = () => tell('close'); $('toTour').onclick = () => tell('tour');
 if (EMB) { addEventListener('keydown', e => { if (e.key === 'Escape') tell('close'); }); setTimeout(() => { $('rs').textContent = 'Skip'; $('rs').onclick = () => tell('close'); }, 0);
   addEventListener('message', e => { if (e.source !== parent || !e.data) return; if (e.data.wgFilm === 'pause') setPlay(false); if (e.data.wgFilm === 'restart') { seek(0); setPlay(true); } }); }
-$('snd').onclick = () => { sndOn = !sndOn; if (sndOn && !AC) initAudio(); if (AC && AC.state === 'suspended') AC.resume(); $('snd').textContent = sndOn ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', sndOn); };
+let woke = -1e9;
+const wake = () => { if (!sndOn) return; try { if (!AC) initAudio(); if (AC.state !== 'running') { AC.resume(); woke = performance.now(); } } catch (e) { } };
+$('snd').onclick = () => { if (sndOn && (!AC || AC.state !== 'running')) { wake(); return; } sndOn = !sndOn; wake(); };
+['pointerdown', 'keydown', 'touchend'].forEach(ev => addEventListener(ev, e => { if (e.target !== $('snd')) wake(); }, true)); wake();   // browsers only allow sound after a tap or click
 { const n = document.createElement('canvas'); n.width = n.height = 128; const x = n.getContext('2d'), im = x.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 16; } x.putImageData(im, 0, 0); $('vig').style.backgroundImage = `radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(0,0,0,.62) 100%),url(${n.toDataURL()})`; }   // a little film grain $('rs').onclick = $('again').onclick = () => { seek(0); setPlay(true); };
 { const b = $('bar'); let drag = false; const at = e => { const r = b.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * DUR); };
   b.onpointerdown = e => { drag = true; b.setPointerCapture(e.pointerId); at(e); }; b.onpointermove = e => drag && at(e); b.onpointerup = () => drag = false;
   addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); setPlay(!playing); } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = SC.findIndex(c => c.s > tf + 0.01), j = e.key === 'ArrowRight' ? (n < 0 ? SC.length - 1 : n) : Math.max(0, (n < 0 ? SC.length : n) - 2); seek(SC[j].s); } }); }
-cv.onclick = () => setPlay(!playing);
+cv.onclick = () => { if (performance.now() - woke < 700) return; setPlay(!playing); };   // the tap that switches sound on does not also pause
 window.__seek = t => { seek(t); setPlay(false); };
 requestAnimationFrame(frame);
 </script>
