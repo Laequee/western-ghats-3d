@@ -138,7 +138,8 @@ UI test (needs `pip install playwright` and Chrome): serve the folder with `pyth
 - **National boundary:** Natural Earth `admin_0_countries_ind`, India's official point of view.
 - **Rivers, lakes, state lines:** [Natural Earth](https://www.naturalearthdata.com/), public domain.
 - **3D:** [three.js](https://threejs.org/) r128 (MIT).
-- **Fonts:** Archivo and Inter from Google Fonts (OFL).
+- **Local-script names:** [Wikidata](https://www.wikidata.org/) labels (CC0), matched through each place's cited Wikipedia article and checked by name and distance. Rebuild with `python tools/build_native.py`.
+- **Fonts:** Newsreader, Hanken Grotesk and Geist Mono from Google Fonts (OFL).
 
 ## Inspiration
 

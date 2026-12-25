@@ -3,8 +3,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'places'), SITE = 'https://laequee.github.io/western-ghats-3d/';
 global.window = {};
-for (const f of ['places', 'facts', 'facts_places', 'tourist', 'photos']) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'data', f + '.js'), 'utf8'));
-const P = window.WG_PLACES, F = window.WG_FACTS, H = window.WG_PHOTOS;
+for (const f of ['places', 'facts', 'facts_places', 'tourist', 'photos', 'native']) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'data', f + '.js'), 'utf8'));
+const P = window.WG_PLACES, F = window.WG_FACTS, H = window.WG_PHOTOS, N = window.WG_NATIVE || {};
 const KIND = { region: ['Landform', 'Landforms and regions', 'Place'], peak: ['Peak', 'Peaks', 'Mountain'], pass: ['Mountain pass', 'Passes and gaps', 'Place'], hill: ['Hill station', 'Hill stations', 'TouristAttraction'],
   falls: ['Waterfall', 'Waterfalls', 'Waterfall'], dam: ['Dam', 'Dams and reservoirs', 'Place'], heritage: ['Park or heritage site', 'Parks and heritage', 'TouristAttraction'], river: ['River', 'Rivers', 'RiverBodyOfWater'],
   city: ['City', 'Cities and towns', 'City'], spot: ['Tourist place', 'Tourist places', 'TouristAttraction'] };
@@ -26,6 +26,7 @@ const page = (title, desc, url, img, ld, body) => `<!DOCTYPE html>
 <link rel="canonical" href="${url}">
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${img}">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..600&family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
@@ -40,9 +41,10 @@ ${body}
 `;
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
 fs.writeFileSync(path.join(OUT, 'style.css'), `:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1411);--ink:light-dark(#14201b,#e8efe9);--mute:light-dark(#53625b,#9db0a6);--line:light-dark(#d9e1dc,#24352e);--acc:light-dark(#c2411c,#ff8a63)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,-apple-system,sans-serif}
 nav,main,footer{max-width:760px;margin:0 auto;padding:16px 20px}nav{font-size:15px;color:var(--mute)}a{color:var(--acc)}
-h1{font-size:clamp(28px,6vw,42px);line-height:1.1;letter-spacing:-.02em;margin:12px 0 6px}h2{font-size:21px;line-height:1.25;margin:34px 0 10px}
+h1{font:500 clamp(34px,7vw,52px)/1.05 Newsreader,Georgia,serif;letter-spacing:-.015em;margin:12px 0 6px;text-wrap:balance}h2{font:500 25px/1.2 Newsreader,Georgia,serif;margin:34px 0 10px}
+.nat{margin:0 0 6px;font:500 19px/1.4 "Noto Sans Malayalam","Noto Sans Kannada","Noto Sans Tamil","Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif;color:light-dark(#1f5d45,#8fd6b4)}
 .kind{color:var(--mute);margin:0 0 18px}.lead{font-size:19px}
 .go{display:inline-block;background:#c2411c;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:999px;margin:6px 0 18px}
 figure{margin:0 0 18px}img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--mute);margin-top:6px}
@@ -57,10 +59,11 @@ for (const p of P.filter(p => PAGED.has(p.t))) {
   const title = `${p.n} in 3D: map, ${p.t === 'river' ? 'course' : p.t === 'region' ? 'geography' : p.t === 'pass' ? 'location' : 'height'} and facts`;
   const desc = cut([p.note, f.highlight].filter(Boolean).join(' '), 155);
   const img = ph[0] ? SITE + ph[0].src : SITE + 'docs/share.jpg';
-  const ld = [{ '@context': 'https://schema.org', '@type': type, name: p.n, ...(p.alt ? { alternateName: p.alt } : {}), description: desc, url, image: img, geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lon } },
+  const ld = [{ '@context': 'https://schema.org', '@type': type, name: p.n, ...(p.alt || N[p.n] ? { alternateName: [...(p.alt ? [p.alt] : []), ...(N[p.n] || []).map(x => x[0])] } : {}), description: desc, url, image: img, geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lon } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Western Ghats 3D Map', SITE], ['Places', SITE + 'places/'], [p.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }];
   const rows = ROWS.filter(([k]) => typeof f[k] === 'string' && f[k]).map(([k, h]) => `<dt>${h}</dt><dd>${esc(f[k])}</dd>`).join('\n');
   fs.writeFileSync(path.join(OUT, s + '.html'), page(title, desc, url, img, ld, `<h1>${esc(p.n)}</h1>
+${N[p.n] ? `<p class="nat">${N[p.n].map(([v, l]) => `<span lang="${l}">${esc(v)}</span>`).join(' · ')}</p>` : ''}
 <p class="kind">${one}${p.h ? ' · ' + esc(p.h) : ''}${p.s ? ' · ' + esc(p.s) : ''}${p.alt ? ' · also ' + esc(p.alt) : ''}</p>
 ${p.note ? `<p class="lead">${esc(p.note)}</p>` : ''}
 <a class="go" href="../#${s}">See ${esc(p.n)} on the 3D map</a>

@@ -836,7 +836,7 @@ function cardStats(lat, lon) {
   return { e, shore, relief: hi > lo ? hi - lo : 0, steep, sea: coast === null ? null : (lon - coast) * 111 * Math.cos(lat * Math.PI / 180) };
 }
 function sectionSvg(lat, lon) {
-  const svg = $('cardSec'), w = svg.clientWidth || 318, h = 96, a = Math.max(CTX ? CTX.west : OV.west, lon - 1.3), b = Math.min(CTX ? CTX.east : OV.east, lon + 1.3), N = 180;
+  const svg = $('cardSec'); if (!svg) return; const w = svg.clientWidth || Math.max(240, $('card').clientWidth - 36), h = 96, a = Math.max(CTX ? CTX.west : OV.west, lon - 1.3), b = Math.min(CTX ? CTX.east : OV.east, lon + 1.3), N = 180;
   const pts = Array.from({ length: N + 1 }, (_, i) => { const x = a + (b - a) * i / N; return [x, elevAt(lat, x)]; });
   const hi = Math.max(600, ...pts.map(p => p[1])) * 1.1, lo = -60, sea = seaEff();
   const X = x => (x - a) / (b - a) * w, Y = e => 6 + (1 - (e - lo) / (hi - lo)) * (h - 22);
@@ -869,16 +869,33 @@ function factFile(place) {
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${(f.sources || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
 }
-const PHOTOS = window.WG_PHOTOS || {};
+const PHOTOS = window.WG_PHOTOS || {}, NATIVE = window.WG_NATIVE || {};
 function gallery(place) {
   const ph = place && PHOTOS[place.n]; if (!ph || !ph.length) return '';
-  return `<div class="gal${ph.length > 1 ? ' two' : ''}">${ph.map((q, i) => `<figure><button class="ph" data-ph="${i}" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" loading="lazy" width="${q.w}" height="${q.h}"></button></figure>`).join('')}</div>`
-    + `<p class="phcap">${esc(ph[0].cap)}${ph[1] ? ' · ' + esc(ph[1].cap) : ''}. <span>Photos: ${ph.map(q => `<a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.author)}, ${esc(q.license)}</a>`).join('; ')}, via Wikimedia Commons</span></p>`;
+  return `<div class="gal">${ph.map((q, i) => `<figure><button class="ph" data-ph="${i}" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" loading="lazy" width="${q.w}" height="${q.h}"></button><figcaption>${esc(q.cap)}. Photo: <a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.author)}, ${esc(q.license)}</a>, via Wikimedia Commons</figcaption></figure>`).join('')}</div>`;
+}
+function heroPhoto(place) {
+  const ph = place && PHOTOS[place.n]; if (!ph || !ph.length) return '';
+  const q = ph[0];
+  return `<figure class="hero"><button class="ph" data-ph="0" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" width="${q.w}" height="${q.h}"></button><a href="${esc(q.page)}" target="_blank" rel="noopener" title="Photo source on Wikimedia Commons">${esc(q.author)} · ${esc(q.license)}</a></figure>`;
+}
+function leadFact(o, st, wet) {   // the one figure a card leads with
+  const p = o.place, f = p && FACTS[p.n], n = v => Math.round(v).toLocaleString();
+  if (p && p.h) { const m = /^(?:(drop|about)\s+)?(.+)$/.exec(p.h); return [(m[1] === 'about' ? '~' : '') + m[2], m[1] === 'drop' ? 'drop' : p.t === 'peak' ? 'surveyed summit height' : p.t === 'pass' ? 'height of the pass' : 'above sea level']; }
+  const el = f && f.elev, num = el && /(about |around |~)?([\d,.]*\d(?:–[\d,.]*\d)?)\s*m\b(?!²)(\s+above sea level)?(\s+high)?/i.exec(el), ab = num && num[1] ? '~' : '';
+  if (p && num && (p.t === 'falls' || p.cat === 'waterfall') && (num[3] || /drop|high|tiers|total/i.test(el))) return [ab + num[2] + ' m', num[3] ? 'above sea level' : /tiers|total/i.test(el) ? 'total drop' : 'drop'];
+  if (p && num && p.t === 'dam' && num[4]) return [ab + num[2] + ' m', 'height of the dam'];
+  if (p && num && (p.t === 'hill' || p.t === 'city' || p.cat === 'hillstation') && !/^\D*\d[\d,.]*\s*m\s+(drop|high)/i.test(el)) return [ab + num[2] + ' m', 'above sea level'];
+  if (p && p.t === 'heritage') { const m = f && f.area && !/varies/i.test(f.area) && /[\d,.]*\d\s*km²/.exec(f.area); if (m) return [m[0], 'protected area']; }
+  if (p && p.t === 'river') { const m = f && f.length && /[\d,.]+\s*km/.exec(f.length); return m ? [m[0], 'long'] : null; }
+  if (p && p.t === 'region') { const m = f && f.area && /[\d,.]+(?:–[\d,.]+)?(?:\s*million)?\s*km²/.exec(f.area); return m ? [m[0], f.est ? 'in area, an estimate' : 'in area'] : null; }
+  if (wet) return st.e < -1 && !(S.sea > 0 && st.e > 3) ? [st.e <= -499 ? '500 m+' : n(-st.e) + ' m', 'deep on this model'] : null;
+  return [n(Math.max(0, st.e)) + ' m', 'above sea level on this terrain model'];
 }
 const phUrl = q => q.src || (window.WG_PH || {})[q.id];
 function fillPhotos(place) {   // the artifact copy keeps photos in bundles (data/ph/*.js) loaded on first use
   const ph = place && PHOTOS[place.n]; if (!ph || ph.every(q => q.src)) return;
-  const set = () => $('card').querySelectorAll('.gal img').forEach((im, i) => { if (ph[i] && phUrl(ph[i])) im.src = phUrl(ph[i]); });
+  const set = () => $('card').querySelectorAll('.ph').forEach(b => { const q = ph[+b.dataset.ph], im = b.querySelector('img'); if (q && phUrl(q) && !im.getAttribute('src')) im.src = phUrl(q); });
   if (ph.every(phUrl)) return set();
   let sc = document.querySelector(`script[data-pk="${ph[0].pk}"]`);
   if (!sc) { sc = document.createElement('script'); sc.src = ph[0].pk; sc.dataset.pk = ph[0].pk; document.head.appendChild(sc); }
@@ -889,7 +906,7 @@ function showPhoto(q) {
   v.querySelector('figcaption').innerHTML = `${esc(q.cap)} <span>${esc(q.author)}, <a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.license)}</a></span>`;
   v.hidden = false; v.querySelector('button').focus();
 }
-let lastCard = null, tileRefresh, seaRefresh;
+let lastCard = null, tileRefresh, seaRefresh, cardTab = 'about';
 const fmtLL = (lat, lon) => `${Math.abs(lat).toFixed(3)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(3)}° ${lon < 0 ? 'W' : 'E'}`;
 function openCard(o, refresh) {
   lastCard = o;
@@ -903,39 +920,46 @@ function openCard(o, refresh) {
   if (o.place && o.place.t === 'pass' && lk && LAND[lk].g !== 'm') for (const r of [0.04, 0.08, 0.14, 0.2]) for (let a = 0; a < 8 && LAND[lk].g !== 'm'; a++) { const k2 = landAt(lat + r * Math.sin(a * Math.PI / 4), lon + r * Math.cos(a * Math.PI / 4)); if (k2 && LAND[k2].g === 'm') lk = k2; }   // a pass sits in a range
   cardLand = lk;
   const title = o.place ? o.place.n : fmtLL(lat, lon);
-  const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.h ? ' · ' + esc(o.place.h) + (o.place.t === 'spot' ? '' : ' surveyed') : ''}${o.place.s ? ' · ' + esc(o.place.s) : ''}`
+  const kind = o.place ? `<i style="--c:${cat.c === '#ffffff' ? 'var(--mute)' : cat.c}"></i><b>${esc(cat.one)}</b>${o.place.s ? ' · ' + esc(o.place.s) : ''}`
     : `<i style="--c:var(--acc)"></i><b>${wet ? 'Point at sea' : indiaAt(lat, lon) ? 'Point on the terrain' : 'Point outside India'}</b>${(() => { const nn = near[0] || nearestAny(lat, lon); return nn ? ` · ${Math.round(nn[1]).toLocaleString()} km ${bearing(nn[0], o)} of ${esc(nn[0].n)}` : ''; })()}`;
   const note = o.place && o.place.note ? `<p class="note">${esc(o.place.note)}</p>` : (o.place && o.place.t === 'city' && !wet ? `<p class="note">A city ${lk && LAND[lk].g === 'm' ? (st.e >= 900 ? 'in the mountains' : `at the edge of the ${LAND[lk].n}`) : lk && LAND[lk].g === 'p' ? 'on the plateau' : lk && LAND[lk].g === 'l' ? 'on the lowland' : st.e > 300 ? 'on high ground' : 'on the lowland'}, ${fmt(Math.max(0, st.e))} m above today's sea on this terrain model${S.sea > 0 ? ` (${fmt(st.e - S.sea)} m above the raised sea)` : ''}.</p>` : '');
   const subK = o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].sub;
   const parK = !subK && o.place && o.place.t === 'region' && placeLand[o.place.n] && LAND[placeLand[o.place.n]].n !== o.place.n && FACTS[LAND[placeLand[o.place.n]].n] ? placeLand[o.place.n] : 0;
   const nest = parK ? `<p class="nest"><b>Part of the ${LAND[parK].n}.</b> <button class="lnk" data-land="${parK}">See the ${LAND[parK].n}</button></p>` : subK ? `<p class="nest"><b>Part of the ${LAND[subK].n}.</b> It is one piece of the larger plateau: on the map the whole ${LAND[subK].n} is lit around it and this part is brighter. <button class="lnk" data-land="${subK}">See the ${LAND[subK].n}</button></p>` : '';
   const isRegion = !!(o.place && o.place.t === 'region');
-  $('card').innerHTML = `<div class="top"><h3>${esc(title)}</h3><button class="x" id="cardX" aria-label="Close card">×</button></div>
-    <div class="kind">${kind}</div><div class="row tripRow"><button id="cardTrip" class="addTrip" aria-pressed="false">+ Add to trip</button></div>${gallery(o.place)}${note}${nest}
-    ${isRegion ? factFile(o.place) : ''}
-    ${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
-    ${isRegion || noSec ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
-    <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
-    ${isRegion ? '' : `<div class="stats">
-      <div><strong>${wet && S.sea > 0 && st.e > 3 ? 'Flooded' : wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet && S.sea > 0 && st.e > 3 ? `land ${fmt(st.e)} m high, under the sea raised by ${S.sea} m` : wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'pass' && o.place.h && Math.abs(parseInt(o.place.h.replace(/,/g, '')) - st.e) > 100 ? `here on this model (pass surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid blurs the saddle)` : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
-      ${wet ? '' : `<div><strong>${fmt(st.relief)} m</strong>local relief within 10 km</div>
-      <div><strong>${Math.round(st.steep)}°</strong>steepest slope within 2 km</div>`}
-      ${st.shore && !wet ? '<div><strong>On the coast</strong>the sea is within 2 km</div>' : st.sea === null || wet || st.sea > 100 || (side && side.k === 'east') ? '' : `<div><strong>${fmt(st.sea)} km</strong>to the Arabian Sea, due west</div>`}
-    </div>`}
+  const nat = o.place && NATIVE[o.place.n], lead = leadFact(o, st, wet), hero = heroPhoto(o.place);
+  const third = wet || isRegion ? null : st.shore ? ['Coast', 'sea within 2 km'] : st.sea !== null && st.sea <= 100 && !(side && side.k === 'east') ? [fmt(st.sea) + ' km', 'to the Arabian Sea'] : o.place && o.place.h ? [fmt(Math.max(0, st.e)) + ' m', 'on this model'] : null;
+  const st3 = wet || isRegion ? '' : `<div class="st3"><div><b>${fmt(st.relief)} m</b><span>local relief</span></div><div><b>${Math.round(st.steep)}°</b><span>steepest slope</span></div>${third ? `<div><b>${third[0]}</b><span>${third[1]}</span></div>` : '<div></div>'}</div>`;
+  const about = `${nest}${lk && !(o.place && o.place.t === 'region') ? `<div class="landline"><i style="background:${landRgb(lk)}"></i><span><b>${LAND[lk].n}</b>${LAND[lk].sub ? `, part of the ${LAND[LAND[lk].sub].n}` : ''}. ${o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? 'This is a break in the range, low ground between its high blocks.' : esc(LAND[lk].one)} ${FACTS[LAND[lk].n] ? `<button class="lnk" data-land="${lk}">Fact file</button>` : ''}</span></div>` : ''}
     ${side && !wet && !isRegion ? `<div class="side">${o.place && o.place.t === 'pass' && / Ghat$/.test(o.place.n) ? '<b>A pass up the Ghats scarp.</b> The road climbs from the coastal plain to the crest, the divide between Arabian Sea and Bay of Bengal drainage.' : o.place && o.place.t === 'pass' && / Gap$/.test(o.place.n) ? `<b>A low gap through the Ghats.</b> The hills on either side rise to ${/Palghat/.test(o.place.n) ? 'over 2,000 m (the Nilgiris and the Anaimalai)' : 'about 1,800 m'}; the divide between west- and east-flowing rivers crosses the gap itself.` : side.t + ' <span style="color:var(--mute)">Estimated from the terrain.</span>'}</div>` : ''}
-    ${isRegion ? '' : factFile(o.place)}
-    ${near.length ? '<div class="sec"><span>Nearby</span></div>' : ''}
-    <div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>`;
+    ${factFile(o.place)}`.trim();
+  const terrain = isRegion ? '' : `${noSec ? '' : `<div class="sec"><span>West–east section through this point</span><span>${S.sea ? `sea +${S.sea} m` : ''}</span></div>
+    <svg id="cardSec" role="img" aria-label="Terrain cross-section from west to east"></svg>`}
+    <div class="stats"><div><strong>${wet && S.sea > 0 && st.e > 3 ? 'Flooded' : wet ? (st.e <= -499 ? 'Deeper than 500 m' : st.e < -1 ? fmt(-st.e) + ' m deep' : 'Sea') : fmt(Math.max(0, st.e)) + ' m'}</strong>${wet && S.sea > 0 && st.e > 3 ? `land ${fmt(st.e)} m high, under the sea raised by ${S.sea} m` : wet ? (st.e <= -499 ? 'depth on this model (clipped at 500 m)' : 'depth on this model') : o.place && o.place.t === 'pass' && o.place.h && Math.abs(parseInt(o.place.h.replace(/,/g, '')) - st.e) > 100 ? `here on this model (pass surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid blurs the saddle)` : o.place && o.place.t === 'peak' ? 'summit on this model' + (o.place.h && parseInt(o.place.h.replace(/,/g, '')) - st.e > 100 ? ` (surveyed ${esc(o.place.h)}; the ${inBox(o.place.lat, o.place.lon) ? '~450 m' : '~5.5 km'} grid rounds off peaks)` : '') : 'elevation here (model)'}</div>
+      ${wet ? '' : `<div class="note">Local relief is the spread of heights within 10 km. The steepest slope is measured within 2 km.</div>`}</div>`;
+  const panes = [['about', 'About', about], ['terrain', 'Terrain', terrain], ['photos', 'Photos', gallery(o.place)], ['near', 'Nearby', near.length ? `<div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>` : '']].filter(x => x[2]);
+  const tab = panes.some(x => x[0] === cardTab) ? cardTab : panes[0] ? panes[0][0] : '';
+  $('card').innerHTML = `<div class="top"><button class="x" id="cardX" aria-label="Close card">×</button></div>
+    <div class="face">${hero}<div class="hd"><div class="kind">${kind}</div><h3${o.place ? '' : ' class="coord"'}>${esc(title)}</h3>${nat ? `<div class="nat">${nat.map(([v, l]) => `<span lang="${l}">${esc(v)}</span>`).join(' · ')}</div>` : ''}</div>
+    ${lead ? `<div class="lead"><b>${esc(lead[0])}</b><span>${lead[1]}</span></div>` : ''}${note}${st3}
+    <div class="acts"><button id="cardTrip" class="addTrip" aria-pressed="false">Add to trip</button>${o.place ? '<button id="cardLink">Copy link</button>' : ''}</div></div>
+    ${panes.length > 1 ? `<div class="ctabs" role="tablist">${panes.map(x => `<button role="tab" data-ct="${x[0]}" aria-selected="${x[0] === tab}">${x[1]}</button>`).join('')}</div>` : '<div style="height:16px"></div>'}
+    ${panes.map(x => `<div class="cp" data-cp="${x[0]}" role="tabpanel"${x[0] === tab ? '' : ' hidden'}>${x[2]}</div>`).join('')}`;
   const cardEl = $('card'), fresh = !cardOpen(); clearTimeout(cardOutT); cardEl.classList.remove('out', 'in', 'swap'); cardEl.hidden = false; cardEl.scrollTop = 0;
   if (narrow.matches) { if (cardSheet.cur < 0) cardSheet.snap(1); sheet.hide(); }
+  else if (tight() && !document.body.classList.contains('pc')) setPanel(false, true);
   else if (!refresh && !reduced.matches) { void cardEl.offsetWidth; cardEl.classList.add(fresh ? 'in' : 'swap'); }
   if (!isRegion && !noSec) sectionSvg(lat, lon);
+  const ct = cardEl.querySelector('.ctabs'); if (ct) ct.onclick = e => { const b = e.target.closest('button'); if (!b) return; cardTab = b.dataset.ct;
+    ct.querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b)); cardEl.querySelectorAll('.cp').forEach(p => p.hidden = p.dataset.cp !== cardTab);
+    if (cardTab === 'terrain') sectionSvg(lat, lon); if (narrow.matches && cardSheet.cur === 0) cardSheet.snap(1); };
+  const cl = $('cardLink'); if (cl) cl.onclick = () => { const u = location.href.split('#')[0] + '#' + slug(o.place.n); const ok = () => tripToast('Link copied'); try { navigator.clipboard.writeText(u).then(ok, () => tripToast(u)); } catch (e) { tripToast(u); } };
   $('cardX').onclick = closeCard;
   $('cardTrip').onclick = () => { tripToggle(o.place ? { n: o.place.n, lat: o.place.lat, lon: o.place.lon } : { lat: o.lat, lon: o.lon }); }; tripCardBtn();
   fillPhotos(o.place);
   $('card').querySelectorAll('.ph').forEach(b => b.onclick = () => showPhoto(PHOTOS[o.place.n][+b.dataset.ph]));
-  const ff = $('card').querySelector('.lnk[data-land]'); if (ff) ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); };
-  $('card').querySelector('.near').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
+  $('card').querySelectorAll('.lnk[data-land]').forEach(ff => ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); });
+  const nr = $('card').querySelector('.near'); if (nr) nr.onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
 }
 let selPin = null, cardOutT;
 const cardOpen = () => !$('card').hidden && !$('card').classList.contains('out');   // false as soon as it starts to close
@@ -947,6 +971,7 @@ function closeCard() {
     if (narrow.matches) { cardSheet.hide(gone); if ($('storyBox').hidden) sheet.snap(0); }
     else if (reduced.matches) gone(); else cardOutT = setTimeout(gone, 180);
   }
+  if (panelAuto && !narrow.matches) setPanel(true);
   selected = null; cardLand = 0;
   if (selPin) { selPin.el.remove(); pins.splice(pins.indexOf(selPin), 1); selPin = null; }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
@@ -1154,14 +1179,14 @@ function goChapter(i) {
 function startStory() {
   closeCard(); clearProfile(); if (narrow.matches) sheet.hide();
   saved = { mode: S.mode, sea: S.sea }; chap = -1;
-  $('storyBox').hidden = false; $('rail').hidden = narrow.matches; $('storyBtn').querySelector('.sl').textContent = 'Close the story'; $('storyBtn').querySelector('.ss').textContent = 'Close';
+  $('storyBox').hidden = false; $('rail').hidden = narrow.matches; $('storyBtn').textContent = 'Close';
   $('rail').style.left = ($('storyBox').offsetLeft + $('storyBox').offsetWidth + 10) + 'px';
   $('storyBox').scrollTop = 0; storyScroll();
   try { history.replaceState(null, '', '#story'); } catch (e) { } $('storyBox').focus?.();
 }
 function endStory() {
   if ($('storyBox').hidden) return;
-  $('storyBox').hidden = true; $('rail').hidden = true; if (narrow.matches) sheet.snap(0); $('storyBtn').querySelector('.sl').textContent = 'Read the story'; $('storyBtn').querySelector('.ss').textContent = 'Story';
+  $('storyBox').hidden = true; $('rail').hidden = true; if (narrow.matches) sheet.snap(0); $('storyBtn').textContent = 'Story';
   highlight = new Set(); setGlow(false); goal = null; storyFollow = false; if (saved) { setMode(saved.mode); setSea(saved.sea); }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
 }
@@ -1179,6 +1204,13 @@ addEventListener('keydown', e => {
 });
 
 // ================= side panel =================
+let panelAuto = false;
+function setPanel(open, auto) {
+  document.body.classList.toggle('pc', !open); panelAuto = !open && !!auto;
+  const b = $('panelBtn'); b.setAttribute('aria-expanded', open); b.title = open ? 'Hide the panel' : 'Show the panel'; invalidate(600);
+}
+$('panelBtn').onclick = () => setPanel(document.body.classList.contains('pc'));
+const tight = () => !narrow.matches && innerWidth < 1240;   // no room for the card and the panel side by side
 document.querySelector('.tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; e.currentTarget.style.setProperty('--ti', [...e.currentTarget.children].indexOf(b));
   document.querySelectorAll('.tabs button').forEach(x => { x.setAttribute('aria-selected', x === b); x.tabIndex = x === b ? 0 : -1; });
@@ -1190,18 +1222,31 @@ document.querySelector('.tabs').addEventListener('keydown', e => {   // arrow ke
   const j = e.key === 'ArrowRight' ? (i + 1) % bs.length : e.key === 'ArrowLeft' ? (i + bs.length - 1) % bs.length : e.key === 'Home' ? 0 : e.key === 'End' ? bs.length - 1 : -1;
   if (j < 0) return; e.preventDefault(); bs[j].focus(); bs[j].click();
 });
-$('cats').innerHTML = Object.entries(CAT).map(([k, c]) => `<button class="chip" data-k="${k}" aria-pressed="true" style="--c:${c.c}"><i></i>${c.n}</button>`).join('');
-$('cats').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S.cats.has(k) ? S.cats.delete(k) : S.cats.add(k); b.setAttribute('aria-pressed', S.cats.has(k)); renderList(); };
-const LO = ['spot', 'peak', 'pass', 'hill', 'falls', 'heritage', 'dam', 'river', 'city', 'region'];
+const LO = ['peak', 'hill', 'falls', 'pass', 'heritage', 'dam', 'spot', 'river', 'region', 'city'], openCats = new Set();
 function renderList() {
-  const q = $('q').value.trim().toLowerCase();
-  const items = PLACES.map((p, i) => [p, i]).sort((a, b) => LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).filter(([p]) => S.cats.has(p.t) && (!q || p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q))));
-  if (q) { const byName = p => p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) ? 0 : 1; items.sort((a, b) => byName(a[0]) - byName(b[0])); }   // name matches before state matches
-  $('list').innerHTML = items.map(([p, i]) => `<button data-i="${i}" style="--c:${CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c}"><i></i><b>${esc(p.n)}</b><span>${esc(p.h || CAT[p.t].one)}</span></button>`).join('') || '<p class="note">No places match.</p>';
+  const q = $('q').value.trim().toLowerCase(), L = $('list');
+  const dot = p => CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c;
+  const st1 = p => (p.s || '').split(',')[0].replace(/\s*\(.*/, '');
+  const row = ([p, i], withDot) => `<button class="pl" data-i="${i}"${withDot ? ` style="--c:${dot(p)}"` : ''}>${withDot ? '<i></i>' : ''}<b>${esc(p.n)}</b>${p.h ? `<span class="m">${esc(p.h)}</span>` : `<span>${esc(withDot && p.t === 'spot' ? TCAT[p.cat] || st1(p) : st1(p))}</span>`}</button>`;
+  const all = PLACES.map((p, i) => [p, i]);
+  L.classList.toggle('flat', !!q); $('listHead').textContent = q ? 'Matches' : `Places · ${PLACES.length}`;
+  if (q) {
+    const items = all.filter(([p]) => p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (NATIVE[p.n] || []).some(x => x[0].includes(q)) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q)));
+    const byName = p => p.n.toLowerCase().startsWith(q) ? 0 : p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) ? 1 : 2;   // name matches before state matches
+    items.sort((a, b) => byName(a[0]) - byName(b[0]) || LO.indexOf(a[0].t) - LO.indexOf(b[0].t));
+    L.innerHTML = items.map(x => row(x, true)).join('') || '<p class="note">No places match.</p>'; return;
+  }
+  L.innerHTML = LO.map(k => { const its = all.filter(([p]) => p.t === k), on = S.cats.has(k), open = openCats.has(k); if (!its.length) return '';
+    return `<div class="grp${on ? '' : ' off'}" style="--c:${CAT[k].c === '#ffffff' ? 'var(--mute)' : CAT[k].c}"><button class="gv" data-k="${k}" aria-pressed="${on}" title="${on ? 'Hide' : 'Show'} ${CAT[k].n.toLowerCase()} on the map" aria-label="Show ${CAT[k].n.toLowerCase()} on the map"><i></i></button><button class="gh" data-k="${k}" aria-expanded="${open}">${CAT[k].n}<span>${its.length}</span></button></div>${open ? `<div class="gl">${its.map(x => row(x, false)).join('')}</div>` : ''}`; }).join('');
 }
+$('list').addEventListener('click', e => {
+  const v = e.target.closest('.gv'), g = e.target.closest('.gh');
+  if (v) { const k = v.dataset.k; S.cats.has(k) ? S.cats.delete(k) : S.cats.add(k); renderList(); invalidate(); }
+  else if (g) { const k = g.dataset.k; openCats.has(k) ? openCats.delete(k) : openCats.add(k); renderList(); if (narrow.matches && sheet.cur < 2) sheet.snap(2); }
+});
 $('q').addEventListener('input', renderList);
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('list').querySelector('button'); if (b) b.click(); } });
-$('list').onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('list').querySelector('.pl'); if (b) b.click(); } });
+$('list').addEventListener('click', e => { const b = e.target.closest('.pl'); if (b) selectPlace(PLACES[+b.dataset.i], true); });
 
 const legends = [
   () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m+</span></div>`,
@@ -1352,7 +1397,7 @@ function updateOffset(dt = 0.016) {
   const w = stage.clientWidth, h = stage.clientHeight, st = !$('storyBox').hidden, cd = cardOpen();
   let tx = 0, ty = 0;
   if (narrow.matches) { ty = Math.min(h * 0.55, st ? $('storyBox').offsetHeight + 8 : sheetVis) / 2; }
-  else { const el = st ? $('storyBox') : cd ? $('card') : null; if (el) tx = -(el.offsetWidth + 12) / 2; }
+  else { const el = st ? $('storyBox') : cd ? $('card') : null; if (el) tx = -(el.offsetWidth + 12) / 2; if (!document.body.classList.contains('pc')) tx += 186; }
   const k = reduced.matches ? 1 : 1 - Math.exp(-7.7 * dt);
   off.x += (tx - off.x) * k; off.y += (ty - off.y) * k; if (Math.abs(tx - off.x) < 0.05) off.x = tx; if (Math.abs(ty - off.y) < 0.05) off.y = ty;
   if (Math.abs(off.x) < 0.5 && Math.abs(off.y) < 0.5 && !tx && !ty) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); return; }
@@ -1480,7 +1525,7 @@ function tripChanged(now) {
 function tripCardBtn() {
   const b = $('cardTrip'); if (!b || !lastCard) return;
   const p = lastCard.place || lastCard, on = tripHas(p);
-  b.setAttribute('aria-pressed', on); b.textContent = on ? `✓ Stop ${T.pts.findIndex(q => tripSame(q, p)) + 1} · Remove` : '+ Add to trip';
+  b.setAttribute('aria-pressed', on); b.textContent = on ? `✓ Stop ${T.pts.findIndex(q => tripSame(q, p)) + 1} · Remove` : 'Add to trip';
 }
 
 // ---- road routes (OpenStreetMap OSRM), with a straight-line estimate when it cannot be reached
@@ -1655,7 +1700,7 @@ function tripControls() {
   $('tkm').value = T.maxKm; $('tkmOut').textContent = T.maxKm + ' km'; $('tripRound').setAttribute('aria-pressed', T.round);
   $('tveh').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === T.veh));
 }
-function showTab(id) { const b = document.querySelector(`.tabs button[data-t="${id}"]`); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); }
+function showTab(id) { if (document.body.classList.contains('pc')) setPanel(true); const b = document.querySelector(`.tabs button[data-t="${id}"]`); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); }
 $('tcats').innerHTML = [['', 'All'], ...Object.entries(TCAT), ['other', 'Towns, peaks and more']].map(([k, n]) => `<button class="chip" data-c="${k}" aria-pressed="${k === T.cat}">${n}</button>`).join('');
 $('tcats').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.cat = b.dataset.c; $('tcats').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); tripRenderList(); };
 $('tq').addEventListener('input', tripRenderList);
