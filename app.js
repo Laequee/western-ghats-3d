@@ -24,7 +24,8 @@ function despike(z, w, h) {
   for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
     const i = r * w + c; let k = 0;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (dr || dc) nb[k++] = z[i + dr * w + dc];
-    nb.sort(); const med = (nb[3] + nb[4]) / 2, v = z[i], spread = nb[6] - nb[1];
+    for (let a = 1; a < 8; a++) { const t = nb[a]; let b = a - 1; while (b >= 0 && nb[b] > t) { nb[b + 1] = nb[b]; b--; } nb[b + 1] = t; }   // sort the eight neighbours (by hand: far quicker than nb.sort() for a call made a million times)
+    const med = (nb[3] + nb[4]) / 2, v = z[i], spread = nb[6] - nb[1];
     if (Math.abs(v - med) > 80 && spread < 60) z[i] = med;   // a needle or pit on otherwise flat ground
     else if (v > med + 400) z[i] = med + 400; else if (v < med - 200 && med > 0) z[i] = Math.max(0, med - 200);
   }
@@ -33,7 +34,7 @@ function despike(z, w, h) {
 OV.zz = despike(despike(b64i16(OV.z), OV.w, OV.h), OV.w, OV.h);
 // all-India context layer (lighter terrain around the detailed peninsula)
 const CTX = window.WG_CONTEXT || null;
-if (CTX) { CTX.zz = despike(b64i16(CTX.z), CTX.w, CTX.h); CTX.mk = Uint8Array.from(atob(CTX.mask), c => c.charCodeAt(0)); }
+if (CTX) { CTX.zz = despike(b64i16(CTX.z), CTX.w, CTX.h); const b = atob(CTX.mask), u = CTX.mk = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); }
 let WORLD = null;   // wide, coarse backdrop (loaded after the first frame)
 const inWorld = (lat, lon) => WORLD ? lat <= WORLD.north && lat >= WORLD.south && lon >= WORLD.west && lon <= WORLD.east : inCtx(lat, lon);
 const inCtx = (lat, lon) => CTX ? lat <= CTX.north && lat >= CTX.south && lon >= CTX.west && lon <= CTX.east : inBox(lat, lon);
@@ -136,7 +137,7 @@ const LAND = [null,
 const GROUPS = [['p', 'Plateaus', 'raised, mostly flat land', [2, 9, 7, 8, 10, 11, 12, 13, 14]], ['m', 'Mountains and hills', '', [15, 1, 3, 6, 16, 17]], ['l', 'Plains and desert', 'low, flat land', [19, 4, 5, 18]]];
 const landRgb = k => `rgb(${LAND[k].c.join(',')})`;
 const placeLand = {}; LAND.forEach((l, i) => l && l.places.forEach(n => placeLand[n] = i));
-const inPoly = (x, y, P) => { const bb = P._bb || (P._bb = P.reduce((b, [px, py]) => [Math.min(b[0], px), Math.max(b[1], px), Math.min(b[2], py), Math.max(b[3], py)], [1e9, -1e9, 1e9, -1e9])); if (x < bb[0] || x > bb[1] || y < bb[2] || y > bb[3]) return false; let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+const inPoly = (x, y, P) => { const bb = P._bb || (P._bb = P.reduce((b, [px, py]) => [Math.min(b[0], px), Math.max(b[1], px), Math.min(b[2], py), Math.max(b[3], py)], [1e9, -1e9, 1e9, -1e9])); if (x < bb[0] || x > bb[1] || y < bb[2] || y > bb[3]) return false; let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j], xi = a[0], yi = a[1], xj = b[0], yj = b[1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
 // approximate outlines along the state borders (Krishna, Godavari, Penganga, Pranhita), for the Deccan sub-regions
 const TELANGANA = [[77.3, 17.0], [77.25, 17.6], [77.5, 18.4], [77.8, 19.2], [78.3, 19.85], [79.2, 19.55], [79.9, 19.0], [80.3, 18.7], [80.9, 18.2], [81.3, 17.8], [81.0, 17.2], [80.5, 17.0], [80.0, 16.8], [79.3, 16.5], [78.5, 16.15], [77.8, 16.2], [77.5, 16.5]];
 const MAHA_S = [[72, 15.75], [74.3, 16.0], [74.9, 16.55], [75.6, 17.1], [76.3, 17.35], [77.0, 17.7], [77.3, 18.0], [77.6, 18.5], [78.0, 19.2], [78.4, 19.75], [79.3, 19.65], [80.0, 19.1], [81, 18.9]];
@@ -161,7 +162,7 @@ const THAR = [[69.5, 24.4], [72.0, 24.6], [73.6, 25.6], [74.6, 27.3], [75.2, 28.
 function ctxClass(lat, lon, e) {
   if (e <= 3) return 0;
   if (lat > 21 && inPoly(lon, lat, SATPURA)) return e >= 400 ? 6 : 0;
-  for (const [P, k, m] of PLATEAU_POLYS) if (e >= m && inPoly(lon, lat, P)) return k;
+  for (let q = 0; q < PLATEAU_POLYS.length; q++) { const Q = PLATEAU_POLYS[q]; if (e >= Q[2] && inPoly(lon, lat, Q[0])) return Q[1]; }
   if (e >= 400 && inPoly(lon, lat, ARAVALLI)) return 16;
   if (e >= 400 && inPoly(lon, lat, NE_HILLS)) return 17;
   if (e >= 40 && inPoly(lon, lat, TRIPURA)) return 17;
@@ -200,13 +201,13 @@ const REG = (() => {
       }
       if (k === 1 && firstWG < 0) firstWG = c;
       if (lat > 21 && inPoly(lon, lat, SATPURA)) k = e >= 400 ? 6 : 0;
-      if (k !== 1 && k !== 6) for (const [P, m] of EG_POLYS) if (e >= m && inPoly(lon, lat, P)) { k = 3; break; }
+      if (k !== 1 && k !== 6) for (let q = 0; q < EG_POLYS.length; q++) { const Q = EG_POLYS[q]; if (e >= Q[1] && inPoly(lon, lat, Q[0])) { k = 3; break; } }
       if (!k && lon >= 78 && e < 150 && lat <= 21.5 && ecoast[r] >= 0 && c >= ecoast[r] - Math.round(1.6 / st)) k = 5;
       if (!k && e >= 250 && lat >= 11.5 && lat <= (lon < 76.5 ? 21.15 : 21.6) && !inPoly(lon, lat, SATPURA)) {
         const eastOk = cr >= 0 ? c > cr : (lat >= SOUTH ? lon > 74.5 : co >= 0 && c > co + Math.round(1.0 / st));
         if (eastOk) k = 2;
       }
-      if (!k && lat > 21.5 && !inPoly(lon, lat, SATPURA)) for (const [P, kk, m] of PLATEAU_POLYS) if (e >= m && inPoly(lon, lat, P)) { k = kk; break; }
+      if (!k && lat > 21.5 && !inPoly(lon, lat, SATPURA)) for (let q = 0; q < PLATEAU_POLYS.length; q++) { const Q = PLATEAU_POLYS[q]; if (e >= Q[2] && inPoly(lon, lat, Q[0])) { k = Q[1]; break; } }
       if (!k && e < 300 && lat >= 20.4 && lat <= 24.6 && lon < 74.3 && !inPoly(lon, lat, SATPURA)) k = 4;
       if (!indiaAt(lat, lon)) k = 0;
       if (k === 2) {   // Deccan sub-regions: Mysore by height (it stands higher), Telangana by an approximate outline
@@ -296,6 +297,27 @@ const satLoader = new THREE.TextureLoader();
 function makeSatTex(url, onload) {
   const t = satLoader.load(url, onload); t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
 }
+// Files the map can be built without (the two base images, the place fact files, the photo list): index.html starts them
+// downloading without waiting for them. cb(ok) runs once the file has run or failed, also when that happened before this script.
+function whenData(file, cb) {
+  const src = `data/${file}.js`; let sc = document.querySelector(`script[src="${src}"]`);
+  if (!sc) { sc = document.createElement('script'); sc.src = src; document.head.appendChild(sc); }
+  else if (sc.dataset.s) { setTimeout(cb, 0, sc.dataset.s === 'ok'); return; }
+  sc.addEventListener('load', () => cb(true)); sc.addEventListener('error', () => cb(false));
+}
+// A base image that is still on its way: the texture is handed out now and filled in when its file has run. Until every one is in,
+// Satellite mode draws the elevation colours (setMode), so the first frames are a map and not black ground.
+let satWait = 0, satFail = false; const satQ = [];
+function lateSatTex(file, key, onload) {
+  if (window[key]) return makeSatTex(window[key], onload);
+  const t = new THREE.Texture(); t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); satWait++;
+  const done = ok => { if (!ok) satFail = true; if (--satWait) return; if (satFail && S.mode === 4) setMode(0); else U.uMode.value = S.mode; invalidate(); satQ.splice(0).forEach(f => f()); };
+  whenData(file, ok => {
+    if (!ok || !window[key]) return done(false);
+    satLoader.load(window[key], l => { t.image = l.image; t.format = l.format; t.needsUpdate = true; if (onload) onload(t); done(true); }, undefined, () => done(false));
+  });
+  return t;
+}
 function dropAt(x, z) {
   if (!S.curve) return 0;
   const t = controls.target, d2 = (x - t.x) ** 2 + (z - t.z) ** 2, R = R_E;
@@ -319,7 +341,7 @@ function miniImage(img, B) {   // paint an imagery set into its own rectangle of
     if (B === CTX && window._miniShade) g.drawImage(window._miniShade, 0, 0); } catch (e) { }
 }
 const OV_SATBOX = new THREE.Vector4(toX(OV.west), toX(OV.east), toZ(OV.north), toZ(OV.south));
-const ovSat = window.WG_SAT_OV ? makeSatTex(window.WG_SAT_OV, tex => miniImage(tex.image, OV)) : null;
+const ovSat = lateSatTex('sat_overview', 'WG_SAT_OV', tex => miniImage(tex.image, OV));
 const TILEMASK = new Uint8Array(40 * 40 * 4), tilesTex = new THREE.DataTexture(TILEMASK, 40, 40, THREE.RGBAFormat, THREE.UnsignedByteType); tilesTex.needsUpdate = true;
 const TILEOFF = { uTiles: { value: tilesTex }, uTileOn: { value: 0 } };
 const FEAT = { uSat2: { value: ovSat }, uSat2Box: { value: new THREE.Vector4() }, uFeat: { value: 0 } };   // shared by the detailed meshes
@@ -415,7 +437,7 @@ function loadWorld() {   // after the first frames, so the map appears quickly
 }
 if (CTX) {
   const CB = new THREE.Vector4(toX(CTX.west), toX(CTX.east), toZ(CTX.north), toZ(CTX.south)), ins = 0.03;
-  const satC = window.WG_SAT_CTX ? makeSatTex(window.WG_SAT_CTX, tex => { miniImage(tex.image, CTX); if (ovSat && ovSat.image) miniImage(ovSat.image, OV); }) : ovSat;
+  const satC = lateSatTex('sat_context', 'WG_SAT_CTX', tex => { miniImage(tex.image, CTX); if (ovSat && ovSat.image) miniImage(ovSat.image, OV); });
   FEAT.uSat2.value = satC; FEAT.uSat2Box.value.copy(CB); FEAT.uFeat.value = 0.22;
   const m = terrainMat(false, { uSat2: { value: satC }, uSat2Box: { value: CB.clone() }, uFeat: { value: 0 }, uBox: { value: CB }, uSat: { value: satC }, uSatBox: { value: CB }, uReg: { value: CREG.tex }, uRegN: { value: new THREE.Vector2(CTX.w, CTX.h) }, uRegBox: { value: CB },
     uHole: { value: new THREE.Vector4(toX(OV.west + ins), toX(OV.east - ins), toZ(OV.north - ins), toZ(OV.south + ins)) } });
@@ -873,7 +895,7 @@ function factFile(place) {
     + `</dl>${f.fact ? `<p class="dyk"><b>Did you know?</b> ${esc(f.fact)}</p>` : ''}`
     + `<p class="src">${f.est ? 'Area and heights are estimates; sources differ. ' : ''}Sources: ${(f.sources || []).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(', ')}</p></div>`;
 }
-const PHOTOS = window.WG_PHOTOS || {}, NATIVE = window.WG_NATIVE || {};
+let PHOTOS = window.WG_PHOTOS || {}; const NATIVE = window.WG_NATIVE || {};
 function gallery(place) {
   const ph = place && PHOTOS[place.n]; if (!ph || !ph.length) return '';
   return `<div class="gal">${ph.map((q, i) => `<figure><button class="ph" data-ph="${i}" aria-label="Enlarge photo: ${esc(q.cap)}"><img ${q.src ? `src="${esc(q.src)}"` : ""} alt="${esc(q.cap)}" loading="lazy" width="${q.w}" height="${q.h}"></button><figcaption>${esc(q.cap)}. Photo: <a href="${esc(q.page)}" target="_blank" rel="noopener">${esc(q.author)}, ${esc(q.license)}</a>, via Wikimedia Commons</figcaption></figure>`).join('')}</div>`;
@@ -896,7 +918,7 @@ function seasonOf(p, e) {
 function seasonHtml(p, e) {
   const m = seasonOf(p, e); if (!m) return ''; const now = new Date().getMonth(), k = m[now], L = GML ? ['ജ', 'ഫെ', 'മാ', 'ഏ', 'മേ', 'ജൂ', 'ജൂ', 'ഓ', 'സെ', 'ഒ', 'ന', 'ഡി'] : ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   const keys = [...new Set(m)];
-  return `<div class="seas" data-noml><div class="sh"><b>${GML ? 'ഈ മാസം: ' + SEAS[k][2] : 'This month: ' + SEAS[k][1].toLowerCase()}</b><span>${GML ? 'സാധാരണ കാലാവസ്ഥ' : 'typical season'}</span></div><div class="sm">${m.map((x, i) => `<i style="background:${SEAS[x][0]}"${i === now ? ' class="now"' : ''} title="${SEAS[x][GML ? 2 : 1]}">${L[i]}</i>`).join('')}</div><div class="sk">${keys.map(x => `<span><i style="background:${SEAS[x][0]}"></i>${SEAS[x][GML ? 2 : 1]}</span>`).join('')}</div></div>`;
+  return `<div class="seas" data-noml><div class="sh"><b>${GML ? 'ഈ മാസം: ' + SEAS[k][2] : 'This month: ' + SEAS[k][1].toLowerCase()}</b><span>${GML ? 'സാധാരണ കാലാവസ്ഥ' : 'typical season'}</span></div><div class="sm">${m.map((x, i) => `<i style="--c:${SEAS[x][0]}"${i === now ? ' class="now"' : ''} title="${SEAS[x][GML ? 2 : 1]}">${L[i]}</i>`).join('')}</div><div class="sk">${keys.map(x => `<span><i style="background:${SEAS[x][0]}"></i>${SEAS[x][GML ? 2 : 1]}</span>`).join('')}</div></div>`;
 }
 function leadFact(o, st, wet) {
   if (o.place && o.place.ch) { const c = o.place.ch, gm = (Math.round(c.up / 10) * 10).toLocaleString(); return GML ? [c.hp ? c.hp + ' ഹെയർപിൻ വളവുകൾ' : c.km + ' കി.മീ', (c.hp ? c.km + ' കി.മീ റോഡ് · ' : '') + 'ഏകദേശം ' + gm + ' മീ കയറ്റം'] : [c.hp ? c.hp + ' hairpins' : c.km + ' km', (c.hp ? c.km + ' km of road · ' : '') + 'climbs about ' + gm + ' m']; }   // the one figure a card leads with
@@ -1227,6 +1249,7 @@ function openFilm() {   // the film page loads once and is kept, so opening it a
   v = document.createElement('div'); v.id = 'film'; v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#05080f';
   v.innerHTML = '<p style="position:absolute;inset:0;margin:auto;height:1.4em;text-align:center;color:#9aa7b4;font:500 14px var(--fb,sans-serif)">Loading the film\u2026</p>';
   const f = document.createElement('iframe'); f.src = 'origin/index.html' + (window.WG_ML_ON ? '?lang=ml' : ''); f.title = 'How the Western Ghats were made'; f.setAttribute('sandbox', 'allow-scripts'); f.allow = 'autoplay'; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = '\u00d7'; x.setAttribute('aria-label', window.WG_ML_ON ? '\u0d05\u0d1f\u0d2f\u0d4d\u0d15\u0d4d\u0d15\u0d41\u0d15' : 'Close the film'); x.style.cssText = 'position:absolute;z-index:2;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:44px;height:44px;border:0;border-radius:50%;background:rgba(5,8,15,.55);color:#cfd8e3;font:400 26px/1 sans-serif;cursor:pointer'; x.onclick = () => closeFilm(false); v.appendChild(x);
   v.appendChild(f); document.body.appendChild(v); f.onload = () => { try { f.focus(); } catch (e) { } };
 }
 addEventListener('message', e => { const v = $('film'); if (!v || e.source !== v.lastChild.contentWindow || !e.data || !e.data.wgFilm) return; closeFilm(e.data.wgFilm === 'tour'); });
@@ -1237,7 +1260,7 @@ $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapte
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) { if (e.key === 'Escape' && e.target.id === 'q') { if (e.target.value) { e.target.value = ''; renderList(); } else { e.target.blur(); closeCard(); } } return; }
   if (!$('storyBox').hidden && ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goChapter((chapTarget ?? chap) + (e.key.endsWith('Down') ? 1 : -1)); }
-  else if (e.key === 'Escape') { if (!$('phView').hidden) { $('phView').hidden = true; $('phView').querySelector('img').src = ''; } else if (!$('storyBox').hidden) endStory(); else closeCard(); }
+  else if (e.key === 'Escape') { if ($('film') && !$('film').hidden) closeFilm(false); else if ($('tips')) $('tips').querySelector('button').click(); else if (!$('phView').hidden) { $('phView').hidden = true; $('phView').querySelector('img').src = ''; } else if (!$('storyBox').hidden) endStory(); else closeCard(); }
   else if ($('storyBox').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.closest && (e.target.closest('[role=tab]') || e.target.closest('button,a') && e.key === ' '))) { if (nudge(e)) e.preventDefault(); }
 });
 
@@ -1293,7 +1316,7 @@ const legends = [
   () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m</span></div><p class="note">Thin lines every 100 m, bold every 500 m.</p>`,
   () => `<p class="note">Cloud-free Sentinel-2 mosaic, true colour, draped on the terrain. Sharper imagery (~170 m) streams in as you zoom. Note the green, forested windward slopes against the drier plateau in their rain shadow.</p>`
 ];
-function setMode(m) { S.mode = m; U.uMode.value = m; document.body.classList.remove('m0', 'm1', 'm2', 'm3', 'm4'); document.body.classList.add('m' + m); $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
+function setMode(m) { S.mode = m; U.uMode.value = m === 4 && satWait ? 0 : m; document.body.classList.remove('m0', 'm1', 'm2', 'm3', 'm4'); document.body.classList.add('m' + m); $('attrib').hidden = m !== 4; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); $('legend').innerHTML = '<h2>Legend</h2>' + legends[m](); }
 function setSea(v) { clearTimeout(seaRefresh); seaRefresh = setTimeout(() => { if (lastCard && cardOpen()) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } }, 250); S.sea = v; $('sea').value = v; U.uSea.value = seaEff(); $('seaOut').textContent = v + ' m'; invalidate(); if (prof.pts.length) drawChart(); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) setMode(+b.dataset.m); };
 // A real west-east section across south India, coloured by landform: what "plateau" means.
@@ -1841,12 +1864,17 @@ function fromHash(instant) {
   flyTo(p.lat, p.lon, placeDist(p), 215, 38, instant); selected = p; openCard({ lat: p.lat, lon: p.lon, place: p }); return true;
 }
 addEventListener('hashchange', () => fromHash(false));
+{ // fact files and photos that arrive after a card was opened: draw that card again, where it was
+  const redraw = () => { if (lastCard && cardOpen()) { const sc = $('card').scrollTop; openCard(lastCard, true); $('card').scrollTop = sc; } };
+  if (!window.WG_PHOTOS) whenData('photos', () => { PHOTOS = window.WG_PHOTOS || {}; redraw(); });
+  whenData('facts_places', ok => { if (!ok) return; redraw(); if ($('q').value.trim()) renderList(); });   // a search also looks in the fact files (states of a region)
+}
 $('exagOut').textContent = 'auto 18×'; $('seaOut').textContent = '0 m';
-setSun(); setMode(ovSat ? 4 : 0); setHaze(); renderList(); buildOverlays(); resize();
+setSun(); setMode(4); setHaze(); renderList(); buildOverlays(); resize();
 flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME), true);
 requestAnimationFrame(loop);
 $('load').remove();
-setTimeout(loadWorld, 300);
+setTimeout(() => satWait ? satQ.push(loadWorld) : loadWorld(), 300);   // the wide backdrop waits its turn behind the base imagery
 if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && !cardOpen() && $('storyBox').hidden) flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); }, 1400); }
 }
 { const v = document.getElementById('phView'); if (v) { const close = () => { v.hidden = true; v.querySelector('img').src = ''; };

@@ -398,7 +398,7 @@ a.btn:hover{background:var(--fill-2)}
 #film[hidden]{display:none}
 .wsel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.wsel select{width:100%;font:15px var(--fb);padding:9px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)}
 .way{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-left:4px solid #ff9d2e;border-radius:8px;background:var(--soft);color:var(--ink);font:13px/1.4 var(--fb);cursor:pointer}.way b{font-size:14.5px}.way span{color:var(--mute)}.way .ww{color:#b4532a}#wayTrip{margin-top:6px}
-.seas{margin:12px 0 4px}.seas .sh{display:flex;justify-content:space-between;align-items:baseline;font:13px var(--fb);margin-bottom:6px}.seas .sh span{color:var(--mute);font-size:11.5px}.seas .sm{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.seas .sm i{font:600 10.5px/22px var(--fb);font-style:normal;text-align:center;color:#fff;border-radius:3px}.seas .sm i.now{outline:2px solid var(--ink);outline-offset:1px}.seas .sk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:11.5px var(--fb);color:var(--mute)}.seas .sk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.seas{margin:12px 0 4px}.seas .sh{display:flex;justify-content:space-between;align-items:baseline;font:13px var(--fb);margin-bottom:6px}.seas .sh span{color:var(--mute);font-size:11.5px}.seas .sm{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.seas .sm i{font:600 11px/20px var(--fb);font-style:normal;text-align:center;color:var(--ink);border-top:10px solid var(--c);border-radius:2px}.seas .sm i.now{outline:2px solid var(--ink);outline-offset:1px}.seas .sk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:11.5px var(--fb);color:var(--mute)}.seas .sk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 #tips{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;width:min(92vw,380px);background:rgba(28,30,32,.94);color:#fff;border-radius:14px;padding:16px 18px;font:14px/1.5 var(--fb);box-shadow:0 10px 40px rgba(0,0,0,.35)}#tips ul{margin:8px 0 12px;padding-left:18px}#tips li{margin:4px 0}#tips em{font-style:normal;color:#ff8a5c;font-weight:600}#tips button{background:#fff;color:#1c1e20;border:0;border-radius:999px;padding:8px 18px;font:600 14px var(--fb);cursor:pointer}.ghat .ghw{border-left:3px solid #ff9d2e;padding-left:10px}.ghat .acts{margin-top:10px}.lb.ghat{font-style:italic}
 </style>
 </head>
@@ -541,29 +541,29 @@ a.btn:hover{background:var(--fill-2)}
       </section>
       <p class="note">Mouse: drag to orbit, right-drag to pan, scroll to zoom towards the cursor, double-click to fly in. Touch: drag to move, pinch to zoom, two fingers up or down to tilt, twist to turn, double-tap to zoom in. Keys: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to move, <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>R</kbd> <kbd>F</kbd> to tilt, <kbd>+</kbd> <kbd>−</kbd> to zoom; in the story, <kbd>↑</kbd> <kbd>↓</kbd> change chapter.</p>
       <p class="note">Terrain: AWS Terrain Tiles (SRTM and other sources, zoom 9), resampled to a 0.02° overview and 0.004° detail tiles. Rivers, lakes and state lines: Natural Earth 1:10m. Imagery: Sentinel-2 cloudless 2016 by EOX IT Services GmbH, CC BY 4.0 (contains modified Copernicus Sentinel data 2016). Displayed summits read slightly lower than surveyed heights. Card stats are measured live from this terrain.</p>
-      <p class="note"><a href="https://laequee.github.io/western-ghats-3d/places/">All places, A to Z</a> · <a href="https://laequee.github.io/western-ghats-3d/roads/">Ghat roads of Kerala</a> · <a href="https://laequee.github.io/western-ghats-3d/data.html">Open data</a> · <a href="https://github.com/Laequee/western-ghats-3d">Source code and data on GitHub</a></p>
+      <p class="note"><a href="https://laequee.github.io/western-ghats-3d/places/">All places, A to Z</a> · <a href="https://laequee.github.io/western-ghats-3d/roads/">Ghat roads of Kerala</a> · <a href="https://laequee.github.io/western-ghats-3d/learn/">Learn: passes, peaks, rivers</a> · <a href="https://laequee.github.io/western-ghats-3d/data.html">Open data</a> · <a href="https://github.com/Laequee/western-ghats-3d">Source code and data on GitHub</a></p>
     </div>
   </aside>
 </main>
+<script>window.WG_ML_ON = (() => { const m = /[?&]lang=(ml|en)/.exec(location.search); if (m) return m[1] === 'ml'; try { return localStorage.getItem('wg-lang') === 'ml'; } catch (e) { return false; } })();
+if (WG_ML_ON) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'data/ml.js'; document.head.appendChild(l); }   // start the Malayalam text downloading now; it is run further down, before i18n.js</script>
 <script src="data/overview.js"></script>
 <script src="data/overlay.js"></script>
-<script src="data/sat_overview.js"></script>
 <script src="data/context.js"></script>
-<script src="data/sat_context.js"></script>
 <script src="data/places.js"></script>
 <script src="data/facts.js"></script>
-<script src="data/facts_places.js"></script>
+<script>// The map can be built without these four, so they do not hold it up: they start downloading here, once the terrain above is in,
+// and app.js picks each one up when it has run (imagery is draped, an open card is redrawn). facts_places.js adds to facts.js, so this stays below it.
+for (const f of ['sat_overview', 'sat_context', 'facts_places', 'photos']) { const s = document.createElement('script'); s.src = 'data/' + f + '.js'; s.onload = () => { s.dataset.s = 'ok'; }; s.onerror = () => { s.dataset.s = 'err'; }; document.head.appendChild(s); }</script>
 <script src="data/tourist.js"></script>
-<script src="data/photos.js"></script>
 <script src="data/native.js"></script>
 <script src="data/churam.js"></script>
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script>window.WG_ML_ON = (() => { const m = /[?&]lang=(ml|en)/.exec(location.search); if (m) return m[1] === 'ml'; try { return localStorage.getItem('wg-lang') === 'ml'; } catch (e) { return false; } })();
-if (WG_ML_ON) document.write('<script src="data/ml.js"><\/script>');</script>
-<script src="i18n.js"></script>
-<script src="app.js"></script>
+<script>if (WG_ML_ON) document.write('<script src="data/ml.js"><\/script>');</script>
 <div id="phView" hidden role="dialog" aria-modal="true" aria-label="Photo"><button aria-label="Close photo">×</button><figure style="margin:0;text-align:center"><img alt=""><figcaption></figcaption></figure></div>
+<script src="i18n.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
