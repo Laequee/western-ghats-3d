@@ -7,14 +7,18 @@
 // carries data-rec="Record name|Record name", and the checker proves that each number in it occurs in those records.
 // Nothing here is typed in from memory. Short hand-written phrases restate fields of the named records; cells marked
 // data-v are the field text itself. No packages needed.
+// One page (freshwater life) is built on a single report instead: its figures are records in data/freshwater.js, each with the page of the
+// report it was read from, and the checker (6e, 6f) ties every number on that page to a record and every record to its page.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'learn'), SITE = 'https://laequee.github.io/western-ghats-3d/';
 const ARGS = process.argv.slice(2), CHECK = ARGS.includes('--check'), URLS = (ARGS.find(a => a.startsWith('--urls=')) || '').slice(7);
 const URLS_ML = (ARGS.find(a => a.startsWith('--urls-ml=')) || '').slice(10), OWN_LIST = (ARGS.find(a => a.startsWith('--own=')) || '').slice(6);
-const DATA_FILES = ['places', 'facts', 'facts_places', 'tourist', 'churam', 'native', 'overlay'];
+const DATA_FILES = ['places', 'facts', 'facts_places', 'tourist', 'churam', 'native', 'overlay', 'freshwater'];
 global.window = {};
 for (const f of DATA_FILES) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'data', f + '.js'), 'utf8'), { filename: f + '.js' });
 const P = window.WG_PLACES, F = window.WG_FACTS, C = window.WG_CHURAM, N = window.WG_NATIVE || {}, OL = window.WG_OVERLAY;
+// data/freshwater.js: fact records from one report (IUCN 2011), each with its printed page. A page cites one as "fw:<id>".
+const FWD = window.WG_FRESHWATER, FW = new Map(FWD.facts.map(f => ['fw:' + f.id, f])), fwUrl = (f, i = 0) => FWD.source.url + '#page=' + f.pp[i][1];
 const PUBLISHED = '2026-12-28';
 const MODIFIED = new Date(Math.max(...DATA_FILES.map(f => fs.statSync(path.join(ROOT, 'data', f + '.js')).mtimeMs))).toISOString().slice(0, 10);
 
@@ -35,6 +39,7 @@ const txt = name => JSON.stringify([byName.get(name), F[name]]);
 function rec(name) {
   if (byName.has(name)) { const p = byName.get(name), f = F[name] || {}; return { name, p, f, sources: f.sources || [] }; }
   if (roadByName.has(name)) { const c = roadByName.get(name); return { name, c, sources: c.src || [] }; }
+  if (FW.has(name)) { const fw = FW.get(name); return { name, fw, sources: [fwUrl(fw)] }; }
   throw new Error('No record named ' + name);
 }
 const est = name => !!(F[name] && F[name].est);
@@ -194,11 +199,15 @@ function build(lang) {
     : `${a(name)}${roadByName.has(name) ? ` <span class="nat" lang="ml">${esc(roadByName.get(name).ml)}</span>` : mlNat(name)}${alt ? ` <span class="aka">also ${esc(alt)}</span>` : ''} ${m3d(name)}`;
   const srcA = u => { const t = host(u), mlw = /^Wikipedia \(ml\): /.test(t); return `<a href="${esc(u)}"${G && !mlw ? ' lang="en"' : ''}>${esc(G && mlw ? t.replace('Wikipedia (ml): ', 'വിക്കിപീഡിയ (മലയാളം): ') : t)}</a>`; };
 
+  // a link to the report page a freshwater record was read from; short: the first page only (table cells)
+  const fwRef = (id, short) => { const f = FW.get('fw:' + id); if (!f) throw new Error('No freshwater record ' + id);
+    return `<a class="pg" data-fw="${id}" href="${fwUrl(f)}">${L('p.', 'പേജ്')} ${(short ? f.pp.slice(0, 1) : f.pp).map(x => x[0]).join(', ')}</a>`; };
   function Page(file, title, desc, h1, crumb) {
     const used = new Map();
     const use = names => { for (const n of [].concat(names)) used.set(n, rec(n)); return [].concat(names).join('|'); };
-    const srcCell = names => { const seen = new Set(), out = []; for (const n of [].concat(names)) for (const u of rec(n).sources) if (!seen.has(u)) { seen.add(u); out.push(u); }
-      return out.slice(0, 2).map(srcA).join(', ') + (out.length > 2 ? `, <a href="#src-${slug([].concat(names)[0])}">${L('more', 'കൂടുതൽ')}</a>` : ''); };
+    const srcCell = names => { const seen = new Set(), out = [], all = [].concat(names), fws = all.filter(n => FW.has(n)), pl = all.filter(n => !FW.has(n));
+      for (const n of pl) for (const u of rec(n).sources) if (!seen.has(u)) { seen.add(u); out.push(u); }
+      return [...fws.map(n => fwRef(n.slice(3), true)), ...out.slice(0, 2).map(srcA)].join(', ') + (out.length > 2 ? `, <a href="#src-${slug(pl[0])}">${L('more', 'കൂടുതൽ')}</a>` : ''); };
     return { file, title, desc, h1, crumb, used, use,
       // fx: a sentence or list item that states facts from the named records
       fx: (names, html, tag = 'p', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-rec="${esc(use(names))}">${html}</${tag}>`,
@@ -539,6 +548,192 @@ ${pg.table(L(['Waterfall', 'Drop', 'State', 'Where'], ['വെള്ളച്ച
 `;
     pages.push(pg); }
 
+  // ---------- 7b. Freshwater life (one report: IUCN 2011; records in data/freshwater.js) ----------
+  // Every figure here is a field of a record in data/freshwater.js, which gives the page of the report it was read from. The wording is this
+  // project's own. No species is named with a category: the report is a 2011 baseline and categories have changed since.
+  { const pg = Page('freshwater-life-western-ghats.html', L('Freshwater life of the Western Ghats: IUCN 2011 baseline', 'പശ്ചിമഘട്ടത്തിലെ ശുദ്ധജല ജീവജാലങ്ങൾ: 2011-ലെ കണക്ക്'),
+      L('Fishes, molluscs, dragonflies and water plants of Western Ghats rivers in the IUCN assessment of 2011: how many are threatened, the richest rivers and the threats.',
+        'പശ്ചിമഘട്ട നദികളിലെ മത്സ്യങ്ങൾ, മൊളസ്കുകൾ, തുമ്പികൾ, ജലസസ്യങ്ങൾ: 2011-ലെ ഐ.യു.സി.എൻ. വിലയിരുത്തലിൽ ഭീഷണി നേരിടുന്നവ, സമ്പന്നമായ നദികൾ, പ്രധാന ഭീഷണികൾ.'),
+      L('Freshwater life of the Western Ghats: what the IUCN assessment of 2011 found', 'പശ്ചിമഘട്ടത്തിലെ ശുദ്ധജല ജീവജാലങ്ങൾ: 2011-ലെ ഐ.യു.സി.എൻ. വിലയിരുത്തൽ കണ്ടെത്തിയത്'), L('Freshwater life', 'ശുദ്ധജല ജീവജാലങ്ങൾ'));
+    LEARN.push([pg.file, L('Freshwater life: fishes, molluscs, dragonflies, water plants', 'ശുദ്ധജല ജീവജാലങ്ങൾ: മത്സ്യങ്ങൾ, മൊളസ്കുകൾ, തുമ്പികൾ, ജലസസ്യങ്ങൾ'), L('How many are threatened, which rivers are richest and what harms them, from one IUCN report. An old baseline, clearly marked.', 'ഭീഷണി നേരിടുന്നവ എത്ര, ഏറ്റവും സമ്പന്നമായ നദികൾ ഏവ, ദോഷം ചെയ്യുന്നത് എന്ത്: ഒരു ഐ.യു.സി.എൻ. റിപ്പോർട്ടിൽനിന്ന്. പഴയ കണക്കാണെന്ന് വ്യക്തമായി പറഞ്ഞിട്ടുണ്ട്.')]);
+    pg.fw = true; pg.extra = [FWD.source.url, FWD.source.redlist];
+    const fv = id => FW.get('fw:' + id).v, n_ = x => fmt(x), pc = x => x + '%';
+    // a sentence or list item from report records (and, where a place is linked, that place's record), with the report pages after it
+    const fw = (ids, html, tag = 'p', cls = '', places = []) => pg.fx([...ids.map(i => 'fw:' + i), ...places], `${html} <span class="pgs">(${ids.map(i => fwRef(i)).join('; ')})</span>`, tag, cls);
+    const two = ` <span class="dq">${L('the report gives both', 'റിപ്പോർട്ടിൽ രണ്ടും കാണാം')}</span>`;
+    const redlist = L(`<a href="${FWD.source.redlist}">IUCN Red List</a>`, `<a href="${FWD.source.redlist}" lang="en">IUCN Red List</a>`);
+    const lk = name => G || placeHref(name) === mapHref(name) ? a(name) : `${a(name)} ${m3d(name)}`;   // place page and 3D map (in Malayalam the name opens the map)
+    const GROUPS = [['fishes', L('Fishes', 'മത്സ്യങ്ങൾ')], ['molluscs', L('Molluscs (snails, mussels)', 'മൊളസ്കുകൾ (ഒച്ചുകൾ, കക്കകൾ)')], ['odonates', L('Odonates (dragonflies, damselflies)', 'തുമ്പികൾ (കല്ലൻതുമ്പികൾ, സൂചിത്തുമ്പികൾ)')], ['plants', L('Aquatic plants', 'ജലസസ്യങ്ങൾ')]];
+    const ALLG = L('All four groups', 'നാലു വിഭാഗങ്ങളും ചേർത്ത്');
+    // 1. Red List counts
+    const statusRows = [...GROUPS, ['all', ALLG]].map(([g, label]) => { const s = fv('status-' + g);
+      return { rec: ['fw:status-' + g], cells: [{ h: esc(label), c: 'nm' }, n_(s.total), n_(s.CR), n_(s.EN), n_(s.VU), `<b>${n_(s.threatened)}</b>`, `<b>${pc(s.pctThreatened)}</b>`, n_(s.NT), n_(s.LC), n_(s.DD)] }; });
+    // 2. endemism
+    const ef = fv('endemic-fishes'), efo = fv('endemic-fishes-older'), em = fv('endemic-molluscs'), eo = fv('endemic-odonates'), ep = fv('endemic-plants');
+    const endemicRows = [
+      { rec: ['fw:endemic-fishes', 'fw:endemic-fishes-older'], cells: [{ h: esc(GROUPS[0][1]), c: 'nm' }, n_(ef.endemic), L(`${pc(ef.pct)} of ${n_(ef.of)}`, `${n_(ef.of)}-ൽ ${pc(ef.pct)}`),
+        L(`${n_(ef.onlyInHotspot)} of them live only in the Western Ghats proper. An earlier chapter quotes ${pc(efo.pct)} from older studies.${two}`, `ഇവയിൽ ${n_(ef.onlyInHotspot)} എണ്ണം പശ്ചിമഘട്ട മലനിരയിൽ മാത്രം കാണുന്നവ. റിപ്പോർട്ടിന്റെ ആദ്യ അധ്യായത്തിൽ പഴയ പഠനങ്ങളിൽനിന്ന് ${pc(efo.pct)} എന്നും ഉദ്ധരിക്കുന്നുണ്ട്.${two}`)] },
+      { rec: ['fw:endemic-molluscs'], cells: [{ h: esc(GROUPS[1][1]), c: 'nm' }, n_(em.endemic), pc(em.pct), L('Most of them live in the Western Ghats proper.', 'ഏറിയ പങ്കും പശ്ചിമഘട്ട മലനിരയിൽത്തന്നെയാണ്.')] },
+      { rec: ['fw:endemic-odonates'], cells: [{ h: esc(GROUPS[2][1]), c: 'nm' }, L(`${n_(eo.endemicInAssessment)} counted in the assessment; ${n_(eo.endemicInLiterature)} quoted from earlier books and papers${two}`, `വിലയിരുത്തലിൽ എണ്ണിയത് ${n_(eo.endemicInAssessment)}; മുൻകാല ഗ്രന്ഥങ്ങളിൽനിന്ന് ഉദ്ധരിക്കുന്നത് ${n_(eo.endemicInLiterature)}${two}`), '',
+        L(`${pc(eo.pctOfEndemicsOnlyInRivers)} of the endemic kinds live only in rivers and streams.`, `തദ്ദേശീയ ഇനങ്ങളിൽ ${pc(eo.pctOfEndemicsOnlyInRivers)} നദികളിലും അരുവികളിലും മാത്രം ജീവിക്കുന്നവ.`)] },
+      { rec: ['fw:endemic-plants'], cells: [{ h: esc(GROUPS[3][1]), c: 'nm' }, n_(ep.endemic), L(`${pc(ep.pct)} of ${n_(ep.of)}`, `${n_(ep.of)}-ൽ ${pc(ep.pct)}`), ''] }];
+    // 3. rivers. Whether a river is in a class is read from the "rivers" list of the record, not typed here.
+    //    [name, Malayalam, names the records use, places on this map whose own record names the river]
+    const RIV = [
+      ['Periyar', 'പെരിയാർ', ['Periyar'], ['Idukki Dam', 'Periyar']], ['Pamba', 'പമ്പ', ['Pamba'], ['Periyar']], ['Bharathapuzha', 'ഭാരതപ്പുഴ', ['Bharathapuzha'], ['Palghat Gap', 'Silent Valley']],
+      ['Chaliyar', 'ചാലിയാർ', ['Chaliyar'], ['Vavul Mala']], ['Meenachil', 'മീനച്ചിലാർ', ['Meenachil'], ['Illikkal Kallu']], ['Muvattupuzha', 'മൂവാറ്റുപുഴയാർ', ['Muvattupuzha'], []], ['Manimala', 'മണിമലയാർ', ['Manimala'], []],
+      ['Karuvannur', 'കരുവന്നൂർ പുഴ', ['Karuvannur'], []], ['Kuttiyadi', 'കുറ്റ്യാടിപ്പുഴ', ['Kuttiyadi'], ['Kuttiady']], ['Valapattanam', 'വളപട്ടണം പുഴ', ['Valapattanam'], []], ['Netravati', 'നേത്രാവതി', ['Netravati'], ['Kumara Parvatha', 'Kudremukh']],
+      ['Kabini (upper part)', 'കബിനി (മുകൾഭാഗം)', ['upper Kabini', 'Kabini'], ['Kabini Reservoir', 'Bandipur']], ['Kaveri (upper part; the report writes Cauvery)', 'കാവേരി (മുകൾഭാഗം)', ['upper Cauvery'], ['Kaveri']],
+      ['Bhavani', 'ഭവാനി', ['Bhavani', 'upper Bhavani'], ['Nilgiris', 'Mukurthi']], ['Moyar', 'മോയാർ', ['Moyar'], ['Nilgiris', 'Bandipur']], ['Amaravati', 'അമരാവതി', ['Amaravati', 'upper Amaravati'], []], ['Vaippar (upper part)', 'വൈപ്പാർ (മുകൾഭാഗം)', ['upper Vaippar'], []]];
+    const CLASSES = ['rich-all', 'endemic-all', 'threatened-all', 'kba-top'], YES = L('yes', 'ഉണ്ട്'), NO = `<span class="na">${L('not named', 'പേരില്ല')}</span>`;
+    const riverRows = RIV.map(([en, mlv, keys, places]) => ({ rec: CLASSES.map(c => 'fw:' + c), cells: [{ h: esc(L(en, mlv)) + (G ? ` <span class="nat" lang="en">${esc(en.replace(/ \(.*/, ''))}</span>` : ''), c: 'nm' },
+      ...CLASSES.map(c => FW.get('fw:' + c).rivers.some(r => keys.includes(r)) ? YES : NO), X(places.length ? places.map(lk).join(', ') : `<span class="na">${L('no matching place on this map', 'ഈ ഭൂപടത്തിൽ യോജിക്കുന്ന സ്ഥലമില്ല')}</span>`)] }));
+    // 4. the places on the locator map, north to south. The last column restates the place's own record.
+    const WHERE = L({ 'Jog Falls': ['Sharavati', 'The falls are on the Sharavati.'], 'Kudremukh': ['Tunga, Netravati', 'Its grasslands feed the Tunga, the Bhadra and the Netravati.'], 'Kumara Parvatha': ['Netravati', 'Source of the Kumaradhara, the main tributary of the Netravati.'],
+      'Kaveri': ['Kaveri', 'The point where the map prints the river\'s name. The Kabini, Bhavani and Amaravati are among its tributaries.'], 'Kabini Reservoir': ['Kabini', 'A reservoir on the Kabini.'], 'Bandipur': ['Kabini, Moyar', 'The Kabini bounds it on the north and the Moyar on the south.'],
+      'Kuttiady': ['Kuttiyadi', 'A town on the river.'], 'Nilgiris': ['Moyar, Bhavani', 'Both rivers drain these hills and feed the Kaveri.'], 'Vavul Mala': ['Chaliyar', 'The Chaliyar valley cuts its range off from the Nilgiris.'], 'Mukurthi': ['Bhavani', 'Its streams feed the Bhavani.'],
+      'Silent Valley': ['Bharathapuzha', 'The Kunthipuzha, a tributary, flows through the park.'], 'Palghat Gap': ['Bharathapuzha', 'The river flows west through the gap.'], 'Athirappilly Falls': ['Chalakudy', 'The falls are on the Chalakudy.'],
+      'Idukki Dam': ['Periyar', 'The dam stands on the Periyar.'], 'Illikkal Kallu': ['Meenachil', 'Streams from this peak form the river.'], 'Periyar': ['Periyar, Pamba', 'The tiger reserve holds the sources of both rivers.'] },
+    { 'Jog Falls': ['ശരാവതി', 'വെള്ളച്ചാട്ടം ശരാവതി നദിയിലാണ്.'], 'Kudremukh': ['തുംഗ, നേത്രാവതി', 'ഇവിടത്തെ പുൽമേടുകളിൽനിന്നാണ് തുംഗ, ഭദ്ര, നേത്രാവതി നദികൾക്കു വെള്ളം കിട്ടുന്നത്.'], 'Kumara Parvatha': ['നേത്രാവതി', 'നേത്രാവതിയുടെ പ്രധാന പോഷകനദിയായ കുമാരധാരയുടെ ഉത്ഭവസ്ഥാനം.'],
+      'Kaveri': ['കാവേരി', 'ഭൂപടത്തിൽ നദിയുടെ പേര് എഴുതിയിരിക്കുന്ന സ്ഥാനം. കബിനി, ഭവാനി, അമരാവതി എന്നിവ കാവേരിയുടെ പോഷകനദികളിൽപ്പെടുന്നു.'], 'Kabini Reservoir': ['കബിനി', 'കബിനി നദിയിലെ ജലസംഭരണി.'], 'Bandipur': ['കബിനി, മോയാർ', 'വടക്ക് കബിനിയും തെക്ക് മോയാറും അതിരിടുന്നു.'],
+      'Kuttiady': ['കുറ്റ്യാടിപ്പുഴ', 'പുഴയോരത്തുള്ള പട്ടണം.'], 'Nilgiris': ['മോയാർ, ഭവാനി', 'രണ്ടു നദികളും ഈ മലകളിൽനിന്നൊഴുകി കാവേരിയിൽ ചേരുന്നു.'], 'Vavul Mala': ['ചാലിയാർ', 'ചാലിയാർ താഴ്‌വരയാണ് ഈ മലനിരയെ നീലഗിരിയിൽനിന്ന് വേർതിരിക്കുന്നത്.'], 'Mukurthi': ['ഭവാനി', 'ഇവിടത്തെ അരുവികൾ ഭവാനിയിൽ ചേരുന്നു.'],
+      'Silent Valley': ['ഭാരതപ്പുഴ', 'പോഷകനദിയായ കുന്തിപ്പുഴ ഉദ്യാനത്തിലൂടെ ഒഴുകുന്നു.'], 'Palghat Gap': ['ഭാരതപ്പുഴ', 'നദി ഈ വിടവിലൂടെ പടിഞ്ഞാറോട്ടൊഴുകുന്നു.'], 'Athirappilly Falls': ['ചാലക്കുടിപ്പുഴ', 'വെള്ളച്ചാട്ടം ചാലക്കുടിപ്പുഴയിലാണ്.'],
+      'Idukki Dam': ['പെരിയാർ', 'അണക്കെട്ട് പെരിയാറിലാണ്.'], 'Illikkal Kallu': ['മീനച്ചിലാർ', 'ഈ മലയിൽനിന്നുള്ള അരുവികൾ ചേർന്നാണ് നദി രൂപപ്പെടുന്നത്.'], 'Periyar': ['പെരിയാർ, പമ്പ', 'രണ്ടു നദികളുടെയും ഉത്ഭവസ്ഥാനങ്ങൾ ഈ കടുവാസങ്കേതത്തിലാണ്.'] });
+    const SHAPE = { 'Kudremukh': 'peak', 'Kumara Parvatha': 'peak', 'Vavul Mala': 'peak', 'Mukurthi': 'peak', 'Palghat Gap': 'pass', 'Idukki Dam': 'dam', 'Kabini Reservoir': 'dam' };
+    const wherePlaces = Object.keys(WHERE).map(n => byName.get(n)).sort((x, y) => y.lat - x.lat);
+    const whereRows = wherePlaces.map((p, i) => ({ rec: [p.n], cells: [X(i + 1, 'rk'), { h: nameCell(p.n), c: 'nm' }, esc(WHERE[p.n][0]), esc(WHERE[p.n][1])] }));
+    // 5. threats: share of all species in the group
+    const T = id => fv('threat-' + id), cellp = x => x == null ? '' : pc(x);
+    const THREATS = [
+      ['pollution', L('Pollution', 'മലിനീകരണം'), L(`${pc(T('pollution').threatenedFishes)} of the threatened fishes. For fishes the largest source is household and town waste, then farm runoff (${pc(T('pollution').fishesAgricultural)}).`, `ഭീഷണി നേരിടുന്ന മത്സ്യങ്ങളിൽ ${pc(T('pollution').threatenedFishes)}. മത്സ്യങ്ങൾക്ക് ഏറ്റവും വലിയ ഉറവിടം വീടുകളിലെയും നഗരങ്ങളിലെയും മാലിന്യം; അതു കഴിഞ്ഞാൽ കൃഷിയിടങ്ങളിൽനിന്നുള്ള മലിനജലം (${pc(T('pollution').fishesAgricultural)}).`)],
+      ['harvest', L('Fishing and harvesting', 'മീൻപിടിത്തവും ശേഖരണവും'), L('Fishing for food and the catch for the aquarium trade.', 'ഭക്ഷണത്തിനുള്ള മീൻപിടിത്തവും അലങ്കാരമത്സ്യ വ്യാപാരത്തിനുള്ള പിടിത്തവും.')],
+      ['development', L('Housing and commercial building', 'പാർപ്പിട, വാണിജ്യ നിർമാണം'), L(`${pc(T('development').threatenedPlants)} of the threatened plants: the main threat to aquatic plants.`, `ഭീഷണി നേരിടുന്ന സസ്യങ്ങളിൽ ${pc(T('development').threatenedPlants)}: ജലസസ്യങ്ങൾക്കുള്ള പ്രധാന ഭീഷണി.`)],
+      ['dams', L('Dams and other changes to flow', 'അണക്കെട്ടുകളും നീരൊഴുക്കിലെ മറ്റു മാറ്റങ്ങളും'), L(`${pc(T('dams').threatenedMolluscs)} of the threatened molluscs.`, `ഭീഷണി നേരിടുന്ന മൊളസ്കുകളിൽ ${pc(T('dams').threatenedMolluscs)}.`)],
+      ['invasive', L('Invasive species', 'അധിനിവേശ ജീവജാതികൾ'), L(`${pc(T('invasive').threatenedFishes)} of the threatened fishes. The report names this as a major threat for fishes only.`, `ഭീഷണി നേരിടുന്ന മത്സ്യങ്ങളിൽ ${pc(T('invasive').threatenedFishes)}. മത്സ്യങ്ങൾക്കു മാത്രമാണ് റിപ്പോർട്ട് ഇതിനെ പ്രധാന ഭീഷണിയായി പറയുന്നത്.`)],
+      ['farming', L('Farming and fish farming (apart from pollution)', 'കൃഷിയും മത്സ്യകൃഷിയും (മലിനീകരണം ഒഴികെ)'), ''],
+      ['energy', L('Energy production and mining', 'ഊർജോൽപാദനവും ഖനനവും'), '']];
+    const threatRows = THREATS.map(([id, label, what]) => ({ rec: ['fw:threat-' + id], cells: [{ h: esc(label), c: 'nm' }, ...GROUPS.map(([g]) => cellp(T(id)[g])), what] }));
+    // 6. potential Key Biodiversity Areas
+    const kb = fv('kba'), km = fv('kba-method'), kt = fv('kba-top'), pa = fv('protected-areas');
+    const kbaRows = [...GROUPS.slice(0, 3), ['all', L('All three groups', 'മൂന്നു വിഭാഗങ്ങളും ചേർത്ത്')]].map(([g, label]) => ({ rec: ['fw:kba'], cells: [{ h: esc(label), c: 'nm' }, n_(kb[g].threatened), n_(kb[g].restrictedRange), `<b>${n_(kb[g].total)}</b>`] }));
+    // 7. the categories in plain words (the report, p. 17, gives the three threatened ones; the rest are the usual IUCN meanings)
+    const CATS = [
+      ['EX', L('Extinct', 'വംശനാശം സംഭവിച്ചവ'), L('No individual is left alive anywhere.', 'ഒരെണ്ണം പോലും എവിടെയും ജീവനോടെ ശേഷിക്കുന്നില്ല.')],
+      ['EW', L('Extinct in the Wild', 'വന്യതയിൽ വംശനാശം സംഭവിച്ചവ'), L('It survives only in captivity or in cultivation.', 'വളർത്തുകേന്ദ്രങ്ങളിലോ കൃഷിയിലോ മാത്രം ശേഷിക്കുന്നു.')],
+      ['CR', L('Critically Endangered', 'ഗുരുതരമായ വംശനാശഭീഷണി നേരിടുന്നവ'), L('An extremely high risk of dying out in the wild.', 'പ്രകൃതിയിൽനിന്ന് ഇല്ലാതാകാൻ അത്യധികം സാധ്യത.')],
+      ['EN', L('Endangered', 'വംശനാശഭീഷണി നേരിടുന്നവ'), L('A very high risk of dying out in the wild.', 'പ്രകൃതിയിൽനിന്ന് ഇല്ലാതാകാൻ വളരെ ഉയർന്ന സാധ്യത.')],
+      ['VU', L('Vulnerable', 'വംശനാശ സാധ്യതയുള്ളവ'), L('A high risk of dying out in the wild.', 'പ്രകൃതിയിൽനിന്ന് ഇല്ലാതാകാൻ ഉയർന്ന സാധ്യത.')],
+      ['NT', L('Near Threatened', 'ഭീഷണിയുടെ വക്കിലുള്ളവ'), L('Close to qualifying as threatened, or likely to qualify soon.', 'ഭീഷണി നേരിടുന്നവയുടെ പട്ടികയിൽ ഉൾപ്പെടാൻ അടുത്തെത്തിയവ.')],
+      ['LC', L('Least Concern', 'ആശങ്കാജനകമല്ലാത്തവ'), L('Assessed and found not to be near any threatened category. Often widespread.', 'വിലയിരുത്തിയപ്പോൾ ഭീഷണിയുടെ അടുത്തെങ്ങുമില്ലെന്നു കണ്ടവ. പലതും വ്യാപകമായി കാണുന്നവ.')],
+      ['DD', L('Data Deficient', 'വിവരങ്ങൾ അപര്യാപ്തമായവ'), L('Too little is known to judge the risk. It does not mean the species is safe.', 'അപകടസാധ്യത നിർണയിക്കാൻ വേണ്ടത്ര വിവരമില്ല. ജീവജാതി സുരക്ഷിതമാണെന്ന് ഇതിന് അർഥമില്ല.')]];
+    const CATS_EN = { EX: 'Extinct', EW: 'Extinct in the Wild', CR: 'Critically Endangered', EN: 'Endangered', VU: 'Vulnerable', NT: 'Near Threatened', LC: 'Least Concern', DD: 'Data Deficient' };
+    const catRows = CATS.map(([code, name, what]) => ({ rec: ['fw:categories'], cells: [{ h: `<b>${code}</b> ${esc(name)}${G ? ` <span class="nat" lang="en">${esc(CATS_EN[code])}</span>` : ''}`, c: 'nm' }, what] }));
+    const sc = fv('scope'), ov = fv('overall'), sf = fv('status-fishes'), sm = fv('status-molluscs'), sa = fv('status-all'), eft = fv('endemic-fishes-threat'), oc = fv('odonate-count'), ra = fv('rich-all'), ea = fv('endemic-all'), ta = fv('threatened-all'),
+      rf = fv('rich-fishes'), efr = fv('endemic-fishes-rivers'), rm = fv('rich-molluscs'), ro = fv('rich-odonates'), rp = fv('rich-plants'), ppl = fv('people'), tp = fv('threat-pollution');
+    const SOUTH_BOX = [73.9, 8.0, 78.5, 14.7];
+    pg.body = `
+${fw(['published', 'scope', 'overall', 'status-fishes', 'endemic-fishes-threat', 'rich-all'], L(`In ${fv('published').year} the International Union for Conservation of Nature (IUCN) and the Zoo Outreach Organisation published an assessment of freshwater life in the rivers that rise in the Western Ghats. It covered <b>${n_(sc.all)}</b> kinds of fishes, molluscs, dragonflies and damselflies, and aquatic plants. Of those with enough data to judge, <b>${pc(ov.pctThreatened)}</b> (${n_(ov.threatened)}) were threatened with extinction. Fishes were worst off: ${pc(sf.pctThreatened)} threatened (${n_(sf.threatened)} of ${n_(sf.total)} assessed), and ${pc(eft.pct)} of the fishes found nowhere else. The rivers with the most species, and the most threatened species, were in the south: in Kerala, southern Karnataka and western Tamil Nadu.`,
+  `പശ്ചിമഘട്ടത്തിൽ ഉത്ഭവിക്കുന്ന നദികളിലെ ശുദ്ധജല ജീവജാലങ്ങളെക്കുറിച്ചുള്ള ഒരു വിലയിരുത്തൽ ${fv('published').year}-ൽ അന്താരാഷ്ട്ര പ്രകൃതിസംരക്ഷണ സംഘടനയും (ഐ.യു.സി.എൻ.) സൂ ഔട്ട്റീച്ച് ഓർഗനൈസേഷനും ചേർന്നു പ്രസിദ്ധീകരിച്ചു. മത്സ്യങ്ങൾ, മൊളസ്കുകൾ, തുമ്പികൾ, ജലസസ്യങ്ങൾ എന്നിവയിലായി <b>${n_(sc.all)}</b> ജീവജാതികളെയാണ് അതിൽ പരിശോധിച്ചത്. വേണ്ടത്ര വിവരങ്ങളുള്ളവയിൽ <b>${pc(ov.pctThreatened)}</b> (${n_(ov.threatened)} എണ്ണം) വംശനാശഭീഷണി നേരിടുന്നതായി കണ്ടു. ഏറ്റവും മോശം അവസ്ഥ മത്സ്യങ്ങളുടേതാണ്: ${pc(sf.pctThreatened)} ഭീഷണിയിൽ (വിലയിരുത്തിയ ${n_(sf.total)}-ൽ ${n_(sf.threatened)}); മറ്റെങ്ങും കാണാത്ത മത്സ്യങ്ങളിൽ ${pc(eft.pct)}. ഏറ്റവും കൂടുതൽ ജീവജാതികളും ഭീഷണി നേരിടുന്നവയും ഉള്ള നദികൾ തെക്കാണ്: കേരളത്തിലും തെക്കൻ കർണാടകയിലും പടിഞ്ഞാറൻ തമിഴ്നാട്ടിലും.`), 'p', 'lead')}
+<div class="base">
+<h2>${L('Read this first: an old baseline', 'ആദ്യം ഇതു വായിക്കുക: ഇതൊരു പഴയ കണക്കാണ്')}</h2>
+${fw(['published', 'workshops'], L(`<b>These figures are a baseline, not today's position.</b> The report was published in ${fv('published').year} and its assessments were made at workshops in ${fv('workshops').year}. It shows what was known then.`,
+  `<b>ഈ കണക്കുകൾ ഒരു അടിസ്ഥാനരേഖയാണ്; ഇന്നത്തെ സ്ഥിതിയല്ല.</b> റിപ്പോർട്ട് പ്രസിദ്ധീകരിച്ചത് ${fv('published').year}-ലാണ്; അതിലെ വിലയിരുത്തലുകൾ നടന്നത് ${fv('workshops').year}-ലെ ശിൽപശാലകളിലും. അന്ന് അറിയാമായിരുന്ന കാര്യങ്ങളാണ് ഇതിലുള്ളത്.`))}
+<p>${L(`<b>The status of species has changed since.</b> Species have been assessed again, new species have been described and some scientific names have changed. So this page gives counts only and does not state the category of any single species. To find the status of a species today, look it up on the live ${redlist}.`,
+  `<b>അതിനുശേഷം ജീവജാതികളുടെ പദവികൾ മാറിയിട്ടുണ്ട്.</b> പലതിനെയും വീണ്ടും വിലയിരുത്തി, പുതിയ ജീവജാതികളെ കണ്ടെത്തി, ചില ശാസ്ത്രനാമങ്ങൾ മാറി. അതിനാൽ ഈ പേജിൽ എണ്ണങ്ങൾ മാത്രമേയുള്ളൂ; ഒരു ജീവജാതിയുടെയും പദവി ഇവിടെ പറയുന്നില്ല. ഒരു ജീവജാതിയുടെ ഇന്നത്തെ പദവി അറിയാൻ ഐ.യു.സി.എൻ. റെഡ് ലിസ്റ്റിന്റെ വെബ്സൈറ്റിൽ (${redlist}) നോക്കുക.`)}</p>
+${fw(['survey-bias'], L(`<b>The southern lead is partly a matter of where people have looked.</b> The report says so itself: it puts the lower numbers recorded in the northern Ghats down mainly to too few surveys of the rivers there, and warns that maps of species numbers can simply follow survey effort.`,
+  `<b>തെക്കൻ ഭാഗത്തിന്റെ മുൻതൂക്കം ഭാഗികമായി സർവേകൾ നടന്ന ഇടങ്ങളെ ആശ്രയിച്ചാണ്.</b> റിപ്പോർട്ടുതന്നെ ഇതു പറയുന്നു: വടക്കൻ പശ്ചിമഘട്ടത്തിൽ രേഖപ്പെടുത്തിയ എണ്ണം കുറയാൻ പ്രധാന കാരണം അവിടത്തെ നദികളിൽ വേണ്ടത്ര സർവേകൾ നടക്കാത്തതാണെന്നും, ജീവജാതികളുടെ എണ്ണം കാണിക്കുന്ന ഭൂപടങ്ങൾ സർവേകളുടെ തോതിനെ പിന്തുടരാമെന്നും അതു മുന്നറിയിപ്പു നൽകുന്നു.`))}
+</div>
+<h2>${L('What was assessed', 'വിലയിരുത്തിയത് എന്തെല്ലാം')}</h2>
+<ul class="key">
+${fw(['scope', 'plant-families'], L(`Four groups: ${n_(sc.fishes)} fishes; ${n_(sc.molluscs)} molluscs (snails and mussels); ${n_(sc.odonates)} odonates (dragonflies and damselflies); and ${n_(sc.plants)} aquatic plants, taken from ${n_(fv('plant-families').families)} chosen plant families.`,
+  `നാലു വിഭാഗങ്ങൾ: ${n_(sc.fishes)} മത്സ്യങ്ങൾ; ${n_(sc.molluscs)} മൊളസ്കുകൾ (ഒച്ചുകളും കക്കകളും); ${n_(sc.odonates)} തുമ്പികൾ (കല്ലൻതുമ്പികളും സൂചിത്തുമ്പികളും); തിരഞ്ഞെടുത്ത ${n_(fv('plant-families').families)} സസ്യകുടുംബങ്ങളിൽനിന്ന് ${n_(sc.plants)} ജലസസ്യങ്ങൾ.`), 'li')}
+${fw(['area'], L(`The area is wider than the hills. Every river system that begins in the Western Ghats is followed to the sea, so the whole of the Krishna, Godavari, Kaveri and Tapi systems is counted.`,
+  `മലനിരയെക്കാൾ വിശാലമാണ് പഠനപ്രദേശം. പശ്ചിമഘട്ടത്തിൽ തുടങ്ങുന്ന ഓരോ നദീവ്യൂഹത്തെയും കടൽ വരെ പിന്തുടരുന്നു; അതിനാൽ കൃഷ്ണ, ഗോദാവരി, കാവേരി, താപി നദീവ്യൂഹങ്ങൾ മുഴുവനായും ഇതിൽപ്പെടും.`), 'li')}
+${fw(['sub-basins'], L(`Each species was mapped to the river sub-basins it lives in. There are ${n_(fv('sub-basins').subBasins)} sub-basins in the area.`, `ഓരോ ജീവജാതിയെയും അതു ജീവിക്കുന്ന ഉപനദീതടങ്ങളിൽ ഭൂപടത്തിൽ രേഖപ്പെടുത്തി. പഠനപ്രദേശത്ത് ${n_(fv('sub-basins').subBasins)} ഉപനദീതടങ്ങളുണ്ട്.`), 'li')}
+${fw(['experts'], L(`More than ${n_(fv('experts').experts)} experts took part, and the assessments were reviewed at workshops.`, `${n_(fv('experts').experts)}-ലധികം വിദഗ്ധർ പങ്കെടുത്തു; വിലയിരുത്തലുകൾ ശിൽപശാലകളിൽ പുനഃപരിശോധിച്ചു.`), 'li')}
+${fw(['people'], L(`Why it matters to people: the report says the Ghats directly supply about ${n_(ppl.direct)} million people with drinking water, irrigation and hydropower, and that the wider region these rivers cross supports about ${n_(ppl.wider)} million.`,
+  `ജനങ്ങൾക്ക് ഇതിന്റെ പ്രാധാന്യം: പശ്ചിമഘട്ടം ഏകദേശം ${n_(ppl.direct)} ദശലക്ഷം പേർക്ക് കുടിവെള്ളവും ജലസേചനവും ജലവൈദ്യുതിയും നേരിട്ടു നൽകുന്നുവെന്നും, ഈ നദികൾ ഒഴുകുന്ന വിശാല പ്രദേശം ഏകദേശം ${n_(ppl.wider)} ദശലക്ഷം പേരെ താങ്ങിനിർത്തുന്നുവെന്നും റിപ്പോർട്ട് പറയുന്നു.`), 'li')}
+</ul>
+<h2>${L('How many are threatened, group by group', 'ഭീഷണി നേരിടുന്നവ എത്ര: വിഭാഗം തിരിച്ച്')}</h2>
+<p>${L('The letters are Red List categories, explained at the foot of the page. Threatened means the three categories CR, EN and VU together.', 'അക്ഷരങ്ങൾ റെഡ് ലിസ്റ്റ് വിഭാഗങ്ങളുടെ ചുരുക്കപ്പേരുകളാണ്; വിശദീകരണം പേജിന്റെ ഒടുവിലുണ്ട്. CR, EN, VU എന്നീ മൂന്നു വിഭാഗങ്ങളും ചേർന്നതാണ് «ഭീഷണി നേരിടുന്നവ».')}</p>
+${pg.table(L(['Group', 'Assessed', 'CR', 'EN', 'VU', 'Threatened', 'Share threatened', 'NT', 'LC', 'DD'], ['വിഭാഗം', 'വിലയിരുത്തിയവ', 'CR', 'EN', 'VU', 'ഭീഷണി നേരിടുന്നവ', 'ഭീഷണി നേരിടുന്നവയുടെ ശതമാനം', 'NT', 'LC', 'DD']), statusRows, 'wide')}
+<ul class="key">
+${fw(['status-all', 'overall'], L(`The share threatened is worked out over the species with enough data, so the Data Deficient ones are left out of the sum. None of the ${n_(sa.total)} was assessed as Extinct or Extinct in the Wild.`,
+  `ഭീഷണി നേരിടുന്നവയുടെ ശതമാനം കണക്കാക്കുന്നത് വേണ്ടത്ര വിവരങ്ങളുള്ള ജീവജാതികളെ മാത്രം അടിസ്ഥാനമാക്കിയാണ്; വിവരങ്ങൾ അപര്യാപ്തമായവയെ (DD) കണക്കിൽ ഉൾപ്പെടുത്തിയിട്ടില്ല. ${n_(sa.total)} ജീവജാതികളിൽ ഒന്നിനെയും വംശനാശം സംഭവിച്ചതായോ വന്യതയിൽ വംശനാശം സംഭവിച്ചതായോ വിലയിരുത്തിയിട്ടില്ല.`), 'li')}
+${fw(['overall'], L(`A further ${pc(ov.pctNearThreatened)} were Near Threatened. ${n_(ov.dataDeficient)} were Data Deficient; in the two invertebrate groups, molluscs and odonates, the share was ${pc(ov.pctDataDeficientInvertebrates)} on average. Many Data Deficient species are known only from old records, and the report expects many of them to prove threatened.`,
+  `മറ്റൊരു ${pc(ov.pctNearThreatened)} ഭീഷണിയുടെ വക്കിലുള്ളവയാണ് (NT). ${n_(ov.dataDeficient)} എണ്ണം വിവരങ്ങൾ അപര്യാപ്തമായവ (DD); നട്ടെല്ലില്ലാത്ത രണ്ടു വിഭാഗങ്ങളിൽ (മൊളസ്കുകൾ, തുമ്പികൾ) ഇതു ശരാശരി ${pc(ov.pctDataDeficientInvertebrates)}. ഇവയിൽ പലതും പഴയ രേഖകളിൽനിന്നു മാത്രം അറിയപ്പെടുന്നവയാണ്; പലതും ഭീഷണി നേരിടുന്നവയാകാമെന്ന് റിപ്പോർട്ട് കരുതുന്നു.`), 'li')}
+</ul>
+<h2>${L('Found nowhere else: endemic species', 'മറ്റെങ്ങും കാണാത്തവ: തദ്ദേശീയ ജീവജാതികൾ')}</h2>
+<p>${L('Endemic here means living only in the area the report covers.', 'റിപ്പോർട്ട് ഉൾക്കൊള്ളുന്ന പ്രദേശത്തു മാത്രം ജീവിക്കുന്നവയെയാണ് ഇവിടെ തദ്ദേശീയം എന്നു പറയുന്നത്.')}</p>
+${pg.table(L(['Group', 'Endemic species', 'Share of the group', 'Note'], ['വിഭാഗം', 'തദ്ദേശീയ ജീവജാതികൾ', 'വിഭാഗത്തിലെ പങ്ക്', 'കുറിപ്പ്']), endemicRows)}
+${fw(['endemic-fishes-threat'], L(`The endemic fishes carry most of the risk. ${pc(eft.pct)} of those with enough data (${n_(eft.threatened)} species) were threatened and another ${n_(eft.dataDeficient)} were Data Deficient. Of the ${n_(eft.allThreatened)} threatened fishes, all but one were endemic.`,
+  `അപകടസാധ്യതയുടെ ഏറിയ പങ്കും തദ്ദേശീയ മത്സ്യങ്ങൾക്കാണ്. വേണ്ടത്ര വിവരങ്ങളുള്ളവയിൽ ${pc(eft.pct)} (${n_(eft.threatened)} ജീവജാതികൾ) ഭീഷണി നേരിടുന്നു; മറ്റൊരു ${n_(eft.dataDeficient)} എണ്ണം വിവരങ്ങൾ അപര്യാപ്തമായവ. ഭീഷണി നേരിടുന്ന ${n_(eft.allThreatened)} മത്സ്യങ്ങളിൽ ഒന്നൊഴികെ എല്ലാം തദ്ദേശീയമാണ്.`))}
+<h2>${L('The rivers the report names as richest', 'ഏറ്റവും സമ്പന്നമെന്നു റിപ്പോർട്ട് പറയുന്ന നദികൾ')}</h2>
+${fw(['rich-all', 'endemic-all', 'threatened-all', 'kba-top'], L(`The report counts species in each sub-basin and names the rivers in the top class of each map. For fishes, molluscs and odonates together, the richest sub-basins hold ${ra.topClass} species, the ones with most endemics ${ea.topClass} endemic species, and the ones with most threatened species ${ta.topClass}. The sub-basins that best fit the tests for a Key Biodiversity Area hold ${kt.topClassAll} qualifying species. Aquatic plants are left out of these combined counts, because not every plant could be mapped to a sub-basin.`,
+  `ഓരോ ഉപനദീതടത്തിലെയും ജീവജാതികളെ റിപ്പോർട്ട് എണ്ണുകയും, ഓരോ ഭൂപടത്തിലെയും ഏറ്റവും ഉയർന്ന ശ്രേണിയിൽ വരുന്ന നദികളുടെ പേരു പറയുകയും ചെയ്യുന്നു. മത്സ്യങ്ങളും മൊളസ്കുകളും തുമ്പികളും ചേർത്ത്, ഏറ്റവും സമ്പന്നമായ ഉപനദീതടങ്ങളിൽ ${ra.topClass} ജീവജാതികളുണ്ട്; തദ്ദേശീയ ജീവജാതികൾ ഏറ്റവും കൂടുതലുള്ളവയിൽ ${ea.topClass}; ഭീഷണി നേരിടുന്നവ ഏറ്റവും കൂടുതലുള്ളവയിൽ ${ta.topClass}. പ്രധാന ജൈവവൈവിധ്യ മേഖലയുടെ മാനദണ്ഡങ്ങൾ ഏറ്റവും നന്നായി പാലിക്കുന്ന ഉപനദീതടങ്ങളിൽ യോഗ്യതയുള്ള ${kt.topClassAll} ജീവജാതികളുണ്ട്. എല്ലാ സസ്യങ്ങളെയും ഉപനദീതടം തിരിച്ചു രേഖപ്പെടുത്താൻ കഴിയാത്തതിനാൽ ജലസസ്യങ്ങളെ ഈ സംയുക്ത കണക്കുകളിൽ ചേർത്തിട്ടില്ല.`))}
+<div class="split">
+${fig(smap({ box: SOUTH_BOX, title: L('Map of the southern Western Ghats with numbered places on the rivers the report names', 'തെക്കൻ പശ്ചിമഘട്ടത്തിന്റെ ഭൂപടം: റിപ്പോർട്ടിൽ പേരുള്ള നദികളിലെ സ്ഥലങ്ങൾ ക്രമനമ്പർ സഹിതം'), rivers: ['Kaveri', 'Tungabhadra', 'Krishna'], pts: wherePlaces.map((p, i) => pt(p.n, i + 1, SHAPE[p.n])), names: [{ t: 'Karnataka', lat: 13.6, lon: 76.6 }, { t: 'Kerala', lat: 9.0, lon: 75.2 }, { t: 'Tamil Nadu', lat: 10.2, lon: 77.75 }].map(q => ({ ...q, t: sts(q.t) })) }),   // layout only: where the state names are printed
+  L('Numbers match the second table. Each mark is a place in this map\'s data whose own record names the river; it is not the river\'s source or mouth, and it is not a species record. Of these rivers only the Kaveri is drawn as a line.', 'സംഖ്യകൾ രണ്ടാമത്തെ പട്ടികയിലെ ക്രമനമ്പറുകളാണ്. ഓരോ അടയാളവും ഈ ഭൂപടത്തിന്റെ വിവരശേഖരത്തിലുള്ള ഒരു സ്ഥലമാണ്; ആ സ്ഥലത്തിന്റെ രേഖയിൽ നദിയുടെ പേരുണ്ട്. അത് നദിയുടെ ഉത്ഭവസ്ഥാനമോ പതനസ്ഥാനമോ അല്ല; ജീവജാതിയെ കണ്ട ഇടവുമല്ല. ഈ നദികളിൽ കാവേരി മാത്രമാണ് വരയായി കാണിച്ചിരിക്കുന്നത്.'))}
+<div>
+<p>${L('Yes means the report names the river in the top class of that map.', '«ഉണ്ട്» എന്നാൽ ആ ഭൂപടത്തിലെ ഏറ്റവും ഉയർന്ന ശ്രേണിയിൽ റിപ്പോർട്ട് ആ നദിയുടെ പേരു പറയുന്നു എന്നർഥം.')}</p>
+${pg.table(L(['River', 'Most species', 'Most endemic species', 'Most threatened species', 'Best fit for a Key Biodiversity Area', 'On this site'], ['നദി', 'ഏറ്റവും കൂടുതൽ ജീവജാതികൾ', 'ഏറ്റവും കൂടുതൽ തദ്ദേശീയ ജീവജാതികൾ', 'ഭീഷണി നേരിടുന്നവ ഏറ്റവും കൂടുതൽ', 'പ്രധാന ജൈവവൈവിധ്യ മേഖലയ്ക്ക് ഏറ്റവും യോജിച്ചവ', 'ഈ സൈറ്റിൽ']), riverRows, 'wide')}
+</div>
+</div>
+<h2>${L('Where these rivers are on this site', 'ഈ നദികൾ ഈ സൈറ്റിൽ എവിടെ')}</h2>
+<p>${L('The map\'s data has no record of its own for most of these rivers. These are the places whose records name them, north to south. Each name opens its place page where there is one; the small link opens the place on the map.', 'ഈ നദികളിൽ മിക്കതിനും ഭൂപടത്തിന്റെ വിവരശേഖരത്തിൽ സ്വന്തമായ രേഖയില്ല. അവയുടെ പേരു പറയുന്ന രേഖകളുള്ള സ്ഥലങ്ങളാണ് താഴെ, വടക്കുനിന്ന് തെക്കോട്ട്. ഓരോ പേരും ത്രിമാന ഭൂപടത്തിൽ ആ സ്ഥലം തുറക്കും.')}</p>
+${pg.table(L(['No.', 'Place', 'River or rivers', 'What the place\'s record says'], ['നമ്പർ', 'സ്ഥലം', 'നദി / നദികൾ', 'സ്ഥലത്തിന്റെ രേഖയിൽ പറയുന്നത്']), whereRows)}
+<h2>${L('Group by group', 'ഓരോ വിഭാഗത്തിലും')}</h2>
+<ul class="key">
+${fw(['rich-fishes'], L(`<b>Fishes.</b> The richest sub-basins hold ${rf.topClass} fish species: the Periyar, Chalakudy, Bharathapuzha, Pamba and Chaliyar, and the upper Kaveri, Pambar, Moyar and Bhavani. The upper Tunga, Bhadra, Krishna and Bhima come next with ${rf.nextClass}. The Periyar, Chalakudy and Pambar have the most threatened fishes. On this site the Chalakudy is at ${lk('Athirappilly Falls')}.`,
+  `<b>മത്സ്യങ്ങൾ.</b> ഏറ്റവും സമ്പന്നമായ ഉപനദീതടങ്ങളിൽ ${rf.topClass} മത്സ്യജാതികളുണ്ട്: പെരിയാർ, ചാലക്കുടിപ്പുഴ, ഭാരതപ്പുഴ, പമ്പ, ചാലിയാർ; കാവേരിയുടെ മുകൾഭാഗം, പാമ്പാർ, മോയാർ, ഭവാനി. തൊട്ടുപിന്നിൽ ${rf.nextClass} ജീവജാതികളുമായി തുംഗ, ഭദ്ര, കൃഷ്ണ, ഭീമ നദികളുടെ മുകൾഭാഗങ്ങൾ. ഭീഷണി നേരിടുന്ന മത്സ്യങ്ങൾ ഏറ്റവും കൂടുതൽ പെരിയാറിലും ചാലക്കുടിപ്പുഴയിലും പാമ്പാറിലുമാണ്. ഈ സൈറ്റിൽ ചാലക്കുടിപ്പുഴ കാണാവുന്നത്: ${lk('Athirappilly Falls')}.`), 'li', '', ['Athirappilly Falls'])}
+${fw(['endemic-fishes-rivers'], L(`<b>Endemic fishes.</b> The top class is ${efr.topClass} endemic species in a sub-basin: the Chaliyar, Bharathapuzha, Chalakudy, Periyar and Pamba, and the upper Bhavani, Tambraparni and Kaveri.`,
+  `<b>തദ്ദേശീയ മത്സ്യങ്ങൾ.</b> ഏറ്റവും ഉയർന്ന ശ്രേണി ഒരു ഉപനദീതടത്തിൽ ${efr.topClass} തദ്ദേശീയ ജീവജാതികളാണ്: ചാലിയാർ, ഭാരതപ്പുഴ, ചാലക്കുടിപ്പുഴ, പെരിയാർ, പമ്പ; ഭവാനി, താമ്രപർണി, കാവേരി എന്നിവയുടെ മുകൾഭാഗങ്ങൾ.`), 'li')}
+${fw(['rich-molluscs'], L(`<b>Molluscs.</b> The pattern is the other way round. The richest sub-basins, with ${rm.topClass} species, are in the north of the area: the Purna, Wardha, lower Narmada and Manjira, and the upper Krishna and Bhima. The most threatened molluscs, ${n_(rm.threatenedPerSubBasin)} in a sub-basin, are in the Tunga and Varada, the Sharavati and the Savitri. None is recorded in the southern Ghats. The report puts both findings down to where molluscs have been studied. On this site the Sharavati is at ${lk('Jog Falls')} and the Tunga at ${lk('Kudremukh')}.`,
+  `<b>മൊളസ്കുകൾ.</b> ഇവിടെ ചിത്രം നേരെ മറിച്ചാണ്. ${rm.topClass} ജീവജാതികളുള്ള ഏറ്റവും സമ്പന്നമായ ഉപനദീതടങ്ങൾ പഠനപ്രദേശത്തിന്റെ വടക്കാണ്: പൂർണ, വർധ, നർമദയുടെ താഴ്ഭാഗം, മഞ്ജീര; കൃഷ്ണയുടെയും ഭീമയുടെയും മുകൾഭാഗങ്ങൾ. ഭീഷണി നേരിടുന്ന മൊളസ്കുകൾ ഏറ്റവും കൂടുതൽ (ഒരു ഉപനദീതടത്തിൽ ${n_(rm.threatenedPerSubBasin)}) തുംഗ, വരദ, ശരാവതി, സാവിത്രി നദികളിലാണ്. തെക്കൻ പശ്ചിമഘട്ടത്തിൽ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല. മൊളസ്കുകളെക്കുറിച്ചു പഠനം നടന്ന ഇടങ്ങളാണ് ഈ രണ്ടു ഫലങ്ങൾക്കും കാരണമെന്നു റിപ്പോർട്ട് പറയുന്നു. ഈ സൈറ്റിൽ ശരാവതി: ${lk('Jog Falls')}; തുംഗ: ${lk('Kudremukh')}.`), 'li', '', ['Jog Falls', 'Kudremukh'])}
+${fw(['rich-odonates'], L(`<b>Dragonflies and damselflies.</b> The richest sub-basins, with ${ro.topClass} species, are in southern Karnataka and northern Kerala.`, `<b>തുമ്പികൾ.</b> ${ro.topClass} ജീവജാതികളുള്ള ഏറ്റവും സമ്പന്നമായ ഉപനദീതടങ്ങൾ തെക്കൻ കർണാടകയിലും വടക്കൻ കേരളത്തിലുമാണ്.`), 'li')}
+${fw(['rich-plants'], L(`<b>Aquatic plants.</b> Two areas stand out: ${rp.southClass} species in Kerala and Tamil Nadu (the Chaliyar, Bhavani, Kabini, Periyar and Pamba systems), and ${rp.konkanClass} from the Shastri river to the Kali river in southern Maharashtra, Goa and northern Karnataka.`,
+  `<b>ജലസസ്യങ്ങൾ.</b> രണ്ടു മേഖലകൾ മുന്നിട്ടുനിൽക്കുന്നു: കേരളത്തിലും തമിഴ്നാട്ടിലും ${rp.southClass} ജീവജാതികൾ (ചാലിയാർ, ഭവാനി, കബിനി, പെരിയാർ, പമ്പ നദീവ്യൂഹങ്ങൾ); തെക്കൻ മഹാരാഷ്ട്ര, ഗോവ, വടക്കൻ കർണാടക എന്നിവിടങ്ങളിൽ ശാസ്ത്രി നദി മുതൽ കാളി നദി വരെ ${rp.konkanClass}.`), 'li')}
+</ul>
+<h2>${L('Main threats', 'പ്രധാന ഭീഷണികൾ')}</h2>
+<p>${L('Each figure is the share of all species in the group that the threat affects. One species can face several threats, so a column does not add up to a whole.', 'ഓരോ കണക്കും ആ വിഭാഗത്തിലെ ആകെ ജീവജാതികളിൽ ആ ഭീഷണി ബാധിക്കുന്നവയുടെ ശതമാനമാണ്. ഒരു ജീവജാതിക്കു പല ഭീഷണികൾ ഉണ്ടാകാം; അതിനാൽ ഒരു നിരയിലെ കണക്കുകൾ കൂട്ടിയാൽ പൂർണസംഖ്യ കിട്ടില്ല.')}</p>
+${pg.table(L(['Threat', 'Fishes', 'Molluscs', 'Odonates', 'Aquatic plants', 'What stands out'], ['ഭീഷണി', 'മത്സ്യങ്ങൾ', 'മൊളസ്കുകൾ', 'തുമ്പികൾ', 'ജലസസ്യങ്ങൾ', 'ശ്രദ്ധേയമായത്']), threatRows)}
+<h2>${L('Protection and Key Biodiversity Areas', 'സംരക്ഷണവും പ്രധാന ജൈവവൈവിധ്യ മേഖലകളും')}</h2>
+<ul class="key">
+${fw(['protected-areas'], L(`The report counts ${n_(pa.protectedAreas)} protected areas in the Western Ghats proper: ${n_(pa.nationalParks)} national parks and ${n_(pa.wildlifeSanctuaries)} wildlife sanctuaries, covering ${n_(pa.areaKm2)} km², or ${pc(pa.pctOfHotspot)} of it. Land above ${n_(pa.bestAboveM)} m is the best covered and land below ${n_(pa.leastBelowM)} m the least. These figures come from an earlier study that the report cites.`,
+  `പശ്ചിമഘട്ട മലനിരയിൽ ${n_(pa.protectedAreas)} സംരക്ഷിത പ്രദേശങ്ങളുണ്ടെന്നു റിപ്പോർട്ട് പറയുന്നു: ${n_(pa.nationalParks)} ദേശീയോദ്യാനങ്ങളും ${n_(pa.wildlifeSanctuaries)} വന്യജീവി സങ്കേതങ്ങളും; ആകെ ${n_(pa.areaKm2)} ച.കി.മീ, അതായത് മലനിരയുടെ ${pc(pa.pctOfHotspot)}. ${n_(pa.bestAboveM)} മീറ്ററിനു മുകളിലുള്ള പ്രദേശങ്ങൾക്കാണ് ഏറ്റവും നല്ല സംരക്ഷണം; ${n_(pa.leastBelowM)} മീറ്ററിനു താഴെയുള്ളവയ്ക്ക് ഏറ്റവും കുറവ്. റിപ്പോർട്ട് ഉദ്ധരിക്കുന്ന ഒരു മുൻപഠനത്തിൽനിന്നുള്ളതാണ് ഈ കണക്കുകൾ.`), 'li')}
+${fw(['protected-areas', 'no-freshwater-reserve'], L(`Hill streams lie mostly inside protected areas. The larger rivers of the lowlands are largely unprotected and open to all. No protected area had been set up only for freshwater life.`,
+  `മലയരുവികൾ ഏറിയ പങ്കും സംരക്ഷിത പ്രദേശങ്ങൾക്കുള്ളിലാണ്. സമതലങ്ങളിലെ വലിയ നദികൾക്ക് മിക്കയിടത്തും സംരക്ഷണമില്ല; അവ ആർക്കും പ്രവേശിക്കാവുന്നവയാണ്. ശുദ്ധജല ജീവജാലങ്ങൾക്കു മാത്രമായി ഒരു സംരക്ഷിത പ്രദേശവും സ്ഥാപിച്ചിരുന്നില്ല.`), 'li')}
+${fw(['kba', 'kba-method'], L(`${n_(kb.qualify)} of the ${n_(kb.ofSubBasins)} sub-basins passed the tests for a potential freshwater Key Biodiversity Area. A sub-basin passed if it held a threatened species, or a species with a small range: under ${n_(km.rangeFishesMolluscsKm2)} km² for fishes and molluscs, under ${n_(km.rangeOdonatesKm2)} km² for odonates. The word potential matters. This was a first screening, and the report did not formally designate any area.`,
+  `${n_(kb.ofSubBasins)} ഉപനദീതടങ്ങളിൽ ${n_(kb.qualify)} എണ്ണം സാധ്യതയുള്ള ശുദ്ധജല പ്രധാന ജൈവവൈവിധ്യ മേഖലയുടെ മാനദണ്ഡങ്ങൾ പാലിച്ചു. ഭീഷണി നേരിടുന്ന ഒരു ജീവജാതിയോ, ചെറിയ വ്യാപനപരിധി മാത്രമുള്ള ഒരു ജീവജാതിയോ ഉണ്ടെങ്കിൽ ഉപനദീതടം യോഗ്യത നേടും: മത്സ്യങ്ങൾക്കും മൊളസ്കുകൾക്കും ${n_(km.rangeFishesMolluscsKm2)} ച.കി.മീറ്ററിൽ താഴെ, തുമ്പികൾക്ക് ${n_(km.rangeOdonatesKm2)} ച.കി.മീറ്ററിൽ താഴെ. «സാധ്യതയുള്ള» എന്ന വാക്ക് പ്രധാനമാണ്. ഇത് ആദ്യഘട്ട പരിശോധന മാത്രമായിരുന്നു; ഒരു പ്രദേശത്തെയും റിപ്പോർട്ട് ഔദ്യോഗികമായി പ്രഖ്യാപിച്ചിട്ടില്ല.`), 'li')}
+</ul>
+${pg.table(L(['Group', 'Sub-basins with a threatened species', 'Sub-basins with a small-range species', 'Sub-basins that pass'], ['വിഭാഗം', 'ഭീഷണി നേരിടുന്ന ജീവജാതിയുള്ള ഉപനദീതടങ്ങൾ', 'ചെറിയ വ്യാപനപരിധിയുള്ള ജീവജാതിയുള്ള ഉപനദീതടങ്ങൾ', 'യോഗ്യത നേടുന്ന ഉപനദീതടങ്ങൾ']), kbaRows)}
+${fw(['kba-top'], L(`The sub-basins with the most qualifying species (${kt.topClassAll}) are the Pamba, Manimala, Periyar, Bharathapuzha and Chaliyar, with the upper Bhavani, the Moyar and the upper Kabini; for fishes alone the top class is ${kt.topClassFishes}. In the next class (${kt.nextClassAll}) the Meenachil, upper Muvattupuzha and Kuttiyadi catchments had no cover at all from the Key Biodiversity Areas already mapped for land animals and plants.`,
+  `യോഗ്യതയുള്ള ജീവജാതികൾ ഏറ്റവും കൂടുതലുള്ള (${kt.topClassAll}) ഉപനദീതടങ്ങൾ പമ്പ, മണിമലയാർ, പെരിയാർ, ഭാരതപ്പുഴ, ചാലിയാർ എന്നിവയും ഭവാനിയുടെ മുകൾഭാഗം, മോയാർ, കബിനിയുടെ മുകൾഭാഗം എന്നിവയുമാണ്; മത്സ്യങ്ങൾ മാത്രമെടുത്താൽ ഏറ്റവും ഉയർന്ന ശ്രേണി ${kt.topClassFishes}. തൊട്ടടുത്ത ശ്രേണിയിലെ (${kt.nextClassAll}) മീനച്ചിലാർ, മൂവാറ്റുപുഴയാറിന്റെ മുകൾഭാഗം, കുറ്റ്യാടിപ്പുഴ എന്നീ വൃഷ്ടിപ്രദേശങ്ങൾക്ക്, കരയിലെ ജീവികൾക്കും സസ്യങ്ങൾക്കുമായി നേരത്തേ അടയാളപ്പെടുത്തിയ പ്രധാന ജൈവവൈവിധ്യ മേഖലകളുടെ പരിധിയിൽ ഒട്ടും ഇടമില്ല.`))}
+<h2>${L('Where the report gives two figures', 'റിപ്പോർട്ടിൽ രണ്ടു കണക്കുകൾ കാണുന്നിടങ്ങൾ')}</h2>
+<p>${L('The report does not always agree with itself. Both figures are shown each time, and neither is corrected here.', 'റിപ്പോർട്ടിലെ കണക്കുകൾ എല്ലായിടത്തും തമ്മിൽ യോജിക്കുന്നില്ല. അത്തരം ഇടങ്ങളിൽ രണ്ടു കണക്കും ഇവിടെ കൊടുത്തിരിക്കുന്നു; ഒന്നും തിരുത്തിയിട്ടില്ല.')}</p>
+<ul class="key">
+${fw(['overall'], L(`Data Deficient species: ${pc(ov.pctDataDeficientSummary)} in the summary, ${pc(ov.pctDataDeficientChapter)} in the closing chapter. The summary also rounds the threatened share of ${pc(ov.pctThreatened)} to “close to ${pc(ov.summaryRoundsTo)}”.`,
+  `വിവരങ്ങൾ അപര്യാപ്തമായ ജീവജാതികൾ: സംഗ്രഹത്തിൽ ${pc(ov.pctDataDeficientSummary)}, അവസാന അധ്യായത്തിൽ ${pc(ov.pctDataDeficientChapter)}. ഭീഷണി നേരിടുന്നവയുടെ ${pc(ov.pctThreatened)} എന്ന കണക്കിനെ സംഗ്രഹം «${pc(ov.summaryRoundsTo)}-ത്തോളം» എന്നും പറയുന്നു.`), 'li')}
+${fw(['odonate-count'], L(`Odonates assessed: one page says all ${n_(oc.assessedSaysPage63)} known species were assessed; a later page says ${n_(oc.assessedSaysPage65)} were assessed and ${n_(oc.leftOut)} were left out by mistake. The tables use ${n_(oc.assessedSaysPage65)}.`,
+  `വിലയിരുത്തിയ തുമ്പികൾ: അറിയപ്പെടുന്ന ${n_(oc.assessedSaysPage63)} ജീവജാതികളെയും വിലയിരുത്തിയെന്ന് ഒരു പേജിൽ; ${n_(oc.assessedSaysPage65)} എണ്ണത്തെ വിലയിരുത്തിയെന്നും ${n_(oc.leftOut)} എണ്ണം അബദ്ധത്തിൽ വിട്ടുപോയെന്നും പിന്നീടൊരു പേജിൽ. പട്ടികകളിൽ ${n_(oc.assessedSaysPage65)} ആണ്.`), 'li')}
+${fw(['endemic-odonates'], L(`Endemic odonates: ${n_(eo.endemicInLiterature)} quoted from earlier books and papers, ${n_(eo.endemicInAssessment)} counted in the assessment.`, `തദ്ദേശീയ തുമ്പികൾ: മുൻകാല ഗ്രന്ഥങ്ങളിൽനിന്ന് ഉദ്ധരിക്കുന്നത് ${n_(eo.endemicInLiterature)}; വിലയിരുത്തലിൽ എണ്ണിയത് ${n_(eo.endemicInAssessment)}.`), 'li')}
+${fw(['endemic-fishes', 'endemic-fishes-older'], L(`Endemic fishes: ${pc(ef.pct)} in the fish chapter, from the assessment itself; ${pc(efo.pct)} in the opening chapter, quoted from older studies.`, `തദ്ദേശീയ മത്സ്യങ്ങൾ: മത്സ്യങ്ങളെക്കുറിച്ചുള്ള അധ്യായത്തിൽ, വിലയിരുത്തലിൽനിന്നുതന്നെ, ${pc(ef.pct)}; ആദ്യ അധ്യായത്തിൽ, പഴയ പഠനങ്ങളിൽനിന്ന് ഉദ്ധരിച്ച്, ${pc(efo.pct)}.`), 'li')}
+${fw(['status-fishes', 'status-molluscs', 'threat-pollution'], L(`Rounding: the chapters give the threatened share of fishes as ${pc(sf.roundedInChapter)} (table: ${pc(sf.pctThreatened)}) and of molluscs as ${pc(sm.roundedInChapter)} (table: ${pc(sm.pctThreatened)}). The summary gives the share of fishes harmed by pollution as about ${pc(tp.summaryRoundsFishesTo)} (chapter: ${pc(tp.fishes)}).`,
+  `ഏകദേശ സംഖ്യകൾ: ഭീഷണി നേരിടുന്ന മത്സ്യങ്ങളുടെ പങ്ക് അധ്യായത്തിൽ ${pc(sf.roundedInChapter)} (പട്ടികയിൽ ${pc(sf.pctThreatened)}); മൊളസ്കുകളുടേത് ${pc(sm.roundedInChapter)} (പട്ടികയിൽ ${pc(sm.pctThreatened)}). മലിനീകരണം ബാധിക്കുന്ന മത്സ്യങ്ങളുടെ പങ്ക് സംഗ്രഹത്തിൽ ഏകദേശം ${pc(tp.summaryRoundsFishesTo)} (അധ്യായത്തിൽ ${pc(tp.fishes)}).`), 'li')}
+</ul>
+<h2>${L('Red List categories in plain words', 'റെഡ് ലിസ്റ്റ് വിഭാഗങ്ങൾ ലളിതമായി')}</h2>
+${pg.table(L(['Category', 'What it means'], ['വിഭാഗം', 'അർഥം']), catRows, 'kv')}
+${fw(['categories'], L(`The report lists the names of all eight categories and describes the three threatened ones. The other meanings in this table are the usual IUCN ones, put here in plain words.`, `എട്ടു വിഭാഗങ്ങളുടെയും പേരുകൾ റിപ്പോർട്ടിലുണ്ട്; ഭീഷണി നേരിടുന്ന മൂന്നു വിഭാഗങ്ങളെ അതു വിശദീകരിക്കുന്നു. ഈ പട്ടികയിലെ മറ്റ് അർഥങ്ങൾ ഐ.യു.സി.എൻ. സാധാരണ നൽകുന്നവയാണ്; ഇവിടെ ലളിതമായ വാക്കുകളിൽ കൊടുത്തിരിക്കുന്നു.`), 'p', 'note')}
+<ul class="key">
+<li>${L('<b>Threatened</b> is not a category of its own. It is the three categories CR, EN and VU taken together.', '<b>ഭീഷണി നേരിടുന്നവ</b> എന്നത് പ്രത്യേകമായ ഒരു വിഭാഗമല്ല. CR, EN, VU എന്നീ മൂന്നു വിഭാഗങ്ങളും ചേർന്നതാണ് അത്.')}</li>
+<li>${L('<b>Endemic</b>: living in one region and nowhere else.', '<b>തദ്ദേശീയം</b>: ഒരു പ്രദേശത്തു മാത്രം കാണുന്ന, മറ്റെങ്ങും ഇല്ലാത്ത.')}</li>
+<li>${L('<b>Odonates</b>: dragonflies and damselflies, the insect order <i lang="la">Odonata</i>.', '<b>തുമ്പികൾ</b>: കല്ലൻതുമ്പികളും സൂചിത്തുമ്പികളും ഉൾപ്പെടുന്ന ഷഡ്പദ ഗോത്രം, <i lang="la">Odonata</i>.')}</li>
+<li>${L('<b>Sub-basin</b>: the land drained by one branch of a river system. The report counts species sub-basin by sub-basin.', '<b>ഉപനദീതടം</b>: ഒരു നദീവ്യൂഹത്തിന്റെ ഒരു ശാഖയിലേക്കു വെള്ളമൊഴുകിയെത്തുന്ന പ്രദേശം. റിപ്പോർട്ട് ജീവജാതികളെ എണ്ണുന്നത് ഉപനദീതടം തിരിച്ചാണ്.')}</li>
+<li>${L('<b>Key Biodiversity Area</b>: a site that matters for the survival of species, picked by set tests.', '<b>പ്രധാന ജൈവവൈവിധ്യ മേഖല</b>: ജീവജാതികളുടെ നിലനിൽപ്പിനു പ്രധാനമായ, നിശ്ചിത മാനദണ്ഡങ്ങൾ വെച്ചു തിരഞ്ഞെടുക്കുന്ന പ്രദേശം.')}</li>
+</ul>
+`;
+    pages.push(pg); }
+
   // ---------- 8. At a glance ----------
   { const f = F['Western Ghats'];
     const pg = Page('western-ghats-at-a-glance.html', L('Western Ghats at a glance: quick facts for revision', 'പശ്ചിമഘട്ടം ഒറ്റനോട്ടത്തിൽ: പ്രധാന വസ്തുതകൾ'),
@@ -721,6 +916,8 @@ ul.cards{list-style:none;padding:0;margin:0}ul.cards li{padding:11px 0;border-bo
 .more{columns:2 280px;padding-left:20px}.sources{font-size:14px;color:var(--mute);padding-left:20px;columns:2 320px}.sources li{break-inside:avoid;margin-bottom:4px}.sources b{color:var(--ink);font-weight:600}
 footer{border-top:1px solid var(--line);margin-top:30px;color:var(--mute);font-size:15px}.ponly{display:none}
 figure.loc.solo{position:static;max-width:340px;margin:0 0 14px}
+.base{border:2px solid var(--acc);border-radius:12px;padding:2px 18px 6px;margin:18px 0 6px;background:var(--soft);max-width:48em}.base h2{margin-top:12px}.pgs{font-size:12.5px;color:var(--mute)}.pgs a,.t td.sc a.pg{color:var(--mute);white-space:nowrap}
+.cite{font-size:15px;max-width:52em}.sources .pp{opacity:.8}h2.srch{font-size:18px;margin-top:18px}
 nav .lang{float:right;margin-left:12px;font-weight:600;font-family:"Noto Sans Malayalam","Hanken Grotesk","Nirmala UI",system-ui,sans-serif}
 ul.qa{list-style:none;padding:0;margin:0;max-width:46em}ul.qa li{padding:10px 0;border-bottom:1px solid var(--line)}ul.qa .q{display:block;font-weight:600}ul.qa .an{display:block}
 html[lang=ml] body{font-family:"Noto Sans Malayalam","Hanken Grotesk","Nirmala UI",system-ui,sans-serif;line-height:1.75;overflow-wrap:break-word}
@@ -745,7 +942,8 @@ table.t{font-size:8.5pt;line-height:1.3}.t.wide{font-size:7.5pt;line-height:1.25
 html[lang=ml] body{font:9.5pt/1.5 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif}html[lang=ml] h1{font:700 17pt/1.3 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif;margin:0 0 6pt;max-width:none}
 html[lang=ml] h2{font:700 12pt/1.35 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif}html[lang=ml] table.t{line-height:1.4}html[lang=ml] .t.wide{font-size:7.5pt}html[lang=ml] .t th{font-size:7.5pt}html[lang=ml] .nat{font-size:7pt;color:#333}
 html[lang=ml] ul.cards a{font-size:11.5pt}ul.qa li{padding:3pt 0;border-bottom:.5pt solid #999;break-inside:avoid}
-svg .lb{font-size:11px}ul.cards a{font-size:12pt}ul.cards li{padding:4pt 0}}
+svg .lb{font-size:11px}ul.cards a{font-size:12pt}ul.cards li{padding:4pt 0}
+.base{border:1pt solid #000;background:none;padding:0 8pt 2pt;margin:6pt 0;max-width:none;break-inside:avoid}.base h2{margin-top:5pt}.pgs{font-size:7pt;color:#333}.cite{font-size:8pt;max-width:none}h2.srch{font-size:9pt}}
 `;
 function render(pg, B) {
   const { G, L, nm, LEARN } = B, url = B.base + (pg.hub ? '' : pg.file), img = SITE + 'docs/share.jpg', tw = twin(B, pg), UP = G ? '../' : '';
@@ -755,10 +953,22 @@ function render(pg, B) {
   const ld = [pg.hub
     ? { '@context': 'https://schema.org', '@type': 'ItemList', name: pg.h1, description: pg.desc, url, ...(G ? { inLanguage: 'ml' } : {}), numberOfItems: LEARN.length, itemListElement: LEARN.map(([f, t], i) => ({ '@type': 'ListItem', position: i + 1, name: t, url: B.base + f })) }
     : { '@context': 'https://schema.org', '@type': 'Article', headline: pg.h1, description: pg.desc, url, mainEntityOfPage: url, inLanguage: B.lang, image: img, datePublished: PUBLISHED, dateModified: G ? ML_MOD : MODIFIED, author: org, publisher: org,
-      isAccessibleForFree: true, about: { '@type': 'Place', name: nm('Western Ghats') }, citation: [...new Set([...pg.used.values()].flatMap(r => r.sources))] },
+      isAccessibleForFree: true, about: { '@type': 'Place', name: nm('Western Ghats') },
+      citation: [...(pg.fw ? [{ '@type': 'Report', name: FWD.source.title, author: FWD.source.authors.map(n => ({ '@type': 'Person', name: n })), publisher: { '@type': 'Organization', name: FWD.source.publisher }, datePublished: String(FWD.source.year), isbn: FWD.source.isbn, url: FWD.source.url }] : []),
+        ...new Set([...pg.used.values()].filter(r => !r.fw).flatMap(r => r.sources))] },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }];
   if (!pg.hub && pg.list) ld.splice(1, 0, pg.list);
-  const srcs = [...pg.used.values()].filter(r => r.sources.length).sort((x, y) => x.name.localeCompare(y.name));
+  const srcs = [...pg.used.values()].filter(r => r.sources.length && !r.fw).sort((x, y) => x.name.localeCompare(y.name));
+  // a page built on the report: the full citation, the terms of reuse, then one line for each fact record with its page
+  const fwRecs = FWD.facts.filter(f => pg.used.has('fw:' + f.id)), fwPage = x => `${L('p.', 'പേജ്')} ${x[0]} <span class="pp">(${L('PDF page', 'PDF പേജ്')} ${x[1]})</span>`;
+  const citeHtml = `${esc(FWD.source.cite).replace(esc(FWD.source.title), `<i>${esc(FWD.source.title)}</i>`)}`;
+  const fwSources = !pg.fw ? '' : `<p class="cite">${G ? `<span lang="en">${citeHtml.replace(/<i>([^<]*)<\/i>/, '<span class="ti" lang="en">$1</span>')}</span>` : citeHtml} <a href="${FWD.source.url}"${G ? ' lang="en"' : ''}>${G ? 'PDF: portals.iucn.org' : 'Read the report (PDF, portals.iucn.org)'}</a></p>
+<p class="note">${L(`Every figure on this page comes from that one report. The report allows reproduction for educational or other non-commercial purposes when the source is fully acknowledged, and this page is offered on those terms: facts and figures only, in this site's own words. No sentence, photograph, map or chart of the report is reproduced. Each line below is one fact record in this project's data, with the page of the report it was read from; the link opens the PDF at that page. Page numbers are the printed ones. The figures were checked against the report in ${PUBLISHED.slice(0, 4)}.`,
+  `ഈ പേജിലെ എല്ലാ കണക്കുകളും ആ ഒരൊറ്റ റിപ്പോർട്ടിൽനിന്നാണ്. ഉറവിടം പൂർണമായി രേഖപ്പെടുത്തിയാൽ വിദ്യാഭ്യാസപരമോ വാണിജ്യേതരമോ ആയ ആവശ്യങ്ങൾക്ക് റിപ്പോർട്ട് പുനരുപയോഗിക്കാൻ അനുവാദമുണ്ട്; ആ വ്യവസ്ഥയിലാണ് ഈ പേജ്: വസ്തുതകളും കണക്കുകളും മാത്രം, ഈ സൈറ്റിന്റെ സ്വന്തം വാക്കുകളിൽ. റിപ്പോർട്ടിലെ ഒരു വാക്യമോ ഫോട്ടോയോ ഭൂപടമോ ചിത്രമോ ഇവിടെ പകർത്തിയിട്ടില്ല. താഴെയുള്ള ഓരോ വരിയും ഈ പദ്ധതിയുടെ വിവരശേഖരത്തിലെ ഒരു വസ്തുതാരേഖയാണ്; അതു വായിച്ചെടുത്ത റിപ്പോർട്ടിലെ പേജും ഒപ്പമുണ്ട്. ലിങ്ക് ആ പേജിൽ PDF തുറക്കും. പേജ് നമ്പറുകൾ അച്ചടിച്ചവയാണ്. കണക്കുകൾ റിപ്പോർട്ടുമായി ഒത്തുനോക്കിയത് ${PUBLISHED.slice(0, 4)}-ൽ.`)}</p>
+<ol class="sources">
+${fwRecs.map(f => `<li id="src-fw-${f.id}"><b>${esc(L(f.en, f.ml))}:</b> <a href="${fwUrl(f)}">${fwPage(f.pp[0])}</a>${f.pp.slice(1).map(x => ', ' + fwPage(x)).join('')}</li>`).join('\n')}
+</ol>
+<h2 class="srch">${L('Places linked on this page', 'ഈ പേജിൽ ലിങ്ക് ചെയ്ത സ്ഥലങ്ങൾ')}</h2>`;
   const others = LEARN.filter(([f]) => f !== pg.file);
   const srcA = u => { const t = host(u), mlw = /^Wikipedia \(ml\): /.test(t); return `<a href="${esc(u)}"${G && !mlw ? ' lang="en"' : ''}>${esc(G && mlw ? t.replace('Wikipedia (ml): ', 'വിക്കിപീഡിയ (മലയാളം): ') : t)}</a>`; };
   // hreflang: both languages name each other and themselves; the English page is the default. A page with no twin names only itself.
@@ -787,14 +997,14 @@ ${hreflang}
 <p class="ponly">${L('Revision notes from the Western Ghats 3D Map:', SITE_ML + ' എന്ന സൈറ്റിലെ പഠനക്കുറിപ്പ്:')} ${G ? `<span lang="en">${url.replace('https://', '')}</span>` : url.replace('https://', '')}</p>
 ${pg.body.trim()}
 <p><a class="go" href="${B.MAP}">${L('Open the 3D map', '3D ഭൂപടം തുറക്കുക')}</a><button class="pr" type="button" onclick="window.print()">${L('Print these notes', 'ഈ കുറിപ്പ് അച്ചടിക്കുക')}</button></p>
-${/class="na" title/.test(pg.body) ? `<p class="note">${L('A dash in a table means the data has no figure for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിനുള്ള കണക്ക് വിവരശേഖരത്തിലില്ല.')}</p>` : ''}
+${/class="na" title/.test(pg.body) ? `<p class="note">${pg.fw ? L('A dash in a table means the report gives no figure for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിനുള്ള കണക്ക് റിപ്പോർട്ടിലില്ല.') : L('A dash in a table means the data has no figure for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിനുള്ള കണക്ക് വിവരശേഖരത്തിലില്ല.')}</p>` : ''}
 ${pg.hub ? '' : `<h2 class="moreh">${L('More notes', 'മറ്റു കുറിപ്പുകൾ')}</h2>
 <ul class="more">
 ${others.map(([f, t]) => `<li><a href="${f}">${esc(t)}</a></li>`).join('\n')}
 <li><a href="./">${L('All notes', 'എല്ലാ കുറിപ്പുകളും')}</a></li>
 </ul>`}
 <h2 id="sources">${L('Sources', 'ഉറവിടങ്ങൾ')}</h2>
-<p class="note">${L(`Each line names a record in the map's data and the pages its facts were read from. Short field texts are shown as the project's fact files have them. Figures were read in ${PUBLISHED.slice(0, 4)}; links are not re-checked.`,
+${fwSources}<p class="note">${L(`Each line names a record in the map's data and the pages its facts were read from. Short field texts are shown as the project's fact files have them. Figures were read in ${PUBLISHED.slice(0, 4)}; links are not re-checked.`,
   `ഓരോ വരിയിലും ഭൂപടത്തിന്റെ വിവരശേഖരത്തിലെ ഒരു രേഖയുടെ പേരും, അതിലെ വസ്തുതകൾ എടുത്ത പേജുകളും. വസ്തുതകളുടെ മലയാളം വാചകങ്ങൾ ഭൂപടത്തിന്റെ മലയാളം പതിപ്പിലേതുതന്നെ. കണക്കുകൾ വായിച്ചെടുത്തത് ${PUBLISHED.slice(0, 4)}-ൽ; ലിങ്കുകൾ പിന്നീട് വീണ്ടും പരിശോധിച്ചിട്ടില്ല.`)}</p>
 <ol class="sources">
 ${srcs.map(r => `<li id="src-${slug(r.name)}"><b>${esc(nm(r.name))}:</b> ${r.sources.map(srcA).join(', ')}</li>`).join('\n')}
@@ -829,7 +1039,9 @@ if (CHECK) {
   const strip = s => unesc(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
   const nums = s => (s.match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => x.replace(/,/g, '').replace(/^0+(?=\d)/, ''));
   const recText = name => { if (byName.has(name)) { const p = byName.get(name); return JSON.stringify([p, F[name]]) + ` ${p.lat.toFixed(2)} ${p.lon.toFixed(2)}`; }
-    if (roadByName.has(name)) { const c = roadByName.get(name), { el, line, m, ...o } = c; return JSON.stringify(o); } return null; };
+    if (roadByName.has(name)) { const c = roadByName.get(name), { el, line, m, ...o } = c; return JSON.stringify(o); }
+    if (FW.has(name)) return JSON.stringify(FW.get(name).v);   // only the figures: not the page numbers, not the wording
+    return null; };
   const strs = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (v && typeof v === 'object') for (const k in v) if (k !== 'line' && k !== 'el' && k !== 'm') strs(v[k], out); return out; };
   const recStrings = name => byName.has(name) ? strs([byName.get(name), F[name]]) : strs(roadByName.get(name));
   // the same strings as a Malayalam page may show them: the entry in data/ml.js (or the hand-made one), and a road's own Malayalam fields
@@ -842,7 +1054,7 @@ if (CHECK) {
     for (const f of fs.readdirSync(d).filter(f => f.endsWith('.html'))) { const h = fs.readFileSync(path.join(d, f), 'utf8'), t = (h.match(/<title>([^<]*)<\/title>/) || [])[1], ds = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1];
       if (t) titles.set(unesc(t), (dir || '.') + '/' + f); if (ds) descs.set(unesc(ds), (dir || '.') + '/' + f); } }
   // Latin-script words a Malayalam page may carry outside an element marked lang="en": abbreviations and road numbers
-  const LATIN_OK = new Set(['3D', 'A4', 'NH', 'SH', 'PSC', 'KK']);
+  const LATIN_OK = new Set(['3D', 'A4', 'NH', 'SH', 'PSC', 'KK', 'PDF', 'EX', 'EW', 'CR', 'EN', 'VU', 'NT', 'LC', 'DD', 'ii', 'vii', 'viii']);   // also: Red List category codes, roman page numbers
   const alts = h => Object.fromEntries([...h.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => [m[1], m[2]]));
   for (const B of BUILDS) for (const pg of B.pages) { const file = key(B, pg), h = html.get(file), G = B.G, url = B.base + (pg.hub ? '' : pg.file);
     // 1. tags balanced
@@ -872,7 +1084,7 @@ if (CHECK) {
         h.includes(sw) ? ok() : fail(file, 'no language switch');
       } else { Object.keys(mine).length === 1 && mine[B.lang] === url ? ok() : fail(file, 'a page with no twin must carry only its own hreflang'); /class="lang"/.test(h) ? fail(file, 'language switch on a page with no twin') : ok(); } }
     // 4. local links resolve; external links are data sources or the site's own
-    { const ids = new Set([...h.matchAll(/\sid="([^"]+)"/g)].map(m => m[1])), allowed = new Set([...pg.used.values()].flatMap(r => r.sources)); let bad = 0;
+    { const ids = new Set([...h.matchAll(/\sid="([^"]+)"/g)].map(m => m[1])), allowed = new Set([...[...pg.used.values()].flatMap(r => r.sources), ...(pg.extra || [])]); let bad = 0;
       for (const m of h.matchAll(/<a\s[^>]*href="([^"]*)"[^>]*>/g)) { const u = unesc(m[1]);
         if (/^https?:/.test(u)) { if (!allowed.has(u) && !u.startsWith('https://github.com/Laequee/western-ghats-3d')) { bad++; fail(file, 'external link not from a used record: ' + u); } continue; }
         const [pq, frag] = u.split('#'), [p0, query] = pq.split('?'); if (pq === '') { if (!ids.has(frag)) { bad++; fail(file, 'no id for #' + frag); } continue; }
@@ -912,7 +1124,7 @@ if (CHECK) {
           for (const u of r.sources) if (!srcUrls.has(u)) { bad++; fail(file, `${label}: source ${u} of ${n} is not linked on the page`); } }
         const pool = new Set(texts.flatMap(nums));
         const parts = it.kind === 'row' ? [...it.inner.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map(m => ({ a: m[1], s: m[2] })) : [{ a: '', s: it.inner }];
-        for (const c of parts) { if (/\sdata-x/.test(c.a)) continue; const s = strip(c.s.replace(/<span class="(calc|nat)"[^>]*>[\s\S]*?<\/span>/g, ' ').replace(/<a class="m3d"[\s\S]*?<\/a>/g, ' '));
+        for (const c of parts) { if (/\sdata-x/.test(c.a)) continue; const s = strip(c.s.replace(/<span class="(calc|nat)"[^>]*>[\s\S]*?<\/span>/g, ' ').replace(/<a class="(m3d|pg)"[\s\S]*?<\/a>/g, ' '));   // a.pg: a page of the report, checked in 6e
           for (const x of nums(s)) if (!pool.has(x)) { bad++; fail(file, `${label}: the number ${x} is not in ${names.join('|')}`); }
           if (/\sdata-v/.test(c.a)) { const lit = G ? s : s.slice(1); if (!names.some(n => (G ? recStringsMl(n) : recStrings(n)).some(v => v.replace(/\s+/g, ' ').includes(lit)))) { bad++; fail(file, `${label}: text shown as the data's own is not in the record${G ? ' (or its Malayalam in data/ml.js)' : ''}: "${s.slice(0, 60)}"`); } } }
         if (!bad) ok(); }
@@ -924,8 +1136,8 @@ if (CHECK) {
         const hasFig = cells.some(c => /class="hc"/.test(c[1])); if (hasFig && est(first) && !(G ? /class="dq"/ : /sources differ/).test(it.inner)) fail(file, `row for ${first} is marked disputed in the data but does not say so`); else ok(); } }
     // 6b. a Malayalam page: no English left in the text. Text inside an element marked lang="en" (English names, source sites) is set aside first.
     if (G) { const body = h.slice(h.indexOf('<body>')).replace(/<script[\s\S]*?<\/script>/g, ''); let t = body, prev;
-      do { prev = t; t = t.replace(/<(span|a)\b[^>]*\slang="en"[^>]*>[^<]*<\/\1>/g, ' '); } while (t !== prev);
-      const text = strip(t.replace(/<(title)>[\s\S]*?<\/\1>/g, ' ')), runs = text.match(/[A-Za-z][A-Za-z'’.-]*(?:[ ,;:–-]+[A-Za-z][A-Za-z'’.-]*){2,}/g) || [];
+      do { prev = t; t = t.replace(/<(span|a|i)\b[^>]*\slang="(?:en|la)"[^>]*>[^<]*<\/\1>/g, ' '); } while (t !== prev);   // lang="la": a scientific name, kept in Latin
+      const text = strip(t.replace(/<(title)>[\s\S]*?<\/\1>/g, ' ')), runs = (text.match(/[A-Za-z][A-Za-z'’.-]*(?:[ ,;:–-]+[A-Za-z][A-Za-z'’.-]*){2,}/g) || []).filter(r => r.split(/[ ,;:–-]+/).some(w => !LATIN_OK.has(w)));   // a run of codes such as "CR, EN, VU" is not English
       runs.length ? fail(file, `English left in the text: ${[...new Set(runs)].slice(0, 6).map(r => '"' + r.slice(0, 60) + '"').join(', ')}`) : ok();
       const words = [...new Set((text.match(/[A-Za-z][A-Za-z'’-]+/g) || []).filter(w => !LATIN_OK.has(w)))];
       if (words.length) warn(file, `Latin-script words outside lang="en": ${words.slice(0, 20).join(', ')}`);
@@ -936,7 +1148,55 @@ if (CHECK) {
       // attributes a reader meets: table labels on phones, map titles
       const attrs = [...body.matchAll(/\s(?:data-l|aria-label|title)="([^"]*)"/g)].map(m => unesc(m[1])).filter(s => (s.match(/[A-Za-z]{2,}/g) || []).some(w => !LATIN_OK.has(w)));
       attrs.length ? fail(file, `English in a label: ${[...new Set(attrs)].slice(0, 5).join(' | ')}`) : ok(); }
+    // 6e. a page built on the report (data/freshwater.js): every number traces to a fact record, and every fact record to a page of the report
+    if (pg.fw) { const SRC = FWD.source, usedFw = [...pg.used.values()].filter(r => r.fw).map(r => r.fw), stripRef = s => s.replace(/<a class="(m3d|pg)"[\s\S]*?<\/a>/g, ' ').replace(/<span class="nat"[^>]*>[\s\S]*?<\/span>/g, ' ');
+      const els = [...main.matchAll(/<(tr|p|li)([^>]*)\sdata-rec="([^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => ({ recs: unesc(m[3]).split('|'), inner: m[4] }));
+      // each record is complete: wording in both languages, a printed page and its PDF page, a note of what was seen there
+      for (const f of usedFw) { const pool = new Set(nums(JSON.stringify(f.v)));
+        f.en && f.ml && f.seen && Array.isArray(f.pp) && f.pp.length && f.pp.every(x => x.length === 2 && Number.isInteger(x[1]) && (typeof x[0] !== 'number' || x[1] === x[0] + 10)) ? ok() : fail(file, `record ${f.id} lacks wording, a page or a verification note (printed page n is PDF page n + 10)`);
+        nums(f.en).every(x => pool.has(x)) ? ok() : fail(file, `record ${f.id}: a number in its wording is not among its figures`); }
+      FWD.facts.filter(f => !pg.used.has('fw:' + f.id)).forEach(f => warn(file, `record ${f.id} in data/freshwater.js is not used by the page`));
+      // each page link names a used record, shows pages of that record, and opens the PDF at the first page shown
+      const refs = [...main.matchAll(/<a class="pg" data-fw="([^"]+)" href="([^"]+)">([^<]*)<\/a>/g)]; refs.length ? ok() : fail(file, 'no page references');
+      for (const m of refs) { const f = FW.get('fw:' + m[1]), shown = m[3].replace(/^\S+\s/, '').split(', ');
+        const good = f && pg.used.has('fw:' + m[1]) && shown.length && shown.every(l => f.pp.some(x => String(x[0]) === l)) && unesc(m[2]) === SRC.url + '#page=' + f.pp.find(x => String(x[0]) === shown[0])[1];
+        good ? ok() : fail(file, `page reference "${m[3]}" does not match record ${m[1]}`); }
+      // each row or sentence that draws on the report shows the page of every report record it names, and names every record it shows a page for
+      for (const el of els) { const fws = el.recs.filter(n => n.startsWith('fw:')).map(n => n.slice(3)), shown = new Set([...el.inner.matchAll(/data-fw="([^"]+)"/g)].map(m => m[1]));
+        if (!fws.length) { /\d/.test(strip(stripRef(el.inner.replace(/<td class="rk"[^>]*>[\s\S]*?<\/td>/g, '')))) ? fail(file, `a figure with no report record: "${strip(el.inner).slice(0, 50)}"`) : ok(); continue; }
+        fws.every(i => shown.has(i)) && [...shown].every(i => fws.includes(i)) ? ok() : fail(file, `page references and records differ in "${strip(el.inner).slice(0, 50)}"`); }
+      // nothing worked out here, no figure in a cell exempt from the number check, no figure anywhere outside a row or sentence tied to records
+      /class="calc"/.test(main) ? fail(file, 'a number worked out on the page (class calc)') : ok();
+      [...main.matchAll(/<td([^>]*\sdata-x[^>]*)>([\s\S]*?)<\/td>/g)].filter(m => !/class="(rk|sc)"/.test(m[1]) && /\d/.test(strip(stripRef(m[2])))).length ? fail(file, 'a figure in a cell that the number check skips') : ok();
+      { const rest = strip(main.replace(/<(tr|p|li)[^>]*\sdata-rec="[^"]*"[^>]*>[\s\S]*?<\/\1>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<p class="ponly">[\s\S]*?<\/p>/g, ' ').replace(/<h1>[\s\S]*?<\/h1>/, ' ')).replace(/\bA4\b|\b3D\b/g, '');
+        /\d/.test(rest) ? fail(file, `a figure outside any element tied to a record: "${(rest.match(/.{0,30}\d.{0,30}/) || [''])[0]}"`) : ok();
+        const h1n = nums(strip((h.match(/<h1>([\s\S]*?)<\/h1>/) || [])[1] || '')), yr = new Set(nums(JSON.stringify(FW.get('fw:published').v))); h1n.every(x => yr.has(x)) ? ok() : fail(file, 'a number in the heading is not the year of publication'); }
+      // the warning comes before the first table and gives both years; the live Red List and the PDF are linked; the citation is in full
+      { const base = (main.match(/<div class="base">([\s\S]*?)<\/div>/) || [])[1] || '', need = [...nums(JSON.stringify(FW.get('fw:published').v)), ...nums(JSON.stringify(FW.get('fw:workshops').v))];
+        base && main.indexOf('<div class="base">') < main.indexOf('<table') && need.every(x => nums(strip(stripRef(base))).includes(x)) && base.includes(`href="${SRC.redlist}"`) && /data-rec="[^"]*fw:survey-bias/.test(base) ? ok() : fail(file, 'the baseline warning (years, live Red List link, survey bias) is missing or comes after the tables');
+        const tail = h.slice(h.indexOf('<h2 id="sources">')); tail.includes(`href="${SRC.url}"`) && strip(tail).includes(SRC.isbn) && strip(tail).includes(SRC.title) && SRC.authors.every(n => strip(tail).includes(n.split(' ').pop())) ? ok() : fail(file, 'the full citation or the PDF link is missing');
+        for (const f of usedFw) { const li = (tail.match(new RegExp(`<li id="src-fw-${f.id}">([\\s\\S]*?)</li>`)) || [])[1] || '', t = strip(li);
+          f.pp.every(x => new RegExp(`(p\\.|പേജ്) ${x[0]} \\((PDF page|PDF പേജ്) ${x[1]}\\)`).test(t)) && li.includes(`href="${fwUrl(f)}"`) ? ok() : fail(file, `the sources list does not give the pages of record ${f.id}`); } }
+      // no species is named: the only scientific name allowed is that of the insect order
+      [...h.matchAll(/<i\b[^>]*lang="la"[^>]*>([^<]*)<\/i>/g)].every(m => m[1] === 'Odonata') && !/<(i|em)>/.test(main) ? ok() : fail(file, 'a scientific name other than Odonata, or unmarked italics');
+      // the two language versions carry the same records and the same numbers, element by element
+      if (G) { const eh = html.get(pg.file), emain = eh.slice(eh.indexOf('<main>'), eh.indexOf('<h2 id="sources">')), other = [...emain.matchAll(/<(tr|p|li)([^>]*)\sdata-rec="([^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => ({ recs: unesc(m[3]).split('|'), inner: m[4] }));
+        const sig = el => el.recs.join('|') + ' :: ' + nums(strip(stripRef(el.inner))).sort().join(' ');
+        els.length === other.length && els.every((el, i) => sig(el) === sig(other[i])) ? ok() : fail(file, `numbers differ from the English page: ${(els.map((el, i) => other[i] && sig(el) !== sig(other[i]) ? '"' + strip(el.inner).slice(0, 40) + '"' : '').filter(Boolean).slice(0, 3).join(', ')) || 'different number of elements'}`); }
+    }
   }
+  // 6f. the fact records against the text of the report itself. The text (one "=====PDFPAGE n=====" line before each page, made with PyMuPDF) is
+  // kept outside the repository; where it is absent this check is skipped and says so.
+  { const tf = path.join(ROOT, '..', 'research', 'round4', 'freshwater', 'iucn-pages.txt');
+    if (!fs.existsSync(tf)) console.log('note: report text not found (' + tf + '); the fact records were not re-checked against the report in this run.');
+    else { const pagesTxt = new Map(fs.readFileSync(tf, 'utf8').split(/^=====PDFPAGE (\d+)=====$/m).slice(1).reduce((a, x, i, all) => (i % 2 ? a : a.concat([[+x, all[i + 1]]])), []));
+      for (const f of FWD.facts) { let bad = 0;
+        for (const [label, n] of f.pp) { const t = pagesTxt.get(n) || ''; if (!new RegExp(`^\\s*${label}\\s*$`, 'm').test(t)) { bad++; fail('data/freshwater.js', `${f.id}: PDF page ${n} is not printed page ${label}`); } }
+        const all = f.pp.map(x => pagesTxt.get(x[1]) || '').join('\n'), pool = new Set(nums(all));
+        for (const x of new Set(nums(JSON.stringify(f.v)))) if (!pool.has(x) && !((f.spelt || {})[x] && new RegExp(`\\b${f.spelt[x]}\\b`, 'i').test(all))) { bad++; fail('data/freshwater.js', `${f.id}: the figure ${x} is not on page ${f.pp.map(p => p[0]).join(', ')} of the report`); }
+        for (const r of [...(f.rivers || []), ...(f.mostThreatened || []), ...(f.noCover || [])]) { const key = r.replace(/^upper /, '').replace(/ tributaries$/, ''), alt = { Bharathapuzha: 'Bharatapuzha', Kuttiyadi: 'Kuttyadi', Valapattanam: 'Valappattanam', Vaippar: 'Vaipar', Chalakudy: 'Chalakkudy', Muvattupuzha: 'Muvv?att?upuzha' }[key] || key;
+          if (!new RegExp(alt).test(all)) { bad++; fail('data/freshwater.js', `${f.id}: the river ${r} is not named on page ${f.pp.map(p => p[0]).join(', ')} of the report`); } }
+        if (!bad) ok(); } } }
   // 6c. every English string a Malayalam page needed has a Malayalam form
   MISS.size ? [...MISS].forEach(([s, kind]) => fail('ml', `no Malayalam for ${kind}: "${String(s).slice(0, 90)}"`)) : ok();
   // 6d. names the hand-written Malayalam sentences spell out must still match data/ml.js
