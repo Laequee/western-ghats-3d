@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Western Ghats 3D Map: interactive terrain of the Ghats, Deccan and India</title>
+<title>Western Ghats 3D Map: terrain of the Ghats, Deccan and India</title>
 <meta name="claude:search" content="An interactive 3D terrain atlas of peninsular India's Western Ghats, Deccan Plateau and Eastern Ghats, built from real elevation data. Tap any peak, pass, waterfall, dam or spot on the terrain for an infographic card with a live west–east cross-section and measured stats, or scroll through a story that flies the camera along the range. Also has slope and contour views, rivers, a cross-section tool and a mini-map, like a physical relief atlas or GIS viewer.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M0 14 5 5l3 4 2-3 6 8z%22 fill=%22%23e2552d%22/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c1411" media="(prefers-color-scheme: dark)"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ghats 3D">
@@ -404,11 +404,13 @@ a.btn:hover{background:var(--fill-2)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}.lb.sel::before{animation:none}}
 #film[hidden]{display:none}
+#secNav{display:flex;gap:6px;margin-top:8px}#secNav a{flex:auto;min-width:0;display:flex;align-items:center;justify-content:center;min-height:32px;padding:0 10px;border-radius:var(--r-pill);background:var(--fill);color:var(--ink);font:500 13px var(--fb);text-decoration:none;white-space:nowrap;overflow:hidden}#secNav a:hover{background:var(--fill-2)}
+@media(pointer:coarse){#secNav a{min-height:36px}}
 .wsel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.wsel select{width:100%;font:15px var(--fb);padding:9px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink)}
 .way{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-left:4px solid #ff9d2e;border-radius:8px;background:var(--soft);color:var(--ink);font:13px/1.4 var(--fb);cursor:pointer}.way b{font-size:14.5px}.way span{color:var(--mute)}.way .ww{color:#b4532a}#wayTrip{margin-top:6px}
 .seas{margin:12px 0 4px}.seas .sh{display:flex;justify-content:space-between;align-items:baseline;font:13px var(--fb);margin-bottom:6px}.seas .sh span{color:var(--mute);font-size:11.5px}.seas .sm{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.seas .sm i{font:600 11px/20px var(--fb);font-style:normal;text-align:center;color:var(--ink);border-top:10px solid var(--c);border-radius:2px}.seas .sm i.now{outline:2px solid var(--ink);outline-offset:1px}.seas .sk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:11.5px var(--fb);color:var(--mute)}.seas .sk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 #tips{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;width:min(92vw,380px);background:rgba(28,30,32,.94);color:#fff;border-radius:14px;padding:16px 18px;font:14px/1.5 var(--fb);box-shadow:0 10px 40px rgba(0,0,0,.35)}#tips ul{margin:8px 0 12px;padding-left:18px}#tips li{margin:4px 0}#tips em{font-style:normal;color:#ff8a5c;font-weight:600}#tips button{background:#fff;color:#1c1e20;border:0;border-radius:999px;padding:8px 18px;font:600 14px var(--fb);cursor:pointer}.ghat .ghw{border-left:3px solid #ff9d2e;padding-left:10px}.ghat .acts{margin-top:10px}.lb.ghat{font-style:italic}
-@media(max-width:860px){#tips{bottom:calc(var(--sheet-vis,136px) + 12px)}}
+@media(max-width:860px){#tips{bottom:calc(var(--sheet-vis,180px) + 12px)}}
 </style>
 </head>
 <body>
@@ -451,6 +453,7 @@ a.btn:hover{background:var(--fill-2)}
     <div class="pane" id="pExplore" role="tabpanel" aria-labelledby="tExplore">
       <section>
         <input type="search" id="q" placeholder="Search peaks, passes, towns…" aria-label="Search places">
+        <nav id="secNav" data-noml aria-label="More on this site"><a href="https://laequee.github.io/western-ghats-3d/roads/">Ghat roads</a><a href="https://laequee.github.io/western-ghats-3d/learn/">Learn</a><a href="https://laequee.github.io/western-ghats-3d/data.html">Open data</a></nav>
       </section>
       <section id="wayBox" data-noml hidden>
         <h2 id="wayH">Which way up?</h2>
@@ -563,7 +566,7 @@ a.btn:hover{background:var(--fill-2)}
     if (e.type === 'error') { document.removeEventListener('load', on, true); sp.textContent = 'Could not load ' + F[k][1] + '. Check the connection and reload.'; } else show(k + 1); };
   document.addEventListener('load', on, true); document.addEventListener('error', on, true); show(0);
 })();
-if (WG_ML_ON) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'data/ml.js?v=5'; document.head.appendChild(l); }   // start the Malayalam text downloading now; it is run further down, before i18n.js</script>
+if (WG_ML_ON) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'data/ml.js?v=6'; document.head.appendChild(l); }   // start the Malayalam text downloading now; it is run further down, before i18n.js</script>
 <script src="data/overview.js"></script>
 <script src="data/overlay.js"></script>
 <script src="data/context.js"></script>
@@ -578,11 +581,11 @@ for (const f of ['sat_overview', 'sat_context', 'facts_places', 'photos']) { con
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script>if (WG_ML_ON) document.write('<script src="data/ml.js?v=5"><\/script>');</script>
+<script>if (WG_ML_ON) document.write('<script src="data/ml.js?v=6"><\/script>');</script>
 <div id="phView" hidden role="dialog" aria-modal="true" aria-label="Photo"><button aria-label="Close photo">×</button><figure style="margin:0;text-align:center"><img alt=""><figcaption></figcaption></figure></div>
 <script>// offline support (sw.js): saves what has been viewed, so the map still opens when the signal drops
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });</script>
 <script src="i18n.js?v=4"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

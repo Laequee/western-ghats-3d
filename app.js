@@ -740,6 +740,8 @@ function regionDist(p) {   // frame a landform by how far its cells spread aroun
   return regionDistC[p.n] = d;
 }
 const HOME = [15.1, 77.4, 17, 205, 52], INDIA = [21.6, 80, 42, 190, 52];
+// a phone screen is tall and the Ghats run north to south: open north-up on the whole range, Surat to the Cardamom Hills
+const HOME_NARROW = [14, 75.9, 20, 180, 52], homeView = () => narrow.matches ? HOME_NARROW : HOME;
 const placeDist = p => p.t === 'region' ? regionDist(p) * (placeLand[p.n] && LAND[placeLand[p.n]].sub ? 2.2 : 1) : (p.t === 'river' ? 6 : p.t === 'city' ? 1.6 : p.t === 'ghat' ? Math.min(1.1, Math.max(0.35, p.ch.km * 0.022)) : 1.1) * (inBox(p.lat, p.lon) ? 1 : 2.5);   // coarse grid outside the box: stand further back
 
 // Zoom towards the cursor. Wheel, trackpad scroll and pinch are told apart (rates after Mapbox GL's
@@ -1267,7 +1269,7 @@ function openFilm() {   // the film page loads once and is kept, so opening it a
 addEventListener('message', e => { const v = $('film'); if (!v || e.source !== v.lastChild.contentWindow || !e.data || !e.data.wgFilm) return; closeFilm(e.data.wgFilm === 'tour'); });
 $('storyBtn').onclick = () => $('storyBox').hidden ? openFilm() : endStory();
 if (!STORY.length) $('storyBtn').hidden = true;   // story data failed to load
-$('storyEnd').onclick = () => { endStory(); flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); };
+$('storyEnd').onclick = () => { endStory(); flyTo(...homeView()); };
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) goChapter(+b.dataset.i); };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input')) { if (e.key === 'Escape' && e.target.id === 'q') { if (e.target.value) { e.target.value = ''; renderList(); } else { e.target.blur(); closeCard(); } } return; }
@@ -1408,7 +1410,6 @@ $('autoEx').onclick = () => { S.autoEx = !S.autoEx; $('autoEx').setAttribute('ar
 $('sea').oninput = () => setSea(+$('sea').value);
 $('sunAz').oninput = setSun; $('sunAlt').oninput = setSun;
 $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').setAttribute('aria-pressed', controls.autoRotate); };
-const homeView = () => narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME;
 $('reset').onclick = () => { closeCard(); flyTo(...homeView()); };
 $('indiaView').onclick = () => { closeCard(); if (!narrow.matches) { keyManual = true; setKeyMin(true); } const v = INDIA.slice(); if (narrow.matches) { v[1] = 81; v[2] *= Math.max(1, 1.25 * innerHeight / innerWidth * 0.75); } flyTo(...v); };
 
@@ -1476,7 +1477,7 @@ const sheetEl = $('sheet'), grab = document.createElement('button');
 grab.className = 'grab'; grab.innerHTML = '<i></i>'; grab.setAttribute('aria-label', 'Resize the panel'); sheetEl.prepend(grab);
 const RIDERS = ['attrib', 'tripToast', 'pickDone', 'prof', 'read'].map($);   // these sit on top of whichever sheet is up
 function setVis(v) { sheetVis = v; const px = Math.min(v, innerHeight * 0.55) + 'px'; RIDERS.forEach(e => e.style.setProperty('--sheet-vis', px)); panelT = 0; invalidate(); }
-const PEEK = (h, el) => 136 + (parseFloat(getComputedStyle(el).paddingBottom) || 0);   // grabber, tabs and the search box
+const PEEK = (h, el) => 180 + (parseFloat(getComputedStyle(el).paddingBottom) || 0);   // grabber, tabs, the search box and the row of section links under it
 const sheet = makeSheet(sheetEl, { names: ['peek', 'half', 'full'], detents: [PEEK, h => h * 0.5, h => h], handle: '.grab,.tabs',
   scroller: () => sheetEl.querySelector('.pane:not([hidden])'), onMove: v => { if (!cardOpen()) setVis(v); } });
 const cardSheet = makeSheet($('card'), { names: ['peek', 'half', 'full'], detents: [() => 200, h => h * 0.5, h => h], handle: '.top',
@@ -1760,6 +1761,9 @@ if (CHURAM.length && $('wayA')) {
   $('wayOut').onclick = e => { const w = e.target.closest('.way'); if (w) { const p = PLACES.find(q => q.n === w.dataset.n); if (p) selectPlace(p, true); } };
   $('wayBox').hidden = false;
 }
+// ---- the row of section links under the search box: the Malayalam pages where they exist
+if (GML) { const A = $('secNav').querySelectorAll('a'), T = ['ചുരം റോഡുകൾ', 'പഠിക്കാം', 'ഓപ്പൺ ഡാറ്റ']; $('secNav').setAttribute('aria-label', 'ഈ സൈറ്റിൽ കൂടുതൽ');
+  A.forEach((a, i) => { a.textContent = T[i]; if (i < 2) { a.href += 'ml/'; a.hreflang = 'ml'; } }); }
 // ---- three tips, once, for a first visit
 try { if (!localStorage.getItem('wg-tips') && !location.hash) setTimeout(() => {
   const d = document.createElement('div'); d.id = 'tips'; d.setAttribute('data-noml', ''); d.innerHTML = GML
@@ -1923,11 +1927,11 @@ addEventListener('hashchange', () => fromHash(false));
 }
 $('exagOut').textContent = 'auto 18×'; $('seaOut').textContent = '0 m';
 setSun(); setMode(4); setHaze(); renderList(); buildOverlays(); resize();
-flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME), true);
+flyTo(...homeView(), true);
 requestAnimationFrame(loop);
 $('load').remove();
 setTimeout(() => satWait ? satQ.push(loadWorld) : loadWorld(), 300);   // the wide backdrop waits its turn behind the base imagery
-if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && !cardOpen() && $('storyBox').hidden) flyTo(...(narrow.matches ? [HOME[0], 76.6, HOME[2] * 1.15, HOME[3], HOME[4]] : HOME)); }, 1400); }
+if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTimeout(() => { if (!anim && !goal && !cardOpen() && $('storyBox').hidden) flyTo(...homeView()); }, 1400); }
 }
 { const v = document.getElementById('phView'); if (v) { const close = () => { v.hidden = true; v.querySelector('img').src = ''; };
   v.querySelector('button').onclick = close; v.onclick = e => { if (e.target === v) close(); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !v.hidden) { e.stopPropagation(); close(); } }, true); } }
