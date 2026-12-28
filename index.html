@@ -6,6 +6,7 @@
 <title>Western Ghats 3D Map: interactive terrain of the Ghats, Deccan and India</title>
 <meta name="claude:search" content="An interactive 3D terrain atlas of peninsular India's Western Ghats, Deccan Plateau and Eastern Ghats, built from real elevation data. Tap any peak, pass, waterfall, dam or spot on the terrain for an infographic card with a live west–east cross-section and measured stats, or scroll through a story that flies the camera along the range. Also has slope and contour views, rivers, a cross-section tool and a mini-map, like a physical relief atlas or GIS viewer.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M0 14 5 5l3 4 2-3 6 8z%22 fill=%22%23e2552d%22/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c1411" media="(prefers-color-scheme: dark)"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ghats 3D">
 <meta name="description" content="Free interactive 3D map of the Western Ghats, the Deccan and India from real elevation data. Explore 400 places and 18 Kerala ghat roads, or plan a road trip.">
 <meta name="robots" content="max-image-preview:large">
 <meta name="google-site-verification" content="YuYaFHKe6On49xbcW6VeC4gvMPe98XHn70EqATJf8TQ">
@@ -122,6 +123,7 @@ button:disabled,button:disabled[aria-pressed=true]{opacity:.4;cursor:not-allowed
 #read{left:12px;bottom:44px;padding:8px 12px;font-size:13px;min-width:200px;pointer-events:none;border-radius:8px}
 #read strong{font:500 22px/1.1 var(--fd);display:block;font-variant-numeric:tabular-nums}
 #status{right:60px;top:18px;height:28px;padding:0 11px;display:flex;align-items:center;font:400 11px var(--fm);font-variant-numeric:tabular-nums;color:var(--mute);border-radius:var(--r-pill)}
+#offTip{right:60px;top:54px;z-index:6;width:max-content;max-width:min(calc(100% - 24px),440px);padding:6px 13px;font:500 12px/1.4 var(--fb);color:var(--ink);text-align:center;border-radius:var(--r-lg);pointer-events:none}#offTip::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--acc)}
 #camBtns{position:absolute;right:12px;top:60px;display:none;flex-direction:column;gap:6px}
 #camBtns button{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--solid);box-shadow:var(--sh-2);font-size:18px;line-height:1}
 @media(pointer:coarse),(max-width:860px){#camBtns{display:flex}}
@@ -353,6 +355,7 @@ a.btn:hover{background:var(--fill-2)}
   body.pc aside#sheet{transform:translateX(calc(100% + 24px));opacity:0;visibility:hidden;transition:transform .3s var(--ease-exit),opacity .2s,visibility 0s .3s}
   #compass{right:var(--pr);top:var(--pt)}
   #status{right:calc(var(--pr) + 48px);top:calc(var(--pt) + 6px)}
+  #offTip{right:calc(var(--pr) + 48px);top:calc(var(--pt) + 42px)}
   #camBtns{right:var(--pr);top:calc(var(--pt) + 48px)}
   #attrib,#mini{right:var(--pr)}
   #compass,#status,#camBtns,#attrib,#mini{transition:right .42s var(--ease-out),top .42s var(--ease-out)}
@@ -378,6 +381,7 @@ a.btn:hover{background:var(--fill-2)}
   #prof{right:12px;bottom:calc(var(--sheet-vis,0px) + 40px)}
   #mini,#rail{display:none}
   #status{display:none!important}
+  #offTip{right:auto;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 64px);max-width:calc(100% - 132px)}
   #sheet,#card{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;height:calc(100dvh - env(safe-area-inset-top) - 56px);max-height:none;border:0;border-radius:16px 16px 0 0;transform:translate3d(0,100%,0);will-change:transform}
   #sheet{z-index:20;padding-bottom:env(safe-area-inset-bottom);background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--sh-3)}
   #card{z-index:25;padding:0 18px calc(16px + env(safe-area-inset-bottom))}
@@ -576,7 +580,9 @@ for (const f of ['sat_overview', 'sat_context', 'facts_places', 'photos']) { con
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>if (WG_ML_ON) document.write('<script src="data/ml.js?v=4"><\/script>');</script>
 <div id="phView" hidden role="dialog" aria-modal="true" aria-label="Photo"><button aria-label="Close photo">×</button><figure style="margin:0;text-align:center"><img alt=""><figcaption></figcaption></figure></div>
+<script>// offline support (sw.js): saves what has been viewed, so the map still opens when the signal drops
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });</script>
 <script src="i18n.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -977,7 +977,7 @@ function openCard(o, refresh) {
   const gh = o.place && o.place.ch, ghat = !gh ? '' : `<div class="ghat" data-noml><p class="note">${GML
     ? `താഴെ <b>${esc(gtx(gh, 'foot'))}</b>, മുകളിൽ <b>${esc(gtx(gh, 'top'))}</b>${gh.road ? ' · ' + esc(gh.road) : ''}${' · റോഡിന്റെ ഏറ്റവും ഉയർന്ന ഭാഗം ഏകദേശം ' + (Math.round(Math.max(...gh.el) / 10) * 10).toLocaleString() + ' മീ'}. ${esc(gtx(gh, 'con'))}.`
     : `<b>${esc(gh.foot)}</b> at the foot to <b>${esc(gh.top)}</b> at the top${gh.road ? ' · ' + esc(gh.road) : ''}${' · road tops out near ' + (Math.round(Math.max(...gh.el) / 10) * 10).toLocaleString() + ' m'}. Links ${esc(gh.con)}.`}</p>
-    <p class="note ghw"><b>${GML ? 'പോകും മുമ്പ്.' : 'Before you go.'}</b> ${gh.warn ? esc(gtx(gh, 'warn')) + ' ' : ''}${GML ? '2026 ഡിസംബർ വരെയുള്ള വാർത്തകൾ പ്രകാരം. മഴക്കാലത്ത് ചുരം റോഡുകൾ പെട്ടെന്ന് അടയാം; പുറപ്പെടും മുമ്പ് നിലവിലെ സ്ഥിതി അന്വേഷിക്കുക.' : 'As reported up to December 2026. Ghat roads can close at short notice in the monsoon, so check the current status before you set out.'}</p>
+    <p class="note ghw"><b>${GML ? 'പോകും മുമ്പ്.' : 'Before you go.'}</b> ${gh.warn ? esc(gtx(gh, 'warn')) + ' ' : ''}${GML ? 'ഇത് വാർത്തകളിൽ നിന്നുള്ള കുറിപ്പാണ്, തത്സമയ വിവരമല്ല. മഴക്കാലത്ത് ചുരം റോഡുകൾ പെട്ടെന്ന് അടയാം; പുറപ്പെടും മുമ്പ് നിലവിലെ സ്ഥിതി അന്വേഷിക്കുക.' : 'This is a note from news reports, not a live status. Ghat roads can close at short notice in the monsoon, so check the current status before you set out.'}</p>
     <p class="note"><a href="https://github.com/Laequee/western-ghats-3d/issues/new?title=${encodeURIComponent('Road update: ' + gh.n)}" target="_blank" rel="noopener">${GML ? 'മാറ്റമുണ്ടോ? അറിയിക്കുക' : 'Something changed? Report it'}</a></p>
     <div class="acts"><button id="ghProf">${GML ? 'കയറ്റത്തിന്റെ രേഖാചിത്രം' : 'Climb profile'}</button><button id="ghMap">${GML ? 'ഗൂഗിൾ മാപ്പിൽ തുറക്കുക' : 'Open in Google Maps'}</button></div></div>`;
   const nat = o.place && (window.WG_ML_ON && WG_ML.names[o.place.n] ? [[o.place.n, 'en']] : NATIVE[o.place.n]), lead = leadFact(o, st, wet), hero = heroPhoto(o.place);
@@ -1253,6 +1253,10 @@ $('storyBox').addEventListener('scroll', () => { cancelAnimationFrame(storyRaf);
 function closeFilm(tour) { const v = $('film'); if (v && !v.hidden) { v.hidden = true; try { v.lastChild.contentWindow.postMessage({ wgFilm: 'pause' }, '*'); } catch (e) { } } if (tour) startStory(); else invalidate(400); }
 function openFilm() {   // the film page loads once and is kept, so opening it again is instant
   closeCard(); let v = $('film');
+  if (!v && window.WG_OFFLINE && WG_OFFLINE()) {   // the film is not kept on the device (sw.js explains why): say so, and do not open a frame that cannot load
+    const o = document.createElement('div'); o.setAttribute('data-noml', ''); o.setAttribute('role', 'dialog'); o.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#05080f;color:#cfd8e3;font:500 15px/1.5 var(--fb,sans-serif);text-align:center';
+    o.innerHTML = '<p style="max-width:24em;margin:0;padding:0 24px">' + (window.WG_ML_ON ? 'ചിത്രം കാണാൻ കണക്ഷൻ വേണം. ഭൂപടവും മുമ്പ് തുറന്ന സ്ഥലങ്ങളും തുടർന്നും പ്രവർത്തിക്കും.' : 'The film needs a connection. The map and the places you have already opened still work.') + '</p><button type="button" aria-label="' + (window.WG_ML_ON ? 'അടയ്ക്കുക' : 'Close') + '" style="position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);width:44px;height:44px;border:0;border-radius:50%;background:rgba(207,216,227,.14);color:#cfd8e3;font:400 26px/1 sans-serif;cursor:pointer">\u00d7</button>';
+    o.onclick = () => { o.remove(); invalidate(400); }; document.body.appendChild(o); o.lastChild.focus(); return; }
   if (v) { v.hidden = false; try { v.lastChild.contentWindow.postMessage({ wgFilm: 'restart' }, '*'); v.lastChild.focus(); } catch (e) { } return; }
   v = document.createElement('div'); v.id = 'film'; v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#05080f';
   v.innerHTML = '<p style="position:absolute;inset:0;margin:auto;height:1.4em;text-align:center;color:#9aa7b4;font:500 14px var(--fb,sans-serif)">Loading the film\u2026</p>';
@@ -1927,3 +1931,21 @@ if (!fromHash(true) && CTX && !reduced.matches) { flyTo(...INDIA, true); setTime
 }
 { const v = document.getElementById('phView'); if (v) { const close = () => { v.hidden = true; v.querySelector('img').src = ''; };
   v.querySelector('button').onclick = close; v.onclick = e => { if (e.target === v) close(); }; addEventListener('keydown', e => { if (e.key === 'Escape' && !v.hidden) { e.stopPropagation(); close(); } }, true); } }
+// ================= offline =================
+// sw.js keeps what has been viewed. The note below is shown while the device says it is offline, or while sw.js reports that the
+// server did not answer and it fell back to saved files (a phone on a ghat road often claims to be online with no signal).
+{ const sw = navigator.serviceWorker, tip = document.createElement('div'); let swDown = false, ping = 0;
+  tip.id = 'offTip'; tip.className = 'float'; tip.hidden = true; tip.setAttribute('data-noml', ''); tip.setAttribute('role', 'status');
+  tip.textContent = window.WG_ML_ON ? 'ഓഫ്‌ലൈൻ: സേവ് ചെയ്ത ഭൂപടം കാണിക്കുന്നു; വഴികൾക്കും പുതിയ പ്രദേശങ്ങൾക്കും കണക്ഷൻ വേണം' : 'Offline: showing saved map; routes and new areas need a connection';
+  document.getElementById('status').parentNode.appendChild(tip);
+  const show = () => { tip.hidden = navigator.onLine && !swDown; clearInterval(ping); ping = 0;
+    // while only sw.js says the server is out of reach, ask for one small file now and then: its answer clears the note
+    if (swDown && navigator.onLine) ping = setInterval(() => { if (!document.hidden) fetch('manifest.webmanifest').catch(() => { }); }, 20000); };
+  addEventListener('online', show); addEventListener('offline', show); show();
+  window.WG_OFFLINE = () => !navigator.onLine || swDown;
+  if (sw) {
+    sw.addEventListener('message', e => { if (e.data && typeof e.data.wgNet === 'boolean') { swDown = !e.data.wgNet; show(); } });
+    const first = !sw.controller;   // this visit loaded before sw.js was in charge: hand it the list of what was loaded, to save
+    sw.ready.then(r => { const w = r.active; if (!w) return; w.postMessage({ wg: 'status' });
+      if (first) for (const ms of [4000, 40000]) setTimeout(() => w.postMessage({ wg: 'save', urls: [location.href.split('#')[0], ...performance.getEntriesByType('resource').map(x => x.name)] }), ms); }).catch(() => { });
+  } }
