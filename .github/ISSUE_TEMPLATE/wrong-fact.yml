@@ -1,0 +1,55 @@
+name: Wrong fact
+description: A height, name, position, date or other fact on a place card is wrong or out of date.
+title: "Wrong fact: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. A correction needs a source that anyone can check.
+        Please give the fact in your own words and do not paste long passages from the source.
+  - type: input
+    id: place
+    attributes:
+      label: Which place?
+      description: The name on the card, or the link to it.
+      placeholder: "Anamudi, or https://laequee.github.io/western-ghats-3d/#anamudi"
+    validations:
+      required: true
+  - type: dropdown
+    id: field
+    attributes:
+      label: What is wrong?
+      options:
+        - Height
+        - Position on the map
+        - Name or spelling
+        - Malayalam or other local-script name
+        - State or district
+        - Type or category
+        - A figure in the fact file (area, length, population, rainfall, date)
+        - The short note
+        - A photo, its caption or its credit
+        - A dead source link
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What the map says now
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What it should say
+      description: For a position, give latitude and longitude in decimal degrees, such as 10.1700, 77.0600.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A link to the page that supports the correction. If sources disagree, say so; the map can mark a figure as disputed.
+    validations:
+      required: true

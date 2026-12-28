@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://laequee.github.io/western-ghats-3d/sitemap.xml

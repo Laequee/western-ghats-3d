@@ -1,0 +1,478 @@
+{
+  "name": "western-ghats-3d-open-data",
+  "title": "Western Ghats 3D Map: open data",
+  "version": "1.0.0",
+  "created": "2026-12-28T00:00:00Z",
+  "description": "400 places of the Western Ghats, the Deccan and India (peaks, passes, waterfalls, dams, rivers, landforms, cities and tourist places) and 18 ghat roads of Kerala with their route lines and height profiles. The facts behind the Western Ghats 3D Map, without its prose notes and photos.",
+  "homepage": "https://laequee.github.io/western-ghats-3d/data.html",
+  "keywords": [
+    "Western Ghats",
+    "Deccan Plateau",
+    "India",
+    "Kerala",
+    "ghat roads",
+    "churam",
+    "gazetteer",
+    "places",
+    "GeoJSON",
+    "Malayalam"
+  ],
+  "contributors": [
+    {
+      "title": "Laequee",
+      "path": "https://github.com/Laequee",
+      "role": "author"
+    }
+  ],
+  "licenceNote": "No licence has been chosen yet for the parts this project made itself. Ghat-road lines come from OpenStreetMap and are under ODbL 1.0 whatever is chosen. See README.md, \"Licence and attribution\".",
+  "resources": [
+    {
+      "name": "places",
+      "path": "places.csv",
+      "title": "Places (table)",
+      "format": "csv",
+      "mediatype": "text/csv",
+      "encoding": "utf-8",
+      "profile": "tabular-data-resource",
+      "bytes": 113016,
+      "hash": "sha256:ac8b975789f466cb87a62d1149bf7453219d8dfa3f2f1c0561ab991a33157142",
+      "dialect": {
+        "delimiter": ",",
+        "lineTerminator": "\n",
+        "quoteChar": "\"",
+        "doubleQuote": true,
+        "header": true
+      },
+      "sources": [
+        {
+          "title": "Web pages listed in the sources field of each place (mostly English Wikipedia, also UNESCO, Britannica, NCERT and government sites)"
+        },
+        {
+          "title": "Wikidata labels (CC0) for names_local and for name_ml where name_ml_source is wikidata",
+          "path": "https://www.wikidata.org/"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "description": "Stable identifier: the place name in lower case with every run of other characters turned into a hyphen. Also the map link fragment.",
+            "constraints": {
+              "required": true,
+              "unique": true
+            }
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "description": "Name in English, as shown on the map.",
+            "constraints": {
+              "required": true,
+              "unique": true
+            }
+          },
+          {
+            "name": "type",
+            "type": "string",
+            "description": "Kind of place: region, peak, pass, hill, falls, dam, heritage, river, city or spot (a tourist place).",
+            "constraints": {
+              "enum": [
+                "region",
+                "peak",
+                "pass",
+                "hill",
+                "falls",
+                "dam",
+                "heritage",
+                "river",
+                "city",
+                "spot"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "type": "string",
+            "description": "For type \"spot\" only: beach, hillstation, waterfall, lake, wildlife, temple, fort, heritage, viewpoint or nature.",
+            "constraints": {
+              "enum": [
+                "temple",
+                "beach",
+                "heritage",
+                "fort",
+                "lake",
+                "hillstation",
+                "viewpoint",
+                "waterfall",
+                "nature",
+                "wildlife"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "type": "string",
+            "description": "Indian state(s) or union territory, comma-separated. Empty for regions that span many states."
+          },
+          {
+            "name": "lon",
+            "type": "number",
+            "description": "Longitude, decimal degrees east, WGS 84.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "lat",
+            "type": "number",
+            "description": "Latitude, decimal degrees north, WGS 84.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "height_m",
+            "type": "integer",
+            "description": "Height in metres, read from height_label. What it measures is in height_kind."
+          },
+          {
+            "name": "height_kind",
+            "type": "string",
+            "description": "elevation (metres above sea level), drop (height of a waterfall), dam (height of a dam wall) or unspecified (a tourist place where the figure may be the height of the thing itself; read height_label and the sources).",
+            "constraints": {
+              "enum": [
+                "elevation",
+                "drop",
+                "dam",
+                "unspecified"
+              ]
+            }
+          },
+          {
+            "name": "height_approx",
+            "type": "boolean",
+            "description": "true when the source figure is given as \"about\"."
+          },
+          {
+            "name": "height_label",
+            "type": "string",
+            "description": "The height exactly as the map shows it, for example \"2,695 m\" or \"drop 200 m\"."
+          },
+          {
+            "name": "aliases",
+            "type": "string",
+            "description": "Other and older names as search keywords, space-separated. Names of more than one word are not delimited."
+          },
+          {
+            "name": "name_ml",
+            "type": "string",
+            "description": "Name in Malayalam, where there is one."
+          },
+          {
+            "name": "name_ml_source",
+            "type": "string",
+            "description": "wikidata (a Wikidata label, CC0) or machine (machine translation by this project, not checked by a native speaker).",
+            "constraints": {
+              "enum": [
+                "wikidata",
+                "machine"
+              ]
+            }
+          },
+          {
+            "name": "names_local",
+            "type": "string",
+            "description": "Names in local scripts from Wikidata labels, as lang=name pairs joined by \"; \" (BCP 47 language codes). An object in the GeoJSON."
+          },
+          {
+            "name": "figures_disputed",
+            "type": "boolean",
+            "description": "true when the project found that sources disagree on a headline figure for this place (area, height or length)."
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "Web pages the project read for this place, space-separated URLs. An array in the GeoJSON."
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "description": "Link that opens the place on the 3D map."
+          }
+        ],
+        "primaryKey": "id",
+        "missingValues": [
+          ""
+        ]
+      }
+    },
+    {
+      "name": "places-geojson",
+      "path": "places.geojson",
+      "title": "Places (points)",
+      "format": "geojson",
+      "mediatype": "application/geo+json",
+      "encoding": "utf-8",
+      "bytes": 244401,
+      "hash": "sha256:80ce89205f853d18f3a905eefaecea70b7b4e5409e35d89ff485868112fee63e",
+      "sources": [
+        {
+          "title": "Web pages listed in the sources field of each place (mostly English Wikipedia, also UNESCO, Britannica, NCERT and government sites)"
+        },
+        {
+          "title": "Wikidata labels (CC0) for names_local and for name_ml where name_ml_source is wikidata",
+          "path": "https://www.wikidata.org/"
+        }
+      ],
+      "description": "The same 400 places as Point features. Properties are the columns of places.csv without lon and lat; names_local is an object and sources an array."
+    },
+    {
+      "name": "ghat-roads",
+      "path": "ghat-roads.csv",
+      "title": "Ghat roads (table)",
+      "format": "csv",
+      "mediatype": "text/csv",
+      "encoding": "utf-8",
+      "profile": "tabular-data-resource",
+      "bytes": 25395,
+      "hash": "sha256:f11883dbc8d7573fa2fac9b21b557c09d5244528b652135bec3060e2f1bb2db9",
+      "dialect": {
+        "delimiter": ",",
+        "lineTerminator": "\n",
+        "quoteChar": "\"",
+        "doubleQuote": true,
+        "header": true
+      },
+      "sources": [
+        {
+          "title": "Road lines: OpenStreetMap, routed by the OSRM demo server",
+          "path": "https://www.openstreetmap.org/copyright"
+        },
+        {
+          "title": "Heights along the road: NASA SRTM 30 m (public domain), read through Open Topo Data",
+          "path": "https://www.opentopodata.org/datasets/srtm/"
+        },
+        {
+          "title": "Road facts and cautions: the web pages listed in the sources field of each road"
+        }
+      ],
+      "licenses": [
+        {
+          "name": "ODbL-1.0",
+          "path": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "title": "Open Database License 1.0 (road lines and their end points are from OpenStreetMap, © OpenStreetMap contributors)"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "description": "Stable identifier, made from the name like the place ids.",
+            "constraints": {
+              "required": true,
+              "unique": true
+            }
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "description": "Name in English.",
+            "constraints": {
+              "required": true,
+              "unique": true
+            }
+          },
+          {
+            "name": "name_ml",
+            "type": "string",
+            "description": "Name in Malayalam, from Malayalam Wikipedia and Kerala news usage."
+          },
+          {
+            "name": "alt_names",
+            "type": "string",
+            "description": "Other names, joined by \"; \". An array in the GeoJSON."
+          },
+          {
+            "name": "road_number",
+            "type": "string",
+            "description": "Highway number, where a source gives one (NH = national highway, SH = state highway)."
+          },
+          {
+            "name": "state",
+            "type": "string",
+            "description": "State as the map files it. All 18 are filed under Kerala although several climbs lie partly or wholly in Tamil Nadu or Karnataka; see districts."
+          },
+          {
+            "name": "districts",
+            "type": "string",
+            "description": "Districts the road runs through, foot first, joined by \"; \". Districts outside Kerala carry the state in brackets."
+          },
+          {
+            "name": "districts_ml",
+            "type": "string",
+            "description": "The same districts in Malayalam (machine translation)."
+          },
+          {
+            "name": "foot",
+            "type": "string",
+            "description": "Place at the low end of the road."
+          },
+          {
+            "name": "foot_ml",
+            "type": "string",
+            "description": "The same in Malayalam (machine translation)."
+          },
+          {
+            "name": "top",
+            "type": "string",
+            "description": "Place at the high end of the road."
+          },
+          {
+            "name": "top_ml",
+            "type": "string",
+            "description": "The same in Malayalam (machine translation)."
+          },
+          {
+            "name": "connects",
+            "type": "string",
+            "description": "What the road joins, in a short phrase."
+          },
+          {
+            "name": "foot_lon",
+            "type": "number",
+            "description": "Longitude of the first point of the line, decimal degrees, WGS 84.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "foot_lat",
+            "type": "number",
+            "description": "Latitude of the first point of the line.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "top_lon",
+            "type": "number",
+            "description": "Longitude of the last point of the line.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "top_lat",
+            "type": "number",
+            "description": "Latitude of the last point of the line.",
+            "constraints": {
+              "required": true
+            }
+          },
+          {
+            "name": "length_km",
+            "type": "number",
+            "description": "Driving distance along the line in kilometres, from the OSRM route. Not a surveyed length."
+          },
+          {
+            "name": "hairpins",
+            "type": "integer",
+            "description": "Number of hairpin bends, only where a source states one count. Empty means no reliable count was found, not zero."
+          },
+          {
+            "name": "top_elevation_m",
+            "type": "integer",
+            "description": "Height of the top in metres above sea level as a source states it. Empty where no source gives one."
+          },
+          {
+            "name": "elev_start_m",
+            "type": "integer",
+            "description": "SRTM height at the first point of the line, metres."
+          },
+          {
+            "name": "elev_end_m",
+            "type": "integer",
+            "description": "SRTM height at the last point of the line, metres."
+          },
+          {
+            "name": "elev_min_m",
+            "type": "integer",
+            "description": "Lowest of the 100 SRTM samples, metres."
+          },
+          {
+            "name": "elev_max_m",
+            "type": "integer",
+            "description": "Highest of the 100 SRTM samples, metres."
+          },
+          {
+            "name": "climb_m",
+            "type": "integer",
+            "description": "Total climb in metres from foot to top: the sum of every rise of 20 m or more in the SRTM samples."
+          },
+          {
+            "name": "elevation_profile_m",
+            "type": "string",
+            "description": "100 SRTM 30 m heights in metres at even spacing along the line, foot to top, space-separated. An array in the GeoJSON."
+          },
+          {
+            "name": "caution",
+            "type": "string",
+            "description": "Hazards and closures reported in the news, summarised by this project. A snapshot, not a live status. Empty means none was found."
+          },
+          {
+            "name": "caution_as_of",
+            "type": "string",
+            "description": "Month (YYYY-MM) the caution was last researched."
+          },
+          {
+            "name": "vertices",
+            "type": "integer",
+            "description": "Number of points in the line in ghat-roads.geojson."
+          },
+          {
+            "name": "sources",
+            "type": "string",
+            "description": "Web pages the facts were read from, space-separated URLs. An array in the GeoJSON."
+          }
+        ],
+        "primaryKey": "id",
+        "missingValues": [
+          ""
+        ]
+      }
+    },
+    {
+      "name": "ghat-roads-geojson",
+      "path": "ghat-roads.geojson",
+      "title": "Ghat roads (lines)",
+      "format": "geojson",
+      "mediatype": "application/geo+json",
+      "encoding": "utf-8",
+      "bytes": 143591,
+      "hash": "sha256:50a336d4ae44601283c5373b90862d4f396704adcbbfdf086d893b8c40cb923b",
+      "sources": [
+        {
+          "title": "Road lines: OpenStreetMap, routed by the OSRM demo server",
+          "path": "https://www.openstreetmap.org/copyright"
+        },
+        {
+          "title": "Heights along the road: NASA SRTM 30 m (public domain), read through Open Topo Data",
+          "path": "https://www.opentopodata.org/datasets/srtm/"
+        },
+        {
+          "title": "Road facts and cautions: the web pages listed in the sources field of each road"
+        }
+      ],
+      "licenses": [
+        {
+          "name": "ODbL-1.0",
+          "path": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "title": "Open Database License 1.0 (road lines and their end points are from OpenStreetMap, © OpenStreetMap contributors)"
+        }
+      ],
+      "description": "The same 18 roads as LineString features, foot first. Properties are the columns of ghat-roads.csv without the end-point and vertices columns; list columns are arrays."
+    }
+  ]
+}

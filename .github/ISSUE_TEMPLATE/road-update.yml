@@ -1,0 +1,69 @@
+name: Road update
+description: A ghat road has closed, reopened or changed, or one of its facts is wrong.
+title: "Road update: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. The cautions on the map are a snapshot, not a live status, so dated reports with a source help most.
+        Please do not paste whole news articles. A link and one or two sentences in your own words are enough.
+  - type: dropdown
+    id: road
+    attributes:
+      label: Which road?
+      options:
+        - Thamarassery Churam
+        - Kuttiady Churam
+        - Periya Churam
+        - Palchuram
+        - Nadukani Churam
+        - Attappadi Churam
+        - Nelliampathy Ghat Road
+        - Athirappilly-Malakkappara Road
+        - Neriamangalam-Adimali-Munnar Road
+        - Munnar Gap Road
+        - Bodimettu Ghat Road
+        - Cumbum Mettu Ghat Road
+        - Kumily Ghat Road
+        - Kuttikkanam Climb
+        - Vagamon Climb
+        - Ponmudi Ghat Road
+        - Aryankavu Pass
+        - Makutta Ghat
+        - A road that is not on the map yet
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of update?
+      options:
+        - Closed, reopened or restricted (landslide, repairs, vehicle ban, timings)
+        - Hairpin count
+        - Length, height or highway number
+        - Name or Malayalam name
+        - The line on the map is wrong
+        - A road to add
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What changed, or what is wrong?
+      description: Say what the map shows now and what it should show. For a new road, give the place at the foot and the place at the top.
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: Date of the event or report
+      description: For closures and restrictions. Use year-month-day if you can.
+      placeholder: "2027-06-14"
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: A link to a news report, a government notice, Wikipedia or another page that anyone can check. "I drove it" is useful too; say when.
+    validations:
+      required: true

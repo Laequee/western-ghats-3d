@@ -1,0 +1,33 @@
+# How to cite this project. GitHub reads this file for "Cite this repository",
+# and Zenodo reads it when a GitHub release is archived (unless a .zenodo.json is added).
+#
+# No "license" key is set on purpose: the code is MIT (see LICENSE), but a licence for the
+# data has not been chosen yet, and the ghat-road lines are under ODbL 1.0 because they
+# come from OpenStreetMap. See data/open/README.md, "Licence and attribution".
+# When a DOI exists, add it under "identifiers" and as "doi".
+cff-version: 1.2.0
+message: "If you use this data or the map, please cite it as below."
+type: dataset
+title: "Western Ghats 3D Map: open data"
+abstract: >-
+  400 places of the Western Ghats, the Deccan and India (landforms, peaks, passes,
+  waterfalls, dams, rivers, cities and tourist places) and 18 ghat roads of Kerala with
+  route lines and height profiles, as GeoJSON and CSV with a data dictionary. Published
+  with the Western Ghats 3D Map, an interactive 3D terrain atlas that runs in the browser.
+authors:
+  - name: "Laequee"
+    website: "https://github.com/Laequee"
+version: "1.0.0"
+date-released: "2026-12-28"
+url: "https://laequee.github.io/western-ghats-3d/data.html"
+repository-code: "https://github.com/Laequee/western-ghats-3d"
+keywords:
+  - Western Ghats
+  - Deccan Plateau
+  - India
+  - Kerala
+  - ghat roads
+  - churam
+  - gazetteer
+  - GeoJSON
+  - 3D terrain map

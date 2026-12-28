@@ -1,0 +1,76 @@
+name: New place
+description: Suggest a peak, pass, waterfall, dam, river, town or tourist place to add to the map.
+title: "New place: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Please check the [A to Z list](https://laequee.github.io/western-ghats-3d/places/) first, since the place may be there under another spelling.
+        Write the note in your own words. Text copied from Wikipedia or a travel site cannot be used.
+  - type: input
+    id: name
+    attributes:
+      label: Name in English
+    validations:
+      required: true
+  - type: input
+    id: local
+    attributes:
+      label: Name in the local script
+      description: Optional. Malayalam, Kannada, Tamil, Telugu, Marathi, Hindi or another, and say which.
+  - type: dropdown
+    id: type
+    attributes:
+      label: What kind of place?
+      options:
+        - Peak
+        - Pass or gap
+        - Hill station or hills
+        - Waterfall
+        - Dam, lake or backwater
+        - River
+        - City or town
+        - Beach
+        - Temple, church, mosque or shrine
+        - Fort or palace
+        - Heritage site
+        - Wildlife park
+        - Viewpoint
+        - Nature spot
+        - Landform or region
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: District and state
+    validations:
+      required: true
+  - type: input
+    id: coords
+    attributes:
+      label: Latitude and longitude
+      description: Decimal degrees, latitude first, to four decimals. On most online maps you can right-click the spot to copy them.
+      placeholder: "10.1700, 77.0600"
+    validations:
+      required: true
+  - type: input
+    id: height
+    attributes:
+      label: Height
+      description: Optional. Metres above sea level for a peak or hill station, or the drop for a waterfall. Only if a source gives it.
+      placeholder: "2,695 m"
+  - type: textarea
+    id: note
+    attributes:
+      label: Why it belongs on the map
+      description: One to three plain sentences, in your own words, on what it is and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Sources
+      description: One or more links that support the facts above.
+    validations:
+      required: true
