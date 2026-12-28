@@ -136,6 +136,7 @@ button:disabled,button:disabled[aria-pressed=true]{opacity:.4;cursor:not-allowed
 #load b{font:500 34px/1 var(--fd);letter-spacing:-.01em;text-transform:none;color:var(--ink)}
 #load i{display:block;width:150px;height:2px;border-radius:2px;background:var(--line);overflow:hidden}
 #load i::after{content:"";display:block;width:40%;height:100%;background:var(--acc);animation:loadBar 1.1s ease-in-out infinite alternate}
+#load i.det::after{animation:none;width:var(--p,0%);transition:width .25s}
 @keyframes loadBar{from{transform:translateX(-60%)}to{transform:translateX(210%)}}
 /* place card */
 #card{left:12px;top:12px;width:min(372px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;padding:0 18px 16px;box-shadow:var(--sh-3);overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--fill-2) transparent;transform-origin:28px 28px}
@@ -167,7 +168,8 @@ button:disabled,button:disabled[aria-pressed=true]{opacity:.4;cursor:not-allowed
 #card .acts .addTrip[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 15%,transparent);color:light-dark(#b03a18,#ff9a78)}
 @media(hover:hover){#card .acts button:hover{background:var(--fill)}#card .acts .addTrip:hover{background:color-mix(in srgb,var(--ink) 86%,var(--bg))}#card .acts .addTrip[aria-pressed=true]:hover{background:color-mix(in srgb,var(--acc) 22%,transparent)}}
 #card .ctabs{display:flex;gap:2px;padding:3px;margin:16px 0 14px;border-radius:var(--r-md);background:var(--fill)}
-#card .ctabs button{flex:1;min-height:32px;padding:0 4px;background:none;font:600 12.5px/1 var(--fb);color:var(--mute);white-space:nowrap}
+#card .ctabs button{position:relative;flex:1;min-height:32px;padding:0 4px;background:none;font:600 12.5px/1 var(--fb);color:var(--mute);white-space:nowrap}
+#card .ctabs button::before{content:"";position:absolute;inset:-6px 0}
 #card .ctabs button[aria-selected=true]{background:var(--thumb);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.08)}
 #card .cp:not([hidden]){animation:swapIn .22s var(--ease-out) backwards}
 #card .cp>:first-child{margin-top:0}#card .cp>:last-child{margin-bottom:0}
@@ -291,6 +293,7 @@ kbd{font:12px var(--fb);border:1px solid var(--line);border-radius:4px;padding:0
 .addTrip[aria-pressed=true],.addTrip[aria-pressed=true]:hover{background:color-mix(in srgb,var(--acc) 15%,transparent);color:light-dark(#b03a18,#ff9a78)}
 .lb.pin.trip{font:700 12px/24px var(--fb);color:#fff;width:24px;height:24px;padding:0;text-align:center;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.5);text-shadow:none}
 .lb.pin.trip::after{bottom:-11px}
+.lb.pin.trip.way{background:#1c1e20;font-size:10px}
 #tripList{list-style:none;margin:0 0 10px;padding:0;border-radius:var(--r-md);background:var(--fill);overflow:hidden}
 #tripList:has(.empty){background:none}
 #tripList li{position:relative;display:flex;align-items:center;min-height:40px;padding-right:4px}
@@ -330,6 +333,7 @@ a.btn:hover{background:var(--fill-2)}
   .lnk,#landKey button{min-height:0}
   #tripList span button,.tadd{min-width:44px;min-height:44px;opacity:1}
   #camBtns button{width:44px;height:44px}
+  .note.links{line-height:42px}.note.links a{display:inline-block}
 }
 /* desktop keeps the card's exit as an animation; on phones the sheet slides instead */
 @media(min-width:861px){
@@ -400,6 +404,7 @@ a.btn:hover{background:var(--fill-2)}
 .way{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;margin-top:8px;border:1px solid var(--line);border-left:4px solid #ff9d2e;border-radius:8px;background:var(--soft);color:var(--ink);font:13px/1.4 var(--fb);cursor:pointer}.way b{font-size:14.5px}.way span{color:var(--mute)}.way .ww{color:#b4532a}#wayTrip{margin-top:6px}
 .seas{margin:12px 0 4px}.seas .sh{display:flex;justify-content:space-between;align-items:baseline;font:13px var(--fb);margin-bottom:6px}.seas .sh span{color:var(--mute);font-size:11.5px}.seas .sm{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}.seas .sm i{font:600 11px/20px var(--fb);font-style:normal;text-align:center;color:var(--ink);border-top:10px solid var(--c);border-radius:2px}.seas .sm i.now{outline:2px solid var(--ink);outline-offset:1px}.seas .sk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font:11.5px var(--fb);color:var(--mute)}.seas .sk i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
 #tips{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;width:min(92vw,380px);background:rgba(28,30,32,.94);color:#fff;border-radius:14px;padding:16px 18px;font:14px/1.5 var(--fb);box-shadow:0 10px 40px rgba(0,0,0,.35)}#tips ul{margin:8px 0 12px;padding-left:18px}#tips li{margin:4px 0}#tips em{font-style:normal;color:#ff8a5c;font-weight:600}#tips button{background:#fff;color:#1c1e20;border:0;border-radius:999px;padding:8px 18px;font:600 14px var(--fb);cursor:pointer}.ghat .ghw{border-left:3px solid #ff9d2e;padding-left:10px}.ghat .acts{margin-top:10px}.lb.ghat{font-style:italic}
+@media(max-width:860px){#tips{bottom:calc(var(--sheet-vis,136px) + 12px)}}
 </style>
 </head>
 <body>
@@ -541,11 +546,19 @@ a.btn:hover{background:var(--fill-2)}
       </section>
       <p class="note">Mouse: drag to orbit, right-drag to pan, scroll to zoom towards the cursor, double-click to fly in. Touch: drag to move, pinch to zoom, two fingers up or down to tilt, twist to turn, double-tap to zoom in. Keys: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to move, <kbd>Q</kbd> <kbd>E</kbd> to turn, <kbd>R</kbd> <kbd>F</kbd> to tilt, <kbd>+</kbd> <kbd>−</kbd> to zoom; in the story, <kbd>↑</kbd> <kbd>↓</kbd> change chapter.</p>
       <p class="note">Terrain: AWS Terrain Tiles (SRTM and other sources, zoom 9), resampled to a 0.02° overview and 0.004° detail tiles. Rivers, lakes and state lines: Natural Earth 1:10m. Imagery: Sentinel-2 cloudless 2016 by EOX IT Services GmbH, CC BY 4.0 (contains modified Copernicus Sentinel data 2016). Displayed summits read slightly lower than surveyed heights. Card stats are measured live from this terrain.</p>
-      <p class="note"><a href="https://laequee.github.io/western-ghats-3d/places/">All places, A to Z</a> · <a href="https://laequee.github.io/western-ghats-3d/roads/">Ghat roads of Kerala</a> · <a href="https://laequee.github.io/western-ghats-3d/learn/">Learn: passes, peaks, rivers</a> · <a href="https://laequee.github.io/western-ghats-3d/data.html">Open data</a> · <a href="https://github.com/Laequee/western-ghats-3d">Source code and data on GitHub</a></p>
+      <p class="note links"><a href="https://laequee.github.io/western-ghats-3d/places/">All places, A to Z</a> · <a href="https://laequee.github.io/western-ghats-3d/roads/">Ghat roads of Kerala</a> · <a href="https://laequee.github.io/western-ghats-3d/learn/">Learn: passes, peaks, rivers</a> · <a href="https://laequee.github.io/western-ghats-3d/data.html">Open data</a> · <a href="https://github.com/Laequee/western-ghats-3d">Source code and data on GitHub</a></p>
     </div>
   </aside>
 </main>
 <script>window.WG_ML_ON = (() => { const m = /[?&]lang=(ml|en)/.exec(location.search); if (m) return m[1] === 'ml'; try { return localStorage.getItem('wg-lang') === 'ml'; } catch (e) { return false; } })();
+(() => {   // the loading screen says which file is being waited for and how many are in
+  const F = [['overview', 'terrain'], ['overlay', 'rivers and borders'], ['context', 'the wider map'], ['places', 'places'], ['facts', 'fact files'], ['tourist', 'places to visit'], ['native', 'local names'], ['churam', 'ghat roads'], ['story', 'the story'], ['three.min', 'the 3D engine'], ['OrbitControls', 'the camera']].concat(WG_ML_ON ? [['ml', 'Malayalam text']] : [], [['i18n', 'language'], ['app', 'the map']]);
+  const L = document.getElementById('load'), sp = L && L.querySelector('span'), bar = L && L.querySelector('i'); if (!sp || !bar) return;
+  const show = k => { if (k >= F.length) return; sp.textContent = 'Loading ' + F[k][1] + ' \u00b7 ' + (k + 1) + ' of ' + F.length; bar.className = 'det'; bar.style.setProperty('--p', Math.round(k / F.length * 100) + '%'); };
+  const on = e => { const t = e.target; if (!t || t.tagName !== 'SCRIPT' || !L.isConnected) return; const m = /([^\/]+?)\.js(\?|$)/.exec(t.src || ''), k = m ? F.findIndex(f => f[0] === m[1]) : -1; if (k < 0) return;
+    if (e.type === 'error') { document.removeEventListener('load', on, true); sp.textContent = 'Could not load ' + F[k][1] + '. Check the connection and reload.'; } else show(k + 1); };
+  document.addEventListener('load', on, true); document.addEventListener('error', on, true); show(0);
+})();
 if (WG_ML_ON) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'data/ml.js'; document.head.appendChild(l); }   // start the Malayalam text downloading now; it is run further down, before i18n.js</script>
 <script src="data/overview.js"></script>
 <script src="data/overlay.js"></script>
@@ -564,6 +577,6 @@ for (const f of ['sat_overview', 'sat_context', 'facts_places', 'photos']) { con
 <script>if (WG_ML_ON) document.write('<script src="data/ml.js"><\/script>');</script>
 <div id="phView" hidden role="dialog" aria-modal="true" aria-label="Photo"><button aria-label="Close photo">×</button><figure style="margin:0;text-align:center"><img alt=""><figcaption></figcaption></figure></div>
 <script src="i18n.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

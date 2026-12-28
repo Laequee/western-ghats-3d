@@ -506,8 +506,13 @@ function buildOverlays() {
 
 // ================= detail tiles =================
 const chunkSet = new Set(OV.chunks); let loading = 0;
+// A tile file that fails is asked for again after 2, 4, 8 and 16 s, then once every 5 minutes; coming back online clears the wait.
+const tileFail = new Map();
+const tileFailed = f => { const o = tileFail.get(f) || { n: 0 }; o.n++; o.until = performance.now() + (o.n < 5 ? 1000 * 2 ** o.n : 3e5); tileFail.set(f, o); };
+const tileMay = f => { const o = tileFail.get(f); return !o || performance.now() >= o.until; };
+addEventListener('online', () => tileFail.clear());
 const tileQ = [];
-window.WG_TILE = (key, n, data) => { loading = Math.max(0, loading - 1); tileQ.push([key, n, data]); };   // building takes ~100 ms, so the loop does it when the camera rests
+window.WG_TILE = (key, n, data) => { loading = Math.max(0, loading - 1); tileFail.delete('t' + key); tileQ.push([key, n, data]); };   // building takes ~100 ms, so the loop does it when the camera rests
 function buildTile(key, n, data) {
   const c = chunks.get(key);
   if (!c || c.dead || c.mesh) return;
@@ -522,12 +527,12 @@ function buildTile(key, n, data) {
 }
 function loadChunk(key) {
   const s = document.createElement('script'); s.src = `data/t_${key}.js`;
-  s.onerror = () => { loading = Math.max(0, loading - 1); chunks.delete(key); };
+  s.onerror = () => { loading = Math.max(0, loading - 1); chunks.delete(key); s.remove(); tileFailed('t' + key); };
   chunks.set(key, { script: s }); loading++; document.body.appendChild(s);
 }
 let satLoading = 0;
 window.WG_SAT = (key, url) => {
-  satLoading = Math.max(0, satLoading - 1);
+  satLoading = Math.max(0, satLoading - 1); tileFail.delete('s' + key);
   const c = chunks.get(key); if (!c || !c.mesh) return;
   const [la, lo] = key.split('_').map(Number);
   c.sat = makeSatTex(url, () => { if (!c.mesh) return; const u = c.mesh.material.userData.u; u.uSat.value = c.sat; u.uSatBox.value = new THREE.Vector4(toX(lo), toX(lo + 1), toZ(la + 1), toZ(la)); });
@@ -535,7 +540,7 @@ window.WG_SAT = (key, url) => {
 };
 function loadSat(key, c) {
   const s = document.createElement('script'); s.src = `data/s_${key}.js`;
-  s.onerror = () => { satLoading = Math.max(0, satLoading - 1); };
+  s.onerror = () => { satLoading = Math.max(0, satLoading - 1); s.remove(); c.satReq = false; tileFailed('s' + key); };
   c.satScript = s; c.satReq = true; satLoading++; document.body.appendChild(s);
 }
 function dropChunk(key) {
@@ -552,8 +557,8 @@ function manageChunks() {
   }
   const keep = new Set(want.map(w => w[1])), gone = [];
   for (const k of [...chunks.keys()]) if (!keep.has(k) && (chunks.size > 18 || dist >= 6)) { if (chunks.get(k).mesh) gone.push(k); dropChunk(k); }
-  for (const [, k] of want) if (!chunks.has(k) && loading < 3) loadChunk(k);
-  if (S.mode === 4) for (const [, k] of want) { const c = chunks.get(k); if (c && c.mesh && !c.satReq && satLoading < 2) loadSat(k, c); }
+  for (const [, k] of want) if (!chunks.has(k) && loading < 3 && tileMay('t' + k)) loadChunk(k);
+  if (S.mode === 4) for (const [, k] of want) { const c = chunks.get(k); if (c && c.mesh && !c.satReq && satLoading < 2 && tileMay('s' + k)) loadSat(k, c); }
   if (gone.length) refreshLines(gone);
   status();
 }
@@ -562,7 +567,7 @@ function status() {
   { const m = new Uint8Array(40 * 40 * 4); for (const [k, c] of chunks) if (c.mesh) { const [la, lo] = k.split('_').map(Number), i = ((la) * 40 + (lo - 60)) * 4; if (la >= 0 && la < 40 && lo >= 60 && lo < 100) m[i] = 255; }
     if (m.some((v, i) => v !== TILEMASK[i])) { TILEMASK.set(m); tilesTex.needsUpdate = true; } }
   const t0 = controls.target; $('status').hidden = (!n && !loading) || !inBox(toLat(t0.z), toLon(t0.x)) || camera.position.distanceTo(t0) >= 6;
-  $('status').textContent = loading ? `Loading detail… ${n} tiles ready` : `Detail: ${n} tiles, ~450 m`;
+  $('status').textContent = loading ? `Loading detail… ${n} ${n === 1 ? 'tile' : 'tiles'} ready` : `Detail: ${n} ${n === 1 ? 'tile' : 'tiles'}, ~450 m`;
 }
 
 // ================= places + labels =================
@@ -987,12 +992,14 @@ function openCard(o, refresh) {
       ${wet ? '' : `<div class="note">Local relief is the spread of heights within 10 km. The steepest slope is measured within 2 km.</div>`}</div>`;
   const panes = [['about', 'About', about], ['terrain', 'Terrain', terrain], ['photos', 'Photos', gallery(o.place)], ['near', 'Nearby', near.length ? `<div class="near">${near.map(([p, d]) => `<button data-i="${PLACES.indexOf(p)}">${esc(p.n)}<span>${Math.round(d)} km</span></button>`).join('')}</div>` : '']].filter(x => x[2]);
   const tab = panes.some(x => x[0] === cardTab) ? cardTab : panes[0] ? panes[0][0] : '';
+  const hadF = $('card').contains(document.activeElement) ? document.activeElement : null, fSel = hadF && (hadF.id ? '#' + hadF.id : hadF.dataset.ct ? `[data-ct="${hadF.dataset.ct}"]` : '#cardX');   // redrawing the card must not drop the keyboard focus
   $('card').innerHTML = `<div class="top"><button class="x" id="cardX" aria-label="Close card">×</button></div>
     <div class="face">${hero}<div class="hd"><div class="kind">${kind}</div><h3${o.place ? '' : ' class="coord"'}>${esc(title)}</h3>${nat ? `<div class="nat">${nat.map(([v, l]) => `<span lang="${l}">${esc(v)}</span>`).join(' · ')}</div>` : ''}</div>
     ${lead ? `<div class="lead"><b>${esc(lead[0])}</b><span>${lead[1]}</span></div>` : ''}${note}${ghat}${wet ? '' : seasonHtml(o.place, st.e)}${st3}
     <div class="acts"><button id="cardTrip" class="addTrip" aria-pressed="false">Add to trip</button>${o.place ? '<button id="cardLink">Copy link</button>' : ''}</div></div>
     ${panes.length > 1 ? `<div class="ctabs" role="tablist">${panes.map(x => `<button role="tab" data-ct="${x[0]}" aria-selected="${x[0] === tab}">${x[1]}</button>`).join('')}</div>` : '<div style="height:16px"></div>'}
     ${panes.map(x => `<div class="cp" data-cp="${x[0]}" role="tabpanel"${x[0] === tab ? '' : ' hidden'}>${x[2]}</div>`).join('')}`;
+  if (fSel) ($('card').querySelector(fSel) || $('cardX')).focus({ preventScroll: true });
   const cardEl = $('card'), fresh = !cardOpen(); clearTimeout(cardOutT); cardEl.classList.remove('out', 'in', 'swap'); cardEl.hidden = false; cardEl.scrollTop = 0;
   if (narrow.matches) { if (cardSheet.cur < 0) cardSheet.snap(1); sheet.hide(); }
   else if (tight() && !document.body.classList.contains('pc')) setPanel(false, true);
@@ -1010,10 +1017,11 @@ function openCard(o, refresh) {
   $('card').querySelectorAll('.lnk[data-land]').forEach(ff => ff.onclick = () => { const p = PLACES.find(q => q.n === LAND[+ff.dataset.land].places[0]); if (p) selectPlace(p, true); });
   const nr = $('card').querySelector('.near'); if (nr) nr.onclick = e => { const b = e.target.closest('button'); if (b) selectPlace(PLACES[+b.dataset.i], true); };
 }
-let selPin = null, cardOutT;
+let selPin = null, cardOutT, cardReturn = null;
 const cardOpen = () => !$('card').hidden && !$('card').classList.contains('out');   // false as soon as it starts to close
 function closeCard() {
   const c = $('card');
+  if (cardReturn) { const r = cardReturn.isConnected ? cardReturn : $('q'), a = document.activeElement; cardReturn = null; if (!narrow.matches && (!a || a === document.body || c.contains(a))) r.focus({ preventScroll: true }); }   // not on a phone: focusing the search box there would raise the keyboard
   if (cardOpen()) {
     const gone = () => { if (c.classList.contains('out')) { c.hidden = true; c.classList.remove('out'); } };
     c.classList.remove('in', 'swap'); c.classList.add('out');
@@ -1284,6 +1292,31 @@ document.querySelector('.tabs').addEventListener('keydown', e => {   // arrow ke
   if (j < 0) return; e.preventDefault(); bs[j].focus(); bs[j].click();
 });
 const LO = ['peak', 'hill', 'falls', 'ghat', 'pass', 'heritage', 'dam', 'spot', 'river', 'region', 'city'], openCats = new Set();
+// ---- spelling slips in the search box. Used only when nothing matches as typed, and only for four letters or more, so short queries stay exact.
+const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().replace(/(.)\1+/g, '$1');   // case, accents, punctuation and doubled letters do not count
+function editDist(a, b, max) {   // edits to turn a into b (a swap of neighbours counts once); gives up past max
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p2 = null, p = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (p2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+      c[j] = v; if (v < lo) lo = v;
+    }
+    if (lo > max) return max + 1; p2 = p; p = c;
+  }
+  return p[b.length];
+}
+let foldCache = null;
+function looseMatches(q) {
+  const fq = fold(q); if (q.trim().length < 4 || fq.length < 3) return [];
+  const max = fq.length < 6 ? 1 : 2, out = [];
+  if (!foldCache) foldCache = PLACES.map(p => { const W = new Set(); for (const s of [p.n, p.alt || '', ...(NATIVE[p.n] || []).map(x => x[0])]) { const f = fold(s); if (!f) continue; W.add(f); f.split(' ').forEach(w => w.length > 2 && W.add(w)); } return [...W]; });
+  PLACES.forEach((p, i) => { let best = 9; for (const w of foldCache[i]) { best = Math.min(best, editDist(fq, w, max)); if (w.length > fq.length + 1) best = Math.min(best, editDist(fq, w.slice(0, fq.length), max) + 0.5); }   // a slip in the first part of a longer name
+    if (best <= max) out.push([p, i, best]); });
+  return out.sort((a, b) => a[2] - b[2] || LO.indexOf(a[0].t) - LO.indexOf(b[0].t)).slice(0, 8);
+}
 function renderList() {
   const q = $('q').value.trim().toLowerCase(), L = $('list');
   const dot = p => CAT[p.t].c === '#ffffff' ? 'var(--mute)' : CAT[p.t].c;
@@ -1295,6 +1328,7 @@ function renderList() {
     const items = all.filter(([p]) => p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) || (p.s || '').toLowerCase().includes(q) || (NATIVE[p.n] || []).some(x => x[0].includes(q)) || (p.t === 'region' && FACTS[p.n] && (FACTS[p.n].states || '').toLowerCase().includes(q)));
     const byName = p => p.n.toLowerCase().startsWith(q) ? 0 : p.n.toLowerCase().includes(q) || (p.alt || '').toLowerCase().includes(q) ? 1 : 2;   // name matches before state matches
     items.sort((a, b) => byName(a[0]) - byName(b[0]) || LO.indexOf(a[0].t) - LO.indexOf(b[0].t));
+    if (!items.length) { const loose = looseMatches(q); if (loose.length) { $('listHead').textContent = 'Did you mean'; L.innerHTML = loose.map(x => row(x, true)).join(''); return; } }   // nothing contains the text as typed: offer names that are a slip or two away
     L.innerHTML = items.map(x => row(x, true)).join('') || '<p class="note">No places match.</p>'; return;
   }
   L.innerHTML = LO.map(k => { const its = all.filter(([p]) => p.t === k), on = S.cats.has(k), open = openCats.has(k); if (!its.length) return '';
@@ -1306,8 +1340,9 @@ $('list').addEventListener('click', e => {
   else if (g) { const k = g.dataset.k; openCats.has(k) ? openCats.delete(k) : openCats.add(k); renderList(); if (narrow.matches && sheet.cur < 2) sheet.snap(2); }
 });
 $('q').addEventListener('input', renderList);
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('list').querySelector('.pl'); if (b) b.click(); } });
-$('list').addEventListener('click', e => { const b = e.target.closest('.pl'); if (b) selectPlace(PLACES[+b.dataset.i], true); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('list').querySelector('.pl'); if (b) { e.preventDefault(); b.click(); } } });   // prevented, or the same key press would go on to press the card's close button, which now has the focus
+$('list').addEventListener('click', e => { const b = e.target.closest('.pl'); if (!b) return; const from = document.activeElement; selectPlace(PLACES[+b.dataset.i], true);
+  cardReturn = from && from !== document.body ? from : null; $('cardX').focus({ preventScroll: true }); });   // the keyboard goes into the card just opened, and back here when it closes
 
 const legends = [
   () => `<div class="ramp" style="background:${cssRamp(RAMP, 2400)}"></div><div class="ticks"><span>0</span><span>600</span><span>1,200</span><span>1,800</span><span>2,400 m+</span></div>`,
@@ -1384,9 +1419,9 @@ function makeSheet(el, o) {
   function spring(to, v0, done) {   // damped spring: stiffness 520, damping ratio 0.86, starts at the finger's speed
     cancelAnimationFrame(raf);
     if (reduced.matches) { set(to); return done && done(); }
-    let v = v0 || 0, last = performance.now(); const k = 520, c = 2 * Math.sqrt(k) * 0.86;
+    let v = v0 || 0, last = 0; const k = 520, c = 2 * Math.sqrt(k) * 0.86;
     const step = now => {
-      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      const dt = last ? Math.max(0, Math.min(0.032, (now - last) / 1000)) : 0; last = now;   // the first frame only starts the clock; a frame stamped earlier than the last one (a long task ran in between) must not run the spring backwards
       v += (-k * (y - to) - c * v) * dt; set(y + v * dt);
       if (Math.abs(y - to) < 0.5 && Math.abs(v) < 20) { set(to); return done && done(); }
       raf = requestAnimationFrame(step);
@@ -1682,21 +1717,33 @@ function ghatProfile(c) {
 // ---- which way up: compare the ghat roads between a lowland town and a hill destination
 const WAY_A = [['Kozhikode', 'കോഴിക്കോട്', 11.25, 75.78], ['Vatakara', 'വടകര', 11.61, 75.59], ['Kuttiady', 'കുറ്റ്യാടി', 11.65, 75.75], ['Thalassery', 'തലശ്ശേരി', 11.75, 75.49], ['Kannur', 'കണ്ണൂർ', 11.87, 75.37], ['Kasaragod', 'കാസർഗോഡ്', 12.50, 74.99], ['Malappuram', 'മലപ്പുറം', 11.05, 76.07], ['Nilambur', 'നിലമ്പൂർ', 11.28, 76.23], ['Palakkad', 'പാലക്കാട്', 10.78, 76.65], ['Thrissur', 'തൃശ്ശൂർ', 10.52, 76.21], ['Kochi', 'കൊച്ചി', 9.97, 76.28], ['Alappuzha', 'ആലപ്പുഴ', 9.50, 76.34], ['Kottayam', 'കോട്ടയം', 9.59, 76.52], ['Kollam', 'കൊല്ലം', 8.89, 76.61], ['Thiruvananthapuram', 'തിരുവനന്തപുരം', 8.52, 76.94]];
 const WAY_B = [['Kalpetta', 'കൽപ്പറ്റ', 11.61, 76.08], ['Mananthavady', 'മാനന്തവാടി', 11.80, 76.00], ['Sulthan Bathery', 'സുൽത്താൻ ബത്തേരി', 11.66, 76.26], ['Madikeri (Coorg)', 'മടിക്കേരി (കുടക്)', 12.42, 75.74], ['Mysuru', 'മൈസൂരു', 12.30, 76.64], ['Gudalur', 'ഗൂഡല്ലൂർ', 11.50, 76.49], ['Ooty', 'ഊട്ടി', 11.41, 76.70], ['Agali (Attappadi)', 'അഗളി (അട്ടപ്പാടി)', 11.10, 76.58], ['Nelliampathy', 'നെല്ലിയാമ്പതി', 10.53, 76.69], ['Valparai', 'വാൽപ്പാറ', 10.33, 76.95], ['Munnar', 'മൂന്നാർ', 10.09, 77.06], ['Vagamon', 'വാഗമൺ', 9.69, 76.90], ['Thekkady (Kumily)', 'തേക്കടി (കുമളി)', 9.60, 77.16], ['Theni', 'തേനി', 10.01, 77.48], ['Ponmudi', 'പൊന്മുടി', 8.76, 77.11], ['Tenkasi', 'തെങ്കാശി', 8.96, 77.31]];
-let wayReq = 0;
+let wayReq = 0, wayPins = [];
+function wayPinsDraw(P) {   // the two towns, marked on the map while a comparison is showing
+  wayPins.forEach(p => { p.el.remove(); pins.splice(pins.indexOf(p), 1); }); wayPins = [];
+  P.forEach(([p, name], i) => { const d = document.createElement('div'); d.className = 'lb pin trip way'; d.textContent = i ? '\u25B2' : '\u25CF'; d.title = name; labelsEl.appendChild(d);
+    const o = { t: 'pin', el: d, w: 24, hgt: 30, lat: p.lat, lon: p.lon }; wayPins.push(o); pins.push(o); });
+  invalidate();
+}
+function flyFit(P) {   // bring a set of points into view, looking from the south like tripFly
+  const los = P.map(p => p.lon), las = P.map(p => p.lat), lo0 = Math.min(...los), lo1 = Math.max(...los), la0 = Math.min(...las), la1 = Math.max(...las);
+  const dd = Math.max(1.2, Math.max(lo1 - lo0, la1 - la0) * 2.1) * (narrow.matches ? 1.5 : 1);
+  flyTo((la0 + la1) / 2 - dd * 0.1, (lo0 + lo1) / 2, dd, 200, 46);
+}
 function wayFind() {
-  const A = WAY_A[+$('wayA').value], B = WAY_B[+$('wayB').value], out = $('wayOut'), my = ++wayReq; if (!A || !B) { out.innerHTML = ''; return; }
+  const A = WAY_A[+$('wayA').value], B = WAY_B[+$('wayB').value], out = $('wayOut'), my = ++wayReq; if (!A || !B) { out.innerHTML = ''; wayPinsDraw([]); if ($('storyBox').hidden) highlight = new Set(); return; }
   const a = { n: A[0], lat: A[2], lon: A[3] }, b = { n: B[0], lat: B[2], lon: B[3] }, pt = q => ({ lat: q[1], lon: q[0] });
-  let C = CHURAM.map(c => { const f = pt(c.line[0]), t = pt(c.line[c.line.length - 1]), d1 = km(a, f) * 1.3 + c.km + km(t, b) * 1.3, d2 = km(a, t) * 1.3 + c.km + km(f, b) * 1.3; return { c, up: d1 <= d2, km: Math.min(d1, d2), est: true, via: d1 <= d2 ? [f, t] : [t, f] }; }).sort((x, y) => x.km - y.km);
+  let C = CHURAM.map(c => { const f = pt(c.line[0]), t = pt(c.line[c.line.length - 1]), d1 = km(a, f) * 1.3 + c.km + km(t, b) * 1.3, d2 = km(a, t) * 1.3 + c.km + km(f, b) * 1.3; return { c, up: d1 <= d2, km: Math.min(d1, d2), est: true, mid: pt(c.line[c.line.length >> 1]) }; }).sort((x, y) => x.km - y.km);
   C = C.filter(x => x.km <= C[0].km * 1.3 + 8).slice(0, 3);
   const draw = () => { C.sort((x, y) => x.km - y.km); const real = C.filter(x => !x.est).map(x => x.km), best = real.length ? Math.min(...real) : Infinity, V = C.filter(x => x.est || x.km <= best * 1.25 + 10);   // a road that makes the journey much longer is not an alternative
-    out.innerHTML = V.map((x, i) => { const c = x.c, hrs = x.h ? x.h * tripFac() : x.km / 32, hm = Math.floor(hrs) + (GML ? ' മ ' : ' h ') + String(Math.round(hrs % 1 * 60)).padStart(2, '0') + (GML ? ' മി' : ' min');
+    out.innerHTML = V.map((x, i) => { const c = x.c, hrs = x.h ? x.h * tripFac() : x.km / 32, hm = GML ? fmtH(hrs).replace(' min', ' മി').replace(' h', ' മ') : fmtH(hrs);   // the same rounding as the trip planner
       return `<button class="way" data-n="${esc(c.n)}"><b>${i === 0 ? (GML ? 'ഏറ്റവും ചെറിയ വഴി · ' : 'Shortest · ') : ''}${esc(GML ? c.ml : c.n)}</b><span>${x.est ? '~' : ''}${Math.round(x.km)} ${GML ? 'കി.മീ' : 'km'} · ${GML ? 'ഏകദേശം ' : 'about '}${hm}</span><span>${GML ? 'ചുരം' : 'Ghat'} ${c.km} ${GML ? 'കി.മീ' : 'km'} · ${x.up ? (GML ? 'കയറ്റം' : 'climbs') : (GML ? 'ഇറക്കം' : 'descends')} ${(Math.round(c.up / 10) * 10).toLocaleString()} ${GML ? 'മീ' : 'm'}${c.hp ? ' · ' + c.hp + (GML ? ' വളവുകൾ' : ' hairpins') : ''}</span>${c.warn ? `<span class="ww">${GML ? 'മുന്നറിയിപ്പുണ്ട്: തുറന്നു വായിക്കുക' : 'Has a caution: open to read'}</span>` : ''}</button>`; }).join('')
       + `<p class="note">${GML ? 'ദൂരം OpenStreetMap റോഡ് വഴി; സമയം ഏകദേശ കണക്ക്. ഒരു വഴിയിൽ തൊട്ടാൽ ആ ചുരം ഭൂപടത്തിൽ തുറക്കും.' : 'Distances by road from OpenStreetMap; times are estimates. Tap a route to open that ghat road on the map.'}</p><button id="wayTrip">${GML ? 'ഒന്നാമത്തെ വഴി യാത്രാ പ്ലാനിൽ ചേർക്കുക' : 'Send the first route to the trip planner'}</button>`;
-    $('wayTrip').onclick = () => { const x = V[0], m = x.c.line[x.c.line.length >> 1]; T.pts = [a, { n: x.c.n, lat: m[1], lon: m[0] }, b]; T.round = false; tripChanged(true); $('tTrip').click(); };
+    $('wayTrip').onclick = () => { const x = V[0]; T.pts = [a, { n: x.c.n, lat: x.mid.lat, lon: x.mid.lon }, b]; T.round = false; tripChanged(true); $('tTrip').click(); wayPinsDraw([]); flyFit([a, b, ...x.c.line.map(pt)]); };
+    if ($('storyBox').hidden) highlight = new Set(V.map(x => x.c.n));   // the candidate roads keep their labels on the map
   };
-  draw();
+  draw(); wayPinsDraw([[a, GML ? A[1] : A[0]], [b, GML ? B[1] : B[0]]]); flyFit([a, b, ...C.flatMap(x => x.c.line.map(pt))]);
   C.forEach(async x => { try {
-    const key = [a, ...x.via, b].map(p => p.lon.toFixed(4) + ',' + p.lat.toFixed(4)).join(';'), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+    const key = [a, x.mid, b].map(p => p.lon.toFixed(4) + ',' + p.lat.toFixed(4)).join(';'), ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
     const j = await (await fetch(`${OSRM}/route/v1/driving/${key}?overview=false`, { signal: ctl.signal })).json(); clearTimeout(to);
     if (my !== wayReq || j.code !== 'Ok') return; x.km = j.routes[0].distance / 1000; x.h = j.routes[0].duration / 3600; x.est = false; draw();
   } catch (e) { } });
@@ -1714,7 +1761,8 @@ try { if (!localStorage.getItem('wg-tips') && !location.hash) setTimeout(() => {
   const d = document.createElement('div'); d.id = 'tips'; d.setAttribute('data-noml', ''); d.innerHTML = GML
     ? '<b>തുടങ്ങാൻ</b><ul><li>വലിച്ചാൽ ഭൂപടം നീങ്ങും; രണ്ടു വിരൽ കൊണ്ട് വലുതാക്കാം, ചരിക്കാം.</li><li>ഏതു പേരിലും തൊട്ടാൽ അതിന്റെ വിവരങ്ങൾ കാണാം.</li><li><em>കഥ</em> അമർത്തിയാൽ പശ്ചിമഘട്ടം ഉണ്ടായ കഥ കാണാം.</li></ul><button>മനസ്സിലായി</button>'
     : '<b>Getting started</b><ul><li>Drag to move the map; pinch or scroll to zoom and tilt.</li><li>Tap any name to read about that place.</li><li>Press <em>Story</em> for the film of how the Ghats were made.</li></ul><button>Got it</button>';
-  document.body.appendChild(d); d.querySelector('button').onclick = () => { d.remove(); try { localStorage.setItem('wg-tips', '1'); } catch (e) { } };
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', d.querySelector('b').textContent); d.style.setProperty('--sheet-vis', Math.min(sheetVis, innerHeight * 0.55) + 'px'); RIDERS.push(d);   // on a phone it rides above the bottom sheet, clear of the tabs
+  document.body.appendChild(d); d.querySelector('button').onclick = () => { d.remove(); RIDERS.splice(RIDERS.indexOf(d), 1); try { localStorage.setItem('wg-tips', '1'); } catch (e) { } };
 }, 2500); } catch (e) { }
 function tripPinsDraw() {
   invalidate();
