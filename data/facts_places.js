@@ -549,12 +549,13 @@
 ]
 },
 "Mullayanagiri": {
-"elev": "1,925 m; prominence 1,154 m",
+"elev": "1,925 m (also given as 1,930 m); prominence 1,154 m",
 "where": "Baba Budan Giri (Chandra Drona) range, Chikkamagaluru taluk and district, Karnataka",
 "history": "Named after a small summit shrine (gadduge) to the sage Mullappa Swamy, said to have meditated in caves just below",
 "visit": "A road and 464 steps reach the top; the old 'Sarpadari' trail is still used by trekkers",
 "highlight": "The highest peak in Karnataka, with a small temple and a police radio relay station on the summit.",
 "fact": "The neighbouring summit of Seethalayyanagiri carries a second small temple on the same ridge.",
+"est": true,
 "sources": [
 "https://en.wikipedia.org/wiki/Mullayanagiri",
 "https://chikkamagaluru.nic.in/en/tourist-place/mullayanagiri/"
@@ -670,14 +671,16 @@
 ]
 },
 "Dhupgarh": {
-"elev": "1,352 m",
+"elev": "1,352 m (also given as 1,350 m)",
 "where": "Pachmarhi, Narmadapuram (Hoshangabad) district, Madhya Pradesh",
 "visit": "A road climbs from Pachmarhi town; the summit is the area's favourite sunset point",
 "wildlife": "Inside the Satpura Tiger Reserve and Pachmarhi Biosphere Reserve",
 "highlight": "The highest point of the Satpura Range and of Madhya Pradesh, famous for sunrise and sunset views.",
 "fact": "Madhya Pradesh's highest summit can be reached by car.",
+"est": true,
 "sources": [
 "https://en.wikipedia.org/wiki/Dhupgarh",
+"https://en.wikipedia.org/wiki/Satpura_Range",
 "https://en.wikipedia.org/wiki/Pachmarhi_Biosphere_Reserve"
 ]
 },
@@ -692,7 +695,7 @@
 "fact": "The Toda name 'orrai-kal manru' refers to a sacred single stone at a Toda village; the British wrote it 'Wotokymund' in 1821.",
 "sources": [
 "https://en.wikipedia.org/wiki/Ooty",
-"https://nilgiris.nic.in/",
+"https://nilgiris.nic.in/about-district/history/",
 "https://whc.unesco.org/en/list/944"
 ]
 },
@@ -708,7 +711,7 @@
 "fact": "The Pasteur Institute of Southern India opened here in 1907 to make anti-rabies vaccine, and still works in the town.",
 "sources": [
 "https://en.wikipedia.org/wiki/Coonoor",
-"https://nilgiris.nic.in/",
+"https://nilgiris.nic.in/tourist-place/sims-park-coonoor/",
 "https://en.wikipedia.org/wiki/Pasteur_Institute_of_India"
 ]
 },
@@ -740,7 +743,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Kodaikanal",
 "https://en.wikipedia.org/wiki/Kodaikanal_Solar_Observatory",
-"https://dindigul.nic.in/"
+"https://dindigul.nic.in/about-district/"
 ]
 },
 "Ponmudi": {
@@ -768,7 +771,7 @@
 "fact": "Kalpetta is said to be where the Indian independence movement first took root in Wayanad.",
 "sources": [
 "https://en.wikipedia.org/wiki/Kalpetta",
-"https://wayanad.gov.in/"
+"https://wayanad.gov.in/en/about-district/"
 ]
 },
 "Madikeri": {
@@ -783,7 +786,7 @@
 "fact": "The old St. Mark's Church inside Madikeri Fort now houses a government museum.",
 "sources": [
 "https://en.wikipedia.org/wiki/Madikeri",
-"https://kodagu.nic.in/"
+"https://kodagu.nic.in/en/tourist-place/madikeri-fort/"
 ]
 },
 "Chikkamagaluru": {
@@ -859,7 +862,7 @@
 "fact": "Its name is usually explained from Tamil eri (lake) and kadu (forest).",
 "sources": [
 "https://en.wikipedia.org/wiki/Yercaud",
-"https://salem.nic.in/"
+"https://salem.nic.in/tourist-place/images-of-yercaudlake/"
 ]
 },
 "Nandi Hills": {
@@ -873,7 +876,7 @@
 "fact": "The Cholas called it Anandagiri, 'the hill of happiness'; later Sir Mark Cubbon had a summer house built here.",
 "sources": [
 "https://en.wikipedia.org/wiki/Nandi_Hills,_India",
-"https://chikkaballapur.nic.in/"
+"https://chikkaballapur.nic.in/en/tourist-place/nandi-hills/"
 ]
 },
 "Horsley Hills": {
@@ -944,7 +947,7 @@
 "fact": "Beside the temple, the Physical Research Laboratory runs the Mount Abu Observatory with a 1.2 m infrared telescope.",
 "sources": [
 "https://en.wikipedia.org/wiki/Guru_Shikhar",
-"https://www.prl.res.in/"
+"https://www.prl.res.in/~miro/"
 ]
 },
 "Nanda Devi": {
@@ -973,7 +976,7 @@
 "fact": "One of the ultra-prominent peaks of Southeast Asia, its ridge forms a natural boundary between India and Myanmar.",
 "sources": [
 "https://en.wikipedia.org/wiki/Mount_Saramati",
-"https://kiphire.nic.in/"
+"https://kiphire.nic.in/tourist-place/mount-saramati/"
 ]
 },
 "Amarkantak": {
@@ -1015,7 +1018,7 @@
 "fact": "Its pine woods are planted, not native: the Forest Department introduced them alongside the pear orchards.",
 "sources": [
 "https://en.wikipedia.org/wiki/Netarhat",
-"https://latehar.nic.in/"
+"https://latehar.nic.in/tourist-place/netarhat-school/"
 ]
 },
 "Mawsynram": {
@@ -1060,7 +1063,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Shimla",
 "https://whc.unesco.org/en/list/944",
-"https://hpshimla.nic.in/"
+"https://hpshimla.nic.in/history/"
 ]
 },
 "Palghat Gap": {
@@ -2030,7 +2033,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Panaji",
 "https://www.britannica.com/place/Panaji",
-"https://ccpgoa.com/"
+"https://ccpgoa.com/panjim-history/"
 ]
 },
 "Mangaluru": {
@@ -2061,7 +2064,7 @@
 "fact": "Chamundeshwari Temple on Chamundi Hill is reached by about 1,000 steps, passing a giant Nandi carved from one rock.",
 "sources": [
 "https://en.wikipedia.org/wiki/Mysore",
-"https://mysore.nic.in/",
+"https://mysore.nic.in/en/history/",
 "https://www.britannica.com/place/Mysuru"
 ]
 },
@@ -2094,7 +2097,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Kozhikode",
 "https://www.britannica.com/place/Kozhikode",
-"https://kozhikode.nic.in/"
+"https://kozhikode.nic.in/en/about-district/history/"
 ]
 },
 "Thiruvananthapuram": {
@@ -2109,7 +2112,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Thiruvananthapuram",
 "https://www.britannica.com/place/Thiruvananthapuram",
-"https://trivandrum.nic.in/"
+"https://trivandrum.nic.in/en/demography/"
 ]
 },
 "Coimbatore": {
@@ -2125,7 +2128,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Coimbatore",
 "https://www.britannica.com/place/Coimbatore",
-"https://coimbatore.nic.in/"
+"https://coimbatore.nic.in/about-district/"
 ]
 },
 "Madurai": {
@@ -2141,7 +2144,7 @@
 "sources": [
 "https://en.wikipedia.org/wiki/Madurai",
 "https://www.britannica.com/place/Madurai",
-"https://madurai.nic.in/"
+"https://madurai.nic.in/history/"
 ]
 },
 "Belagavi": {
@@ -2172,7 +2175,7 @@
 "fact": "Hubballi Junction has one of the world's longest railway platforms, about 1,500 m long.",
 "sources": [
 "https://en.wikipedia.org/wiki/Hubli",
-"https://dharwad.nic.in/",
+"https://dharwad.nic.in/en/demography/",
 "https://www.britannica.com/place/Hubballi-Dharwad"
 ]
 },
@@ -2188,7 +2191,7 @@
 "fact": "Kolhapuri chappals carry a geographical indication tag shared by Maharashtra and Karnataka.",
 "sources": [
 "https://en.wikipedia.org/wiki/Kolhapur",
-"https://kolhapur.gov.in/",
+"https://kolhapur.gov.in/en/history/",
 "https://www.britannica.com/place/Kolhapur-India"
 ]
 },
@@ -2204,7 +2207,7 @@
 "fact": "Both the Solapuri chaddar and Solapur terry towel have geographical indication tags.",
 "sources": [
 "https://en.wikipedia.org/wiki/Solapur",
-"https://solapur.gov.in/",
+"https://solapur.gov.in/en/history/",
 "https://www.britannica.com/place/Solapur"
 ]
 },
@@ -2220,7 +2223,7 @@
 "fact": "Thibaw Palace was built for Burma's last king, Thibaw Min, who spent about 30 years in exile here.",
 "sources": [
 "https://en.wikipedia.org/wiki/Ratnagiri",
-"https://ratnagiri.gov.in/",
+"https://ratnagiri.gov.in/en/tourism/",
 "https://www.census2011.co.in/data/town/802875-ratnagiri.html"
 ]
 },
@@ -2267,7 +2270,7 @@
 "fact": "The Thiruvalluvar Statue is 133 ft tall, one foot for each of the 133 chapters of the Tirukkural.",
 "sources": [
 "https://en.wikipedia.org/wiki/Kanyakumari",
-"https://kanniyakumari.nic.in/",
+"https://kanniyakumari.nic.in/tourist-place/vivekananda-mandapam/",
 "https://en.wikipedia.org/wiki/Thiruvalluvar_Statue"
 ]
 },

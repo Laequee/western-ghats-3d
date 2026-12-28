@@ -34,8 +34,8 @@
       "mediatype": "text/csv",
       "encoding": "utf-8",
       "profile": "tabular-data-resource",
-      "bytes": 113016,
-      "hash": "sha256:ac8b975789f466cb87a62d1149bf7453219d8dfa3f2f1c0561ab991a33157142",
+      "bytes": 113511,
+      "hash": "sha256:bd24b70689a824dafaf6775a96452070e408b4da10ee1392a769f25ad168355e",
       "dialect": {
         "delimiter": ",",
         "lineTerminator": "\n",
@@ -214,8 +214,8 @@
       "format": "geojson",
       "mediatype": "application/geo+json",
       "encoding": "utf-8",
-      "bytes": 244401,
-      "hash": "sha256:80ce89205f853d18f3a905eefaecea70b7b4e5409e35d89ff485868112fee63e",
+      "bytes": 244894,
+      "hash": "sha256:a1e5c1e79ac7398491b6c486daf86ebc3b916b2253acf9c67bfaa15ed8bdead3",
       "sources": [
         {
           "title": "Web pages listed in the sources field of each place (mostly English Wikipedia, also UNESCO, Britannica, NCERT and government sites)"
