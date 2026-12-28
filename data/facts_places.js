@@ -483,16 +483,19 @@
 ]
 },
 "Meesapulimala": {
-"elev": "2,640 m (some sources give 2,651 m); the second-highest summit of the Western Ghats",
+"elev": "2,640 m (other sources give 2,636 m to 2,663 m); often called the second-highest summit of the Western Ghats, though sources differ on the rank",
 "where": "On the Idukki (Kerala) – Theni (Tamil Nadu) border near Suryanelli, about 20 km from Munnar",
 "wildlife": "Nilgiri tahr, sambar, gaur, dhole and sloth bear roam its shola and grassland slopes",
 "visit": "Treks via Rhodo Valley are run by the Kerala Forest Development Corporation in Munnar; the Kolukkumalai path is restricted",
 "history": "Name means 'whiskered leopard hill': meesa (moustache), puli (leopard), mala (hill), after its outline",
-"highlight": "A guided grassland trek to the second-highest peak of the Western Ghats, above the Kolukkumalai tea estate.",
+"highlight": "A guided grassland trek to a peak often called the second-highest of the Western Ghats, above the Kolukkumalai tea estate.",
 "fact": "The trek route passes Rhodo Valley, named for the wild rhododendrons that flower on the high slopes.",
 "est": true,
 "sources": [
 "https://en.wikipedia.org/wiki/Meesapulimala",
+"https://en.wikipedia.org/wiki/List_of_mountain_peaks_of_the_Western_Ghats",
+"https://www.openstreetmap.org/node/649248791",
+"https://www.keralatourism.org/kerala-article/2022/meesapulimala-idukki/1178",
 "https://en.wikipedia.org/wiki/Munnar"
 ]
 },
@@ -832,7 +835,7 @@
 "fact": "The name is said to mean 'a series of caves', after the nearby Karla, Bhaja and Bedsa caves.",
 "sources": [
 "https://en.wikipedia.org/wiki/Lonavala",
-"https://pune.gov.in/"
+"https://pune.gov.in/en/tourist-place/lonavala-khandala/"
 ]
 },
 "Matheran": {
@@ -890,8 +893,7 @@
 "fact": "Its giant eucalyptus tree, 'Kalyani', is about 40 m tall with a trunk 4.7 m round.",
 "est": true,
 "sources": [
-"https://en.wikipedia.org/wiki/Horsley_Hills",
-"https://annamayya.ap.gov.in/"
+"https://en.wikipedia.org/wiki/Horsley_Hills"
 ]
 },
 "Pachmarhi": {
@@ -1160,7 +1162,7 @@
 },
 "Dudhsagar Falls": {
 "where": "Bhagwan Mahaveer Sanctuary and Mollem National Park, Goa, on the Karnataka border",
-"elev": "Four tiers totalling about 310 m (Wikipedia's infobox gives 320 m), with an average width of about 30 m",
+"elev": "Four tiers totalling about 310 m (320 m in another figure), with an average width of about 30 m",
 "rivers": "The Mandovi (Mahadayi), on its way to Panaji and the Arabian Sea",
 "wildlife": "Surrounded by moist deciduous and evergreen forest rich in birds, butterflies and mammals",
 "visit": "By jeep from Kulem in Goa after the monsoon; trains on the Londa–Vasco line pass the falls",
@@ -1174,7 +1176,7 @@
 },
 "Athirappilly Falls": {
 "where": "Athirappilly panchayat, Chalakudy taluk, Thrissur district, Kerala",
-"elev": "About 25 m high (Wikipedia gives 83.7 ft); the river falls in three separate plumes",
+"elev": "About 25 m high; the river falls in three separate plumes",
 "rivers": "The Chalakudy, about 145 km long, rising in the Anaimalai hills",
 "wildlife": "Elephants, tigers, leopards, gaur and lion-tailed macaques; the river holds 85 fish species, 35 endemic",
 "history": "A proposed hydroelectric dam upstream was fought by campaigners from the 1990s to 2017",
@@ -1199,7 +1201,7 @@
 },
 "Hogenakkal": {
 "where": "On the border of Dharmapuri district (Tamil Nadu) and Chamarajanagar district (Karnataka), 46 km from Dharmapuri",
-"elev": "About 700 m above sea level; individual drops reach about 20 m",
+"elev": "Individual drops reach about 20 m",
 "rivers": "The Kaveri, which flows on south to the Mettur Dam and Stanley Reservoir",
 "rock": "Carbonatite rocks here, about 2,000 million years old, are among the oldest of their kind in South Asia",
 "history": "Sangam poems call the falls Thalaineer aruvi, in the land of the chieftain Adiyaman Neduman Anji",
@@ -1268,14 +1270,15 @@
 "where": "Mettur, Salem district, Tamil Nadu, where the Kaveri enters the plains",
 "rivers": "The Kaveri, downstream of Hogenakkal",
 "elev": "Masonry dam about 65 m (214 ft) high and 1,700 m long, built 1925–1934",
-"area": "Its reservoir, Stanley Reservoir, covers about 42.5 km²",
+"area": "Its reservoir, Stanley Reservoir, covers about 42.5 km² in one source and about 153 km² at full level in another",
 "economy": "Irrigation and drinking water for more than 12 districts, plus hydropower",
 "history": "Built under chief engineer Vincent Hart by 17,000 workers; it was then among the largest dams in the world",
 "highlight": "Tamil Nadu's largest dam, whose water release each June starts the Kaveri delta's farming season.",
 "fact": "When the reservoir runs low, the church of the drowned village of Nayampadi rises out of the water.",
 "est": true,
 "sources": [
-"https://en.wikipedia.org/wiki/Mettur_Dam"
+"https://en.wikipedia.org/wiki/Mettur_Dam",
+"https://www.fao.org/4/V5930E/V5930E03.htm"
 ]
 },
 "Tungabhadra Dam": {
@@ -1438,11 +1441,11 @@
 "history": "Indian forces retook it from Pakistani troops on 1 November 1948 in Operation Bison, using tanks",
 "visit": "Usually open from about May to November; winter snow closes it",
 "highlight": "The vital pass linking the Kashmir Valley to Dras, Kargil and Ladakh.",
-"fact": "The 1948 battle was then the highest altitude at which tanks had ever fought; a 14 km road tunnel is now being built beneath it.",
+"fact": "The 1948 battle was then the highest altitude at which tanks had ever fought; a road tunnel about 13 km long is being built beneath it.",
 "est": true,
 "sources": [
 "https://en.wikipedia.org/wiki/Zoji_La",
-"https://en.wikipedia.org/wiki/Zojila_Tunnel"
+"https://en.wikipedia.org/wiki/Zoji-la_Tunnel"
 ]
 },
 "Nathu La": {
@@ -3270,8 +3273,10 @@
 "people": "The Nilgiris are the traditional home of the Kota people; Kotagiri means mountains of the Kotas.",
 "highlight": "Tea-covered hills and long views over the plains without the crowds of Ooty.",
 "fact": "Kotagiri was once known as Kota-keri or Kota-gherry, meaning the street of the Kotas.",
+"est": true,
 "sources": [
-"https://en.wikipedia.org/wiki/Kotagiri"
+"https://en.wikipedia.org/wiki/Kotagiri",
+"https://web.archive.org/web/20250316190837/https://www.tamilnadutourism.tn.gov.in/destinations/kotagiri"
 ]
 },
 "Valparai": {

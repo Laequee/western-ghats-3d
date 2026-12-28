@@ -17,9 +17,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
 
 // ---- Release settings: the owner edits these -------------------------------------------
-const VERSION = '1.0.0';            // version of the open data; bump when the files change
+const VERSION = '1.1.0';            // version of the open data; bump when the files change
 const RELEASED = '2026-12-28';      // date of this version
-const CAUTIONS_AS_OF = '2026-12';   // month the ghat-road cautions were last researched
 // Licence of the parts the project made itself (place table, road facts). null = not chosen yet.
 // Once chosen, set for example { name: 'CC-BY-4.0', path: 'https://creativecommons.org/licenses/by/4.0/', title: 'Creative Commons Attribution 4.0' }
 const OWN_LICENCE = null;
@@ -79,8 +78,8 @@ const ROAD_FIELDS = [
   ['name_ml', 'string', 'Name in Malayalam, from Malayalam Wikipedia and Kerala news usage.'],
   ['alt_names', 'string', 'Other names, joined by "; ". An array in the GeoJSON.'],
   ['road_number', 'string', 'Highway number, where a source gives one (NH = national highway, SH = state highway).'],
-  ['state', 'string', 'State as the map files it. All 18 are filed under Kerala although several climbs lie partly or wholly in Tamil Nadu or Karnataka; see districts.'],
-  ['districts', 'string', 'Districts the road runs through, foot first, joined by "; ". Districts outside Kerala carry the state in brackets.'],
+  ['state', 'string', 'State or states the drawn line lies in, comma-separated, the state of the foot first.'],
+  ['districts', 'string', 'Districts the line lies in or ends on the boundary of, foot first, joined by "; ". Districts outside Kerala carry the state in brackets.'],
   ['districts_ml', 'string', 'The same districts in Malayalam (machine translation).'],
   ['foot', 'string', 'Place at the low end of the road.'],
   ['foot_ml', 'string', 'The same in Malayalam (machine translation).'],
@@ -93,15 +92,18 @@ const ROAD_FIELDS = [
   ['top_lat', 'number', 'Latitude of the last point of the line.'],
   ['length_km', 'number', 'Driving distance along the line in kilometres, from the OSRM route. Not a surveyed length.'],
   ['hairpins', 'integer', 'Number of hairpin bends, only where a source states one count. Empty means no reliable count was found, not zero.'],
-  ['top_elevation_m', 'integer', 'Height of the top in metres above sea level as a source states it. Empty where no source gives one.'],
+  ['top_elevation_m', 'integer', 'A published height in metres above sea level of the place named in top_elevation_of. It is not the SRTM height where the line ends (elev_end_m) and can differ from it by 200 m. Empty where no source gives one.'],
+  ['top_elevation_of', 'string', 'The place the published height is given for (a pass, a town or a hill station).'],
+  ['top_elevation_note', 'string', 'Where top_elevation_m and elev_end_m differ by more than 50 m: one or two sentences on why.'],
   ['elev_start_m', 'integer', 'SRTM height at the first point of the line, metres.'],
   ['elev_end_m', 'integer', 'SRTM height at the last point of the line, metres.'],
   ['elev_min_m', 'integer', 'Lowest of the 100 SRTM samples, metres.'],
   ['elev_max_m', 'integer', 'Highest of the 100 SRTM samples, metres.'],
   ['climb_m', 'integer', 'Total climb in metres from foot to top: the sum of every rise of 20 m or more in the SRTM samples.'],
   ['elevation_profile_m', 'string', '100 SRTM 30 m heights in metres at even spacing along the line, foot to top, space-separated. An array in the GeoJSON.'],
-  ['caution', 'string', 'Hazards and closures reported in the news, summarised by this project. A snapshot, not a live status. Empty means none was found.'],
-  ['caution_as_of', 'string', 'Month (YYYY-MM) the caution was last researched.'],
+  ['caution', 'string', 'Hazards and closures reported in the news, summarised by this project. Each sentence carries the date of its event or report. A record of past reports, not a live status. Empty means none was found.'],
+  ['caution_as_of', 'string', 'Date (YYYY-MM-DD) of the newest news report the caution uses. It differs from road to road and can be years old.'],
+  ['caution_checked', 'string', 'Date (YYYY-MM-DD) the sources of the caution were last read and newer reports searched for.'],
   ['vertices', 'integer', 'Number of points in the line in ghat-roads.geojson.'],
   ['sources', 'string', 'Web pages the facts were read from, space-separated URLs. An array in the GeoJSON.'],
 ];
@@ -128,9 +130,9 @@ function build() {
       id: slug(c.n), name: c.n, name_ml: c.ml || null, alt_names: c.alt ? c.alt.split(/,\s*/) : [], road_number: c.road || null,
       state: c.s || null, districts: c.dist || [], districts_ml: m.dist || [], foot: c.foot, foot_ml: m.foot || null, top: c.top, top_ml: m.top || null,
       connects: c.con || null, foot_lon: L[0][0], foot_lat: L[0][1], top_lon: L[L.length - 1][0], top_lat: L[L.length - 1][1],
-      length_km: c.km, hairpins: c.hp == null ? null : c.hp, top_elevation_m: c.topE == null ? null : c.topE,
+      length_km: c.km, hairpins: c.hp == null ? null : c.hp, top_elevation_m: c.topE == null ? null : c.topE, top_elevation_of: c.topOf || null, top_elevation_note: c.topNote || null,
       elev_start_m: E[0], elev_end_m: E[E.length - 1], elev_min_m: Math.min(...E), elev_max_m: Math.max(...E), climb_m: c.up,
-      elevation_profile_m: E, caution: c.warn || null, caution_as_of: c.warn ? CAUTIONS_AS_OF : null, vertices: L.length, sources: c.src || [],
+      elevation_profile_m: E, caution: c.warn || null, caution_as_of: c.warn ? c.warnAsOf : null, caution_checked: c.warn ? c.warnChecked : null, vertices: L.length, sources: c.src || [],
       _line: L,
     };
   });
@@ -261,6 +263,12 @@ function check(places, roads) {
     ok(f.properties.elevation_profile_m.length === c.el.length && f.properties.elevation_profile_m.every(Number.isInteger), `ghat-roads.geojson ${c.n}: bad height profile`);
     ok(f.properties.hairpins === (c.hp == null ? null : c.hp) && f.properties.length_km === c.km, `ghat-roads.geojson ${c.n}: hairpins or length differ`);
     ok(!('note' in f.properties), 'ghat-roads.geojson: prose note leaked into the export');
+    const q = f.properties, day = /^\d{4}-\d\d-\d\d$/;
+    ok(q.caution ? day.test(q.caution_as_of) && day.test(q.caution_checked) && q.caution_as_of <= q.caution_checked : q.caution_as_of === null && q.caution_checked === null, `ghat-roads.geojson ${c.n}: a caution needs caution_as_of and caution_checked as dates, and no caution needs neither`);
+    ok(!q.caution || /\b(19|20)\d\d\b/.test(q.caution), `ghat-roads.geojson ${c.n}: the caution names no year`);
+    ok((q.top_elevation_m == null) === (q.top_elevation_of == null), `ghat-roads.geojson ${c.n}: top_elevation_m and top_elevation_of go together`);
+    ok(q.top_elevation_m == null || Math.abs(q.top_elevation_m - q.elev_end_m) <= 50 || q.top_elevation_note, `ghat-roads.geojson ${c.n}: published height differs from the SRTM end by more than 50 m without a note`);
+    ok(/^(Kerala|Tamil Nadu|Karnataka)(, (Kerala|Tamil Nadu|Karnataka))*$/.test(q.state || ''), `ghat-roads.geojson ${c.n}: state "${q.state}"`);
   });
   // ghat-roads.csv
   const cr = parseCsv(rd('ghat-roads.csv'));
@@ -290,6 +298,42 @@ function check(places, roads) {
   return { errs, warn, verts };
 }
 
+// ---- Numbers in the hand-written docs -------------------------------------------------------
+// data.html and data/open/README.md quote file sizes, point counts and "filled for N roads". They are rewritten here from the files just written,
+// so the pages cannot go stale. Each rule is [pattern, replacement]; a rule that matches nothing in either document is an error.
+const km2 = (a, b) => { const R = 6371, r = Math.PI / 180, dy = (b[1] - a[1]) * r, dx = (b[0] - a[0]) * r, h = Math.sin(dy / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dx / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+function docRules(places, roads) {
+  const size = f => Math.round(Buffer.byteLength(fs.readFileSync(path.join(OUT, f), 'utf8').replace(/\r\n/g, '\n')) / 1000);
+  const v = roads.map(r => r.vertices), all = v.reduce((a, b) => a + b, 0), num = n => n.toLocaleString('en-US');
+  const short = roads.map(r => { let d = 0; for (let i = 1; i < r._line.length; i++) d += km2(r._line[i - 1], r._line[i]); return (1 - d / r.length_km) * 100; });
+  const lo = Math.max(1, Math.floor(Math.min(...short))), hi = Math.ceil(Math.max(...short));
+  const newest = roads.filter(r => r.caution).map(r => r.caution_as_of).sort(), checked = [...new Set(roads.filter(r => r.caution).map(r => r.caution_checked))].sort().pop();
+  const outside = roads.filter(r => r.state !== 'Kerala').length;
+  const rules = ['places.geojson', 'places.csv', 'ghat-roads.geojson', 'ghat-roads.csv', 'datapackage.json'].map(f =>
+    [new RegExp('(href="data/open/' + f.replace('.', '\\.') + '" download>[^\\n]*<td class="n">)\\d+ kB'), '$1' + size(f) + ' kB', 'html']);
+  rules.push(
+    [/line of \d+ to \d+ points/, `line of ${Math.min(...v)} to ${Math.max(...v)} points`, 'html'],
+    [/[\d,]+ to [\d,]+ points a road and [\d,]+ in all/, `${num(Math.min(...v))} to ${num(Math.max(...v))} points a road and ${num(all)} in all`, 'md'],
+    [/(is|it is) (?:up to about \d+%|about \d+% to \d+%) shorter/g, `$1 about ${lo}% to ${hi}% shorter`, 'both'],
+    [/(Version )\d+\.\d+\.\d+/, '$1' + VERSION, 'both'], [/(\(version |version |version      = \{)\d+\.\d+\.\d+/g, '$1' + VERSION, 'both'],
+    [/(Empty for )\d+( roads?\.)/, `$1${roads.filter(r => !r.road_number).length}$2`, 'md'],
+    [/(`top_elevation_m`[^\n]*Filled for )\d+( roads)/, `$1${roads.filter(r => r.top_elevation_m != null).length}$2`, 'md'],
+    [/(`caution` \|[^\n]*Filled for )\d+( roads)/, `$1${roads.filter(r => r.caution).length}$2`, 'md'],
+    [/(newest report used for any road is dated )\d{4}-\d\d-\d\d( and the oldest )\d{4}-\d\d-\d\d(; the sources were last read on )\d{4}-\d\d-\d\d/, `$1${newest[newest.length - 1]}$2${newest[0]}$3${checked}`, 'both'],
+    [/\d+( of the \d+ lines lie partly or wholly outside Kerala)/, outside + '$1', 'both']);
+  return rules;
+}
+function syncDocs(places, roads, write) {
+  const stale = [];
+  for (const [f, kind] of [[path.join(ROOT, 'data.html'), 'html'], [path.join(OUT, 'README.md'), 'md']]) {
+    let t; try { t = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
+    const was = t;
+    for (const [re, to, where] of docRules(places, roads)) { if (where !== 'both' && where !== kind) continue; if (!re.test(t)) { stale.push(`${path.basename(f)}: nothing matches ${re}`); continue; } re.lastIndex = 0; t = t.replace(re, to); }
+    if (t !== was) { if (write) { fs.writeFileSync(f, t, 'utf8'); console.log('updated the numbers in ' + path.relative(ROOT, f)); } else stale.push(`${path.basename(f)}: numbers differ from the files (run node tools/build_open_data.js)`); }
+  }
+  return stale;
+}
+
 // ---- Run -----------------------------------------------------------------------------------
 const { places, roads } = build();
 if (new Set(places.map(p => p.id)).size !== places.length) { console.error('Two places share an id (slug).'); process.exit(1); }
@@ -302,7 +346,9 @@ if (!CHECK_ONLY) {
   fs.mkdirSync(OUT, { recursive: true });
   for (const [name, text] of Object.entries(files)) { fs.writeFileSync(path.join(OUT, name), text, 'utf8'); console.log('wrote data/open/' + name.padEnd(20), (Buffer.byteLength(text) / 1024).toFixed(1).padStart(7) + ' kB'); }
 }
+const docErrs = syncDocs(places, roads, !CHECK_ONLY);
 const { errs, warn, verts } = check(places, roads);
+errs.push(...docErrs);
 const count = (a, k) => a.reduce((o, x) => { o[x[k]] = (o[x[k]] || 0) + 1; return o; }, {});
 console.log(`places: ${places.length}  by type: ${JSON.stringify(count(places, 'type'))}`);
 console.log(`  with height: ${places.filter(p => p.height_m != null).length}  with Malayalam name: ${places.filter(p => p.name_ml).length} (${JSON.stringify(count(places.filter(p => p.name_ml), 'name_ml_source'))})  with a local-script name: ${places.filter(p => p.names_local).length}  disputed figures: ${places.filter(p => p.figures_disputed).length}`);

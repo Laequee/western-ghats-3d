@@ -1,6 +1,6 @@
 # Western Ghats 3D Map: open data
 
-Version 1.0.0, 28 December 2026. Web page: https://laequee.github.io/western-ghats-3d/data.html
+Version 1.1.0, 28 December 2026. Web page: https://laequee.github.io/western-ghats-3d/data.html
 
 The facts behind the [Western Ghats 3D Map](https://laequee.github.io/western-ghats-3d/) in standard formats: 400 places of the Western Ghats, the Deccan and India, and 18 ghat roads of Kerala with their route lines and height profiles.
 
@@ -79,9 +79,9 @@ Language codes in `names_local` are BCP 47: `hi` Hindi, `mr` Marathi, `kn` Kanna
 | `name` | text | | Name in English | The project |
 | `name_ml` | text | | Name in Malayalam | Malayalam Wikipedia and Kerala news usage |
 | `alt_names` | text / array | | Other names | The pages in `sources` |
-| `road_number` | text | | Highway number: NH is a national highway, SH a state highway. Empty for 3 roads. | The pages in `sources` |
-| `state` | text | | State as the map files it: `Kerala` for all 18 | The project |
-| `districts` | text / array | | Districts the road runs through, foot first. Those outside Kerala carry the state in brackets. | The pages in `sources` |
+| `road_number` | text | | Highway number: NH is a national highway, SH a state highway. Empty for 4 roads. | The pages in `sources` |
+| `state` | text | | State or states the drawn line lies in, comma-separated, the state of the foot first: `Kerala`, `Tamil Nadu`, `Karnataka`, `Kerala, Tamil Nadu` or `Tamil Nadu, Kerala` | The project, from the pages in `sources` |
+| `districts` | text / array | | Districts the line lies in or ends on the boundary of, foot first. Those outside Kerala carry the state in brackets. | The pages in `sources` |
 | `districts_ml` | text / array | | The same in Malayalam | Machine translation |
 | `foot` | text | | Place at the low end | The project |
 | `foot_ml` | text | | The same in Malayalam | Machine translation |
@@ -92,29 +92,32 @@ Language codes in `names_local` are BCP 47: `hi` Hindi, `mr` Marathi, `kn` Kanna
 | `top_lon`, `top_lat` | number | degrees | Last point of the line. CSV only. | OpenStreetMap |
 | `length_km` | number | km | Driving distance from foot to top along the full route | [OSRM](https://project-osrm.org/) route over OpenStreetMap |
 | `hairpins` | integer | count | Number of hairpin bends. Filled for 4 roads only. | The pages in `sources` |
-| `top_elevation_m` | integer | metres | Height of the top above sea level as a source states it. Filled for 8 roads. | The pages in `sources` |
+| `top_elevation_m` | integer | metres | A published height above sea level of the place named in `top_elevation_of`. Not the SRTM height where the line ends. Filled for 8 roads. | The pages in `sources` |
+| `top_elevation_of` | text | | The place the published height is given for: a pass, a town or a hill station | The project, from the pages in `sources` |
+| `top_elevation_note` | text | | Where `top_elevation_m` and `elev_end_m` differ by more than 50 m: why | Written by the project |
 | `elev_start_m` | integer | metres | Height at the first point of the line | SRTM 30 m |
 | `elev_end_m` | integer | metres | Height at the last point of the line | SRTM 30 m |
 | `elev_min_m` | integer | metres | Lowest of the 100 samples | SRTM 30 m |
 | `elev_max_m` | integer | metres | Highest of the 100 samples | SRTM 30 m |
 | `climb_m` | integer | metres | Total climb from foot to top: the sum of every rise of 20 m or more in the samples | Worked out from the samples |
 | `elevation_profile_m` | text / array | metres | 100 heights at even spacing along the line, foot to top | NASA SRTM 30 m, read through [Open Topo Data](https://www.opentopodata.org/datasets/srtm/) |
-| `caution` | text | | Hazards and closures reported in the news, in one or two sentences. Filled for 12 roads. | Written by the project from the news pages in `sources` |
-| `caution_as_of` | text | YYYY-MM | Month the caution was last researched: `2026-12` | |
+| `caution` | text | | Hazards and closures reported in the news. Each sentence carries the date of its event or report. Filled for 12 roads. | Written by the project from the news pages in `sources` |
+| `caution_as_of` | text | YYYY-MM-DD | Date of the newest news report the caution uses. It differs from road to road and can be years old. Empty where `caution` is empty. | The news pages in `sources` |
+| `caution_checked` | text | YYYY-MM-DD | Day the sources of the caution were last read and newer reports searched for | The project |
 | `vertices` | integer | count | Number of points in the line. CSV only. | |
 | `sources` | text / array | | Web pages the facts were read from | The project |
 
-The geometry of each GeoJSON feature is a `LineString` of `[longitude, latitude]` points, 105 to 953 points a road and 5,647 in all. Each feature also has its own `bbox`.
+The geometry of each GeoJSON feature is a `LineString` of `[longitude, latitude]` points, 105 to 900 points a road and 5,594 in all. Each feature also has its own `bbox`.
 
 ### Known limits
 
-- **Cautions are a snapshot to December 2026. They are not a live road status.** Ghat roads close and reopen with the weather. Check the current status with the Kerala Public Works Department, the district administration or the police before you travel. An empty `caution` means no report was found, not that the road is safe.
+- **Cautions are a record of past news reports. They are not a live road status.** Each sentence carries the date of its event or report, `caution_as_of` is the date of the newest report used for that road, and `caution_checked` is the day the sources were last read. A road whose `caution_as_of` is more than a year before `caution_checked` has no recent report: its current state is not confirmed either way. The newest report used for any road is dated 2026-12-23 and the oldest 2018-09-29; the sources were last read on 2026-12-28. Ghat roads close and reopen with the weather. Check the current status with the Kerala Public Works Department, the district administration or the police before you travel. An empty `caution` means no report was found, not that the road is safe.
 - **Hairpin counts are sourced for only four roads:** Thamarassery (9), Kuttiady (10), Palchuram (5) and Ponmudi (22). For the other 14 the cell is empty because sources disagree or give no count. Attappadi is reported with 9 and with 27, Nelliampathy with 23 and with about 10. Empty does not mean the road has no hairpins.
-- **Heights are SRTM 30 m samples, not surveyed road levels.** SRTM is a radar model from the year 2000 with cells of about 30 m and a typical vertical error of several metres, more on steep and forested slopes. It can read the tree canopy or the hillside beside a road cut into a slope. So `elev_*`, `climb_m` and the profile are good for the shape of a climb, not for exact heights. `top_elevation_m` is a different thing: a published figure, often for the town at the top, and it can differ from `elev_end_m` by 100 m or more.
+- **Heights are SRTM 30 m samples, not surveyed road levels.** SRTM is a radar model from the year 2000 with cells of about 30 m and a typical vertical error of several metres, more on steep and forested slopes. It can read the tree canopy or the hillside beside a road cut into a slope. So `elev_*`, `climb_m` and the profile are good for the shape of a climb, not for exact heights. `top_elevation_m` is a different thing: a published figure for the place named in `top_elevation_of`, often a whole hill station, and it can differ from `elev_end_m` by 200 m. Where the two differ by more than 50 m, `top_elevation_note` says why. Never print the two under one label.
 - **`climb_m` ignores rises under 20 m** so that noise in the samples does not add up. It reads a little low on rolling roads.
-- **The line is simplified.** Points closer than about 45 m to the one before were dropped. On twisty sections the line cuts across tight bends, so a length measured along it is up to about 10% shorter than `length_km`. Do not count hairpins from the line.
+- **The line is simplified.** Points closer than about 45 m to the one before were dropped. On twisty sections the line cuts across tight bends, so a length measured along it is about 1% to 11% shorter than `length_km`. Do not count hairpins from the line.
 - **The line is a route, not a legal road definition.** It is the fastest driving route that OSRM found between the chosen foot and top on OpenStreetMap data of December 2026. Where the foot and top of a ghat begin is a matter of judgement; other sources draw the same climb longer or shorter. Thamarassery is 11.9 km here, 14 km on English Wikipedia and 12 km on Malayalam Wikipedia.
-- **`state` says Kerala for every road** because that is how the map files them. Seven roads cross into Tamil Nadu or Karnataka and some climbs lie mostly outside Kerala (Bodimettu, Cumbum Mettu and Kumily climb on the Tamil Nadu side; the Makutta ghat lies in Karnataka). Use `districts`.
+- **Not every road is in Kerala.** 5 of the 18 lines lie partly or wholly outside Kerala: the Bodimettu and Cumbum Mettu climbs are in Tamil Nadu, the Kumily climb is in Tamil Nadu and ends in Kumily town in Kerala, the Nadukani road starts in Kerala and ends in Tamil Nadu, and the Makutta ghat is in Karnataka. `state` was worked out by the project from the sources, not by testing the line against a boundary file.
 - **The list is a selection.** These are the 18 best-known climbs, not every ghat road in Kerala.
 - **Malayalam place and district names are machine translations,** not checked by a native speaker. Road names in `name_ml` follow Malayalam Wikipedia and news usage.
 
@@ -137,11 +140,11 @@ Whatever is chosen, the OpenStreetMap part stays under ODbL and nothing here rel
 
 Suggested credit:
 
-> Places and ghat roads: Western Ghats 3D Map open data, version 1.0.0, by Laequee (https://laequee.github.io/western-ghats-3d/data.html). Road lines © OpenStreetMap contributors (ODbL). Heights along roads: NASA SRTM. Local-script names: Wikidata (CC0).
+> Places and ghat roads: Western Ghats 3D Map open data, version 1.1.0, by Laequee (https://laequee.github.io/western-ghats-3d/data.html). Road lines © OpenStreetMap contributors (ODbL). Heights along roads: NASA SRTM. Local-script names: Wikidata (CC0).
 
 ## How to cite
 
-> Laequee (2026). *Western Ghats 3D Map: open data* (version 1.0.0) [Data set]. https://laequee.github.io/western-ghats-3d/data.html
+> Laequee (2026). *Western Ghats 3D Map: open data* (version 1.1.0) [Data set]. https://laequee.github.io/western-ghats-3d/data.html
 
 `CITATION.cff` in the repo root holds the same in machine-readable form; GitHub shows it under "Cite this repository". There is no DOI yet.
 
@@ -151,4 +154,5 @@ Open an issue at https://github.com/Laequee/western-ghats-3d/issues/new/choose. 
 
 ## Change log
 
+- **1.1.0** (2026-12-28): ghat roads. `state` now names the state or states the line lies in (it said Kerala for all 18). `caution_as_of` is now the date of the newest report used for that road (it was `2026-12` for every road). New columns `caution_checked`, `top_elevation_of` and `top_elevation_note`. Every caution rewritten so that each sentence carries its own date. Athirappilly-Malakkappara Road is in Thrissur district only. Meesapulimala moved to its OpenStreetMap position.
 - **1.0.0** (2026-12-28): first release. 400 places, 18 ghat roads.

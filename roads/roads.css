@@ -4,6 +4,11 @@ svg .ln{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;strok
 svg .ax{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--mute)}svg .a{fill:var(--bg);stroke:var(--acc);stroke-width:3}svg .b{fill:var(--acc)}svg .sb{stroke:var(--mute);stroke-width:3}
 .tw{overflow-x:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:16px}th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:14px}td.n,th.n{text-align:right;white-space:nowrap}
 table.all{min-width:1040px;font-size:15px}table.cmp{min-width:560px}
+caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+table.all th[scope=row],table.all thead th:first-child{position:sticky;left:0;z-index:1;background:var(--bg);min-width:7.2em;max-width:36vw;box-shadow:1px 0 0 var(--line)}
+table.all th[scope=row]{color:var(--ink);font-size:15px;font-weight:600}th .o{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.upd{font-size:14px;color:var(--mute);margin:0 0 12px}.toc{font-size:15px;line-height:2;margin:4px 0 14px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.toc a{display:inline-block;margin-right:14px}
+ul.srcl{font-size:15px;color:var(--mute)}ul.srcl li{margin:5px 0}dd small{display:block;font-size:14px;color:var(--mute);margin-top:3px}
 th button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:inherit}th button::after{content:" ↕";opacity:.55}th[aria-sort=ascending] button::after{content:" ↑";opacity:1}th[aria-sort=descending] button::after{content:" ↓";opacity:1}
 .go.alt{background:none;color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc);margin-left:8px}
 nav .lang{float:right;margin-left:12px;font-weight:600;font-family:"Noto Sans Malayalam","Hanken Grotesk","Nirmala UI",system-ui,sans-serif}

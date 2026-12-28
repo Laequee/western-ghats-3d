@@ -30,7 +30,7 @@ window.WG_PLACES = [
   { t: 'region', n: 'Bay of Bengal', lat: 15.0, lon: 82.6, note: 'Where almost all the Deccan\'s big rivers end, because the plateau tilts east.' },
 
   { t: 'peak', n: 'Anamudi', s: 'Kerala', alt: 'Anai Mudi Anaimudi', lat: 10.17, lon: 77.06, h: '2,695 m', note: 'The highest peak in India south of the Himalaya. It stands in Eravikulam National Park, a stronghold of the Nilgiri tahr.' },
-  { t: 'peak', n: 'Meesapulimala', s: 'Kerala', lat: 10.04, lon: 77.18, h: '2,640 m', note: 'The second-highest peak of the Western Ghats, above the tea estates east of Munnar.' },
+  { t: 'peak', n: 'Meesapulimala', s: 'Kerala', lat: 10.088, lon: 77.204, h: '2,640 m', note: 'Often called the second-highest peak of the Western Ghats, though sources differ on the rank. It stands above the tea estates east of Munnar.' },
   { t: 'peak', n: 'Doddabetta', s: 'Tamil Nadu', lat: 11.40, lon: 76.74, h: '2,637 m', note: 'The highest point of the Nilgiris, a short drive from Ooty.' },
   { t: 'peak', n: 'Mukurthi', s: 'Tamil Nadu', lat: 11.38, lon: 76.51, h: '2,554 m', note: 'A sharp peak inside Mukurthi National Park, which protects rolling shola forest and grassland and a population of Nilgiri tahr.' },
   { t: 'peak', n: 'Vavul Mala', s: 'Kerala', lat: 11.43, lon: 76.08, h: '2,339 m', note: 'A remote, little-visited summit in the forests of northern Kerala.' },

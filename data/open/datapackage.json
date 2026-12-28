@@ -1,7 +1,7 @@
 {
   "name": "western-ghats-3d-open-data",
   "title": "Western Ghats 3D Map: open data",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "created": "2026-12-28T00:00:00Z",
   "description": "400 places of the Western Ghats, the Deccan and India (peaks, passes, waterfalls, dams, rivers, landforms, cities and tourist places) and 18 ghat roads of Kerala with their route lines and height profiles. The facts behind the Western Ghats 3D Map, without its prose notes and photos.",
   "homepage": "https://laequee.github.io/western-ghats-3d/data.html",
@@ -34,8 +34,8 @@
       "mediatype": "text/csv",
       "encoding": "utf-8",
       "profile": "tabular-data-resource",
-      "bytes": 123367,
-      "hash": "sha256:6fd8fc9af953ad32de3cbc184d62aca55382233af3d2dd3439fe95df22291412",
+      "bytes": 123733,
+      "hash": "sha256:13515743f29f06786602020ffbbad0a9edde777de197ea4c4a0bdaf63493810b",
       "dialect": {
         "delimiter": ",",
         "lineTerminator": "\n",
@@ -214,8 +214,8 @@
       "format": "geojson",
       "mediatype": "application/geo+json",
       "encoding": "utf-8",
-      "bytes": 254030,
-      "hash": "sha256:3fa11d391c145c357db0b497846c03db58366dac727a99be546ae6f9688f397a",
+      "bytes": 254404,
+      "hash": "sha256:aeb84b34c3e3f075328e7d92f2b4138e7a6fa73260fcd0d6d54b1c678ceda0d7",
       "sources": [
         {
           "title": "Web pages listed in the sources field of each place (mostly English Wikipedia, also UNESCO, Britannica, NCERT and government sites)"
@@ -235,8 +235,8 @@
       "mediatype": "text/csv",
       "encoding": "utf-8",
       "profile": "tabular-data-resource",
-      "bytes": 25407,
-      "hash": "sha256:ba2de9d68203f44f16fabf85e13cd24d74106abffe642abec3086afc570571b1",
+      "bytes": 28799,
+      "hash": "sha256:271a63ae04388e4249b25c683b7ee7a0671c30500b0d1df5fe22f6080cea9280",
       "dialect": {
         "delimiter": ",",
         "lineTerminator": "\n",
@@ -302,12 +302,12 @@
           {
             "name": "state",
             "type": "string",
-            "description": "State as the map files it. All 18 are filed under Kerala although several climbs lie partly or wholly in Tamil Nadu or Karnataka; see districts."
+            "description": "State or states the drawn line lies in, comma-separated, the state of the foot first."
           },
           {
             "name": "districts",
             "type": "string",
-            "description": "Districts the road runs through, foot first, joined by \"; \". Districts outside Kerala carry the state in brackets."
+            "description": "Districts the line lies in or ends on the boundary of, foot first, joined by \"; \". Districts outside Kerala carry the state in brackets."
           },
           {
             "name": "districts_ml",
@@ -384,7 +384,17 @@
           {
             "name": "top_elevation_m",
             "type": "integer",
-            "description": "Height of the top in metres above sea level as a source states it. Empty where no source gives one."
+            "description": "A published height in metres above sea level of the place named in top_elevation_of. It is not the SRTM height where the line ends (elev_end_m) and can differ from it by 200 m. Empty where no source gives one."
+          },
+          {
+            "name": "top_elevation_of",
+            "type": "string",
+            "description": "The place the published height is given for (a pass, a town or a hill station)."
+          },
+          {
+            "name": "top_elevation_note",
+            "type": "string",
+            "description": "Where top_elevation_m and elev_end_m differ by more than 50 m: one or two sentences on why."
           },
           {
             "name": "elev_start_m",
@@ -419,12 +429,17 @@
           {
             "name": "caution",
             "type": "string",
-            "description": "Hazards and closures reported in the news, summarised by this project. A snapshot, not a live status. Empty means none was found."
+            "description": "Hazards and closures reported in the news, summarised by this project. Each sentence carries the date of its event or report. A record of past reports, not a live status. Empty means none was found."
           },
           {
             "name": "caution_as_of",
             "type": "string",
-            "description": "Month (YYYY-MM) the caution was last researched."
+            "description": "Date (YYYY-MM-DD) of the newest news report the caution uses. It differs from road to road and can be years old."
+          },
+          {
+            "name": "caution_checked",
+            "type": "string",
+            "description": "Date (YYYY-MM-DD) the sources of the caution were last read and newer reports searched for."
           },
           {
             "name": "vertices",
@@ -450,8 +465,8 @@
       "format": "geojson",
       "mediatype": "application/geo+json",
       "encoding": "utf-8",
-      "bytes": 142838,
-      "hash": "sha256:20f681a859fc518d00191918edb69375e126ec4527898dea5739d2cf951023c1",
+      "bytes": 147356,
+      "hash": "sha256:197e82a09942cb2b7fba5be2fe09f8c1e1f63b5e9a738dc01c52319981a75fe0",
       "sources": [
         {
           "title": "Road lines: OpenStreetMap, routed by the OSRM demo server",

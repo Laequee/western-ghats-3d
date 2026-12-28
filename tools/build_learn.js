@@ -13,12 +13,14 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'learn'), SITE = 'https://laequee.github.io/western-ghats-3d/';
 const ARGS = process.argv.slice(2), CHECK = ARGS.includes('--check'), URLS = (ARGS.find(a => a.startsWith('--urls=')) || '').slice(7);
 const URLS_ML = (ARGS.find(a => a.startsWith('--urls-ml=')) || '').slice(10), OWN_LIST = (ARGS.find(a => a.startsWith('--own=')) || '').slice(6);
-const DATA_FILES = ['places', 'facts', 'facts_places', 'tourist', 'churam', 'native', 'overlay', 'freshwater'];
+const DATA_FILES = ['places', 'facts', 'facts_places', 'tourist', 'churam', 'native', 'overlay', 'freshwater', 'river_flow'];
 global.window = {};
 for (const f of DATA_FILES) vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'data', f + '.js'), 'utf8'), { filename: f + '.js' });
 const P = window.WG_PLACES, F = window.WG_FACTS, C = window.WG_CHURAM, N = window.WG_NATIVE || {}, OL = window.WG_OVERLAY;
 // data/freshwater.js: fact records from one report (IUCN 2011), each with its printed page. A page cites one as "fw:<id>".
 const FWD = window.WG_FRESHWATER, FW = new Map(FWD.facts.map(f => ['fw:' + f.id, f])), fwUrl = (f, i = 0) => FWD.source.url + '#page=' + f.pp[i][1];
+// data/river_flow.js: which way the smaller rivers flow and where they end, each row with its source. A page cites one by the river's name.
+const RF = new Map(window.WG_RIVER_FLOW.rivers.map(r => [r.n, r]));
 const PUBLISHED = '2026-12-28';
 const MODIFIED = new Date(Math.max(...DATA_FILES.map(f => fs.statSync(path.join(ROOT, 'data', f + '.js')).mtimeMs))).toISOString().slice(0, 10);
 
@@ -30,6 +32,9 @@ const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const calc = n => `<span class="calc">${n}</span>`;   // a number worked out here (a count), not a figure from a source
 const host = u => { const h = new URL(u).hostname.replace(/^www\./, ''); return /wikipedia\.org$/.test(h) ? 'Wikipedia' + (h.startsWith('en.') ? '' : ' (' + h.split('.')[0] + ')') + ': ' + decodeURIComponent(new URL(u).pathname.split('/').pop()).replace(/_/g, ' ') : h; };
 const byName = new Map(P.map(p => [p.n, p])), roadByName = new Map(C.map(c => [c.n, c]));
+for (const n of RF.keys()) if (byName.has(n) || roadByName.has(n)) throw new Error('data/river_flow.js: ' + n + ' is also the name of a place or road');
+const REFS = new Map(); for (const c of C) for (const r of c.refs || []) if (!/wikipedia\.org\//.test(r.u)) REFS.set(r.u, r);   // article titles stored with the road sources
+const r10 = n => Math.round(n / 10) * 10;
 const exists = rel => fs.existsSync(path.join(ROOT, rel));
 const WG_STATES = F['Western Ghats'].states.split(/,\s*/);   // Gujarat, Maharashtra, Goa, Karnataka, Kerala, Tamil Nadu
 const inState = (p, st) => (p.s || '').split(/,\s*/).includes(st);
@@ -40,6 +45,7 @@ function rec(name) {
   if (byName.has(name)) { const p = byName.get(name), f = F[name] || {}; return { name, p, f, sources: f.sources || [] }; }
   if (roadByName.has(name)) { const c = roadByName.get(name); return { name, c, sources: c.src || [] }; }
   if (FW.has(name)) { const fw = FW.get(name); return { name, fw, sources: [fwUrl(fw)] }; }
+  if (RF.has(name)) { const rf = RF.get(name); return { name, rf, sources: [rf.src] }; }
   throw new Error('No record named ' + name);
 }
 const est = name => !!(F[name] && F[name].est);
@@ -83,7 +89,7 @@ const MISS = new Map(), OWN_USED = new Map(), PAIRS = new Map();   // PAIRS: eve
 const notePair = (en, mlv) => { if (typeof en === 'string') { if (en !== mlv) PAIRS.set(en, mlv); } else if (Array.isArray(en)) en.forEach((e, i) => notePair(e, mlv[i])); else if (en && typeof en === 'object') for (const k in en) notePair(typeof en[k] === 'string' ? en[k] : en[k].h || '', typeof mlv[k] === 'string' ? mlv[k] : (mlv[k] || {}).h || ''); };
 const natMl = name => ((N[name] || []).find(v => v[1] === 'ml') || [])[0];
 const own = (dict, k) => dict[k] ? (OWN_USED.set(k, dict[k]), dict[k]) : null;
-const mlName = name => MLD.names[name] || (roadByName.has(name) && roadByName.get(name).ml) || natMl(name) || own(OWN_N, name) || (MISS.set(name, 'name'), name);
+const mlName = name => MLD.names[name] || (roadByName.has(name) && roadByName.get(name).ml) || (RF.has(name) && RF.get(name).ml) || natMl(name) || own(OWN_N, name) || (MISS.set(name, 'name'), name);
 const mlStates = s => String(s || '').split(/,\s*/).map(x => MLD.states[x] || MLD.names[x] || (MISS.set(x, 'state'), x)).join(', ');
 // a bare figure such as "1,950 m" or "about 200 m": only the unit and "about" change
 const mlFig = s => { const m = String(s).match(/^(about )?(\d[\d,.]*(?:–\d[\d,.]*)?) (m|km)$/i); return m ? (m[1] ? 'ഏകദേശം ' : '') + m[2] + (m[3].toLowerCase() === 'm' ? ' മീ' : ' കി.മീ') : null; };
@@ -93,7 +99,7 @@ const mlPart = (s, i) => { if (!s) return ''; const t = MLD.t[s] || OWN_T[s], en
   if (t) { const parts = t.split(/;\s*/); if (parts.length === en.length) { if (!MLD.t[s]) OWN_USED.set(s, t); return i === 'rest' ? parts.slice(1).join('; ') : parts[i] || ''; } }
   const piece = i === 'rest' ? rest(s) : clause(s, i); return piece ? mlText(piece) : ''; };
 // road numbers, as tools/build_seo.js writes them on the Malayalam road pages
-const ROAD_ML = { 'SH 59 (Hill Highway)': 'സംസ്ഥാനപാത 59 (SH 59, മലയോര ഹൈവേ)', 'SH 28 (Kerala; Calicut-Nilambur-Gudalur road)': 'സംസ്ഥാനപാത 28 (SH 28, കേരളത്തിൽ; കോഴിക്കോട്–നിലമ്പൂർ–ഗൂഡല്ലൂർ റോഡ്)', 'SH 43 (Kerala side, Muvattupuzha-Theni Road)': 'സംസ്ഥാനപാത 43 (SH 43, കേരള ഭാഗത്ത്; മൂവാറ്റുപുഴ–തേനി റോഡ്)', 'SH 30 (Kerala) / SH 91 (Karnataka)': 'സംസ്ഥാനപാത 30 (കേരളം) / സംസ്ഥാനപാത 91 (കർണാടക)' };
+const ROAD_ML = { 'SH 91 (Karnataka)': 'സംസ്ഥാനപാത 91 (SH 91, കർണാടക)', 'SH 59 (Hill Highway)': 'സംസ്ഥാനപാത 59 (SH 59, മലയോര ഹൈവേ)', 'SH 28 (Kerala; Calicut-Nilambur-Gudalur road)': 'സംസ്ഥാനപാത 28 (SH 28, കേരളത്തിൽ; കോഴിക്കോട്–നിലമ്പൂർ–ഗൂഡല്ലൂർ റോഡ്)', 'SH 43 (Kerala side, Muvattupuzha-Theni Road)': 'സംസ്ഥാനപാത 43 (SH 43, കേരള ഭാഗത്ത്; മൂവാറ്റുപുഴ–തേനി റോഡ്)', 'SH 30 (Kerala) / SH 91 (Karnataka)': 'സംസ്ഥാനപാത 30 (കേരളം) / സംസ്ഥാനപാത 91 (കർണാടക)' };
 const roadMl = r => { if (!r) return ''; if (ROAD_ML[r]) return ROAD_ML[r]; const m = r.match(/^(NH|SH) (\d+)$/); if (!m) { MISS.set(r, 'road number'); return r; } return (m[1] === 'NH' ? 'ദേശീയപാത ' : 'സംസ്ഥാനപാത ') + m[2] + ' (' + r + ')'; };
 const vis = s => [...String(s)].filter(ch => !/\p{M}/u.test(ch)).length;   // letters a reader sees: Malayalam vowel signs and the virama do not take a place of their own
 const SITE_ML = 'പശ്ചിമഘട്ടം 3D ഭൂപടം';
@@ -185,7 +191,7 @@ function build(lang) {
   const restOf = s => G ? mlPart(s, 'rest') : cap(rest(s));
   const capx = s => G ? mlText(s) : cap(s);
   const M_ = L(' m', ' മീ'), KM_ = L(' km', ' കി.മീ');
-  const DQ = ` <span class="dq">${L('sources differ', 'ഉറവിടങ്ങളിൽ വ്യത്യാസം')}</span>`;
+  const DQ = ` <span class="dq">(${L('sources differ', 'ഉറവിടങ്ങളിൽ വ്യത്യാസം')})</span>`;
   const dq = (name, shown = '') => est(name) && !/sources differ/.test(shown) ? DQ : '';   // shown: the English field text
   const mlNat = name => { const x = (N[name] || []).find(v => v[1] === 'ml'); return x ? ` <span class="nat" lang="ml">${esc(x[0])}</span>` : ''; };
   const mapHref = name => MAP + '#' + slug(name);
@@ -197,7 +203,7 @@ function build(lang) {
   // In Malayalam a place name already opens the map (there are no Malayalam place pages), so only roads get the extra "3D" link.
   const nameCell = (name, alt) => G ? `${a(name)} <span class="nat" lang="en">${esc(name)}${alt ? ' (' + esc(alt) + ')' : ''}</span>${placeHref(name) === mapHref(name) ? '' : ' ' + m3d(name)}`
     : `${a(name)}${roadByName.has(name) ? ` <span class="nat" lang="ml">${esc(roadByName.get(name).ml)}</span>` : mlNat(name)}${alt ? ` <span class="aka">also ${esc(alt)}</span>` : ''} ${m3d(name)}`;
-  const srcA = u => { const t = host(u), mlw = /^Wikipedia \(ml\): /.test(t); return `<a href="${esc(u)}"${G && !mlw ? ' lang="en"' : ''}>${esc(G && mlw ? t.replace('Wikipedia (ml): ', 'വിക്കിപീഡിയ (മലയാളം): ') : t)}</a>`; };
+  const srcA = u => { const rf = REFS.get(u), t = rf && rf.p ? rf.p + (rf.d ? ', ' + rf.d : '') : host(u), mlw = /^Wikipedia \(ml\): /.test(t); return `<a href="${esc(u)}"${G && !mlw ? ' lang="en"' : ''}>${esc(G && mlw ? t.replace('Wikipedia (ml): ', 'വിക്കിപീഡിയ (മലയാളം): ') : t)}</a>`; };
 
   // a link to the report page a freshwater record was read from; short: the first page only (table cells)
   const fwRef = (id, short) => { const f = FW.get('fw:' + id); if (!f) throw new Error('No freshwater record ' + id);
@@ -215,7 +221,7 @@ function build(lang) {
       table(heads, rows, cls = '') {
         const hs = [...heads, L('Sources', 'ഉറവിടങ്ങൾ')];
         const body = rows.map(r => `<tr data-rec="${esc(use(r.rec))}">` + [...r.cells, { h: srcCell(r.rec), x: 1, c: 'sc' }].map((c, i) => { const o = typeof c === 'string' ? { h: c } : c;
-          return `<td${o.c ? ` class="${o.c}"` : ''} data-l="${esc(hs[i])}"${o.x ? ' data-x' : ''}${o.v ? ' data-v' : ''}>${o.h === '' || o.h == null ? `<span class="na" title="${L('Not in the data', 'വിവരശേഖരത്തിലില്ല')}">–</span>` : o.h}</td>`; }).join('') + '</tr>').join('\n');
+          return `<td${o.c ? ` class="${o.c}"` : ''} data-l="${esc(hs[i])}"${o.x ? ' data-x' : ''}${o.v ? ' data-v' : ''}>${o.h === '' || o.h == null ? `<span class="na" title="${L('No sourced figure', 'ഉറവിടമുള്ള കണക്കില്ല')}">–</span>` : o.h}</td>`; }).join('') + '</tr>').join('\n');
         return `<div class="tw"><table class="t ${cls}"><thead><tr>${hs.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>\n<tbody>\n${body}\n</tbody></table></div>`;
       } };
   }
@@ -227,7 +233,7 @@ function build(lang) {
   const STATE_LABELS = () =>   // layout only: where to print the state names on a map
     [{ t: 'Gujarat', lat: 21.05, lon: 73.45 }, { t: 'Maharashtra', lat: 19.0, lon: 75.6 }, { t: 'Goa', lat: 15.1, lon: 73.25 }, { t: 'Karnataka', lat: 14.6, lon: 76.3 }, { t: 'Kerala', lat: 9.5, lon: 75.45 }, { t: 'Tamil Nadu', lat: 10.9, lon: 78.3 }].map(q => ({ ...q, t: sts(q.t) }));
   const heightCell = p => { const f = F[p.n] || {}, e1 = clause(f.elev), base = est(p.n) && p.t !== 'spot' && e1 ? esc(cl(f.elev)) : esc(p.h ? tx(p.h) : cl(f.elev));
-    const other = p.h && f.elev && p.t !== 'spot' && !est(p.n) && num(p.h) !== num(f.elev) ? ` <span class="dq">${L('the fact file gives', 'വിവരശേഖരത്തിലെ മറ്റൊരു കണക്ക്:')} ${esc(fmt(num(f.elev)))}${M_}</span>` : '';
+    const other = p.h && f.elev && p.t !== 'spot' && !est(p.n) && num(p.h) !== num(f.elev) ? ` <span class="dq">(${L('another figure:', 'മറ്റൊരു കണക്ക്:')} ${esc(fmt(num(f.elev)))}${M_})</span>` : '';
     return base + other + dq(p.n); };
   const roadName = c => `${a(c.n)} <span class="nat" lang="${L('ml', 'en')}">${esc(L(c.ml, c.n))}</span> ${m3d(c.n)}`;
   const DATA = 'വിവരശേഖരം';
@@ -252,24 +258,25 @@ function build(lang) {
       'Agumbe Ghat': 'ഉഡുപ്പി–ആഗുംബെ റോഡ് ഈ ചുരം കയറി ശിവമൊഗ്ഗ ജില്ലയിലെ ആഗുംബെ ഗ്രാമത്തിലെത്തുന്നു.',
       'Palghat Gap': 'കേരളത്തിലെ പാലക്കാട് ജില്ലയെ തമിഴ്നാട്ടിലെ കോയമ്പത്തൂർ ജില്ലയുമായി ബന്ധിപ്പിക്കുന്നു; നീലഗിരി മലകൾക്കും ആനമല മലകൾക്കും ഇടയിലാണ് ഇത്. ദേശീയപാത 544 (സേലം–കൊച്ചി), കോയമ്പത്തൂർ–പാലക്കാട് റെയിൽപ്പാത എന്നിവ ഇതുവഴിയാണ്.',
       'Shencottah Gap': 'കേരളത്തിലെ കൊല്ലം ജില്ലയിലുള്ള ആര്യങ്കാവിനെ തമിഴ്നാട്ടിലെ തെങ്കാശി ജില്ലയിലുള്ള ചെങ്കോട്ടയുമായി ബന്ധിപ്പിക്കുന്നു. ദേശീയപാത 744, കൊല്ലം–ചെങ്കോട്ട റെയിൽപ്പാത എന്നിവ ഇതുവഴിയാണ്.' });
-    const ELEV = { 'Bhor Ghat': { rec: ['Bhor Ghat', 'Lonavala'], h: L('No height in the data for the pass. Lonavala, the town at its top, stands at 624 m.', 'ചുരത്തിന്റെ ഉയരം വിവരശേഖരത്തിലില്ല. ചുരത്തിനു മുകളിലെ പട്ടണമായ ലോണാവാല 624 മീ ഉയരത്തിലാണ്.') } };
+    const ELEV = { 'Bhor Ghat': { rec: ['Bhor Ghat', 'Lonavala'], h: L('No sourced height for the pass itself. Lonavala, the town at its top, stands at 624 m.', 'ചുരത്തിന്റെ ഉയരത്തിന് ഉറവിടമുള്ള കണക്കില്ല. ചുരത്തിനു മുകളിലെ പട്ടണമായ ലോണാവാല 624 മീ ഉയരത്തിലാണ്.') } };
     const rows = passesWG.map((p, i) => { const f = F[p.n], sp = ELEV[p.n];
       return { rec: sp ? sp.rec : [p.n], cells: [X(i + 1, 'rk'), { h: nameCell(p.n, p.alt), c: 'nm' }, esc(sts(p.s)), `${p.lat.toFixed(2)}° ${L('N', 'വടക്ക്')}`,
         sp ? sp.h : { h: esc(tx(f.elev)) + dq(p.n), v: !est(p.n) }, CON[p.n] || ''] }; });
     const himal = passesOther.map(p => ({ rec: [p.n], cells: [{ h: nameCell(p.n), c: 'nm' }, esc(sts(p.s)), { h: esc(tx(F[p.n].elev)) + dq(p.n) }, V(F[p.n].highlight)] }));
-    const road = roadsNS.map((c, i) => ({ rec: [c.n], cells: [X(i + 1, 'rk'), { h: roadName(c), c: 'nm' }, esc(G ? c.m.dist.join(' → ') : c.dist.join(' to ')), G ? { h: esc(c.m.con), v: 1 } : V(cap(c.con)), `${c.km}${KM_}`, `${fmt(c.up)}${M_}`,
-      c.topE ? `${fmt(c.topE)}${M_}` : '', c.hp ? String(c.hp) : '', esc(G ? roadMl(c.road) : c.road || '')] }));
-    const withTop = C.filter(c => c.topE).length, withHp = C.filter(c => c.hp).length, cross = C.filter(c => c.dist.some(x => /\(/.test(x))).length;
+    const road = roadsNS.map((c, i) => ({ rec: [c.n], cells: [X(i + 1, 'rk'), { h: roadName(c), c: 'nm' }, esc(G ? c.m.s : c.s), esc(G ? c.m.dist.join(' → ') : c.dist.join(' to ')), G ? { h: esc(c.m.con), v: 1 } : V(cap(c.con)), `${c.km}${KM_}`, `${calc(fmt(r10(c.up)))}${M_}`,
+      `${calc(fmt(r10(c.el[c.el.length - 1])))}${M_}`, c.hp ? String(c.hp) : '', esc(G ? roadMl(c.road) : c.road || '')] }));
+    // roads whose drawn line lies partly or wholly outside Kerala: from the state stored with each road, not from a hand list
+    const withHp = C.filter(c => c.hp).length, cross = C.filter(c => c.s !== 'Kerala').length, border = C.filter(c => c.s === 'Kerala' && c.dist.some(x => /\(/.test(x))).length;
     const plist = passesWG.map(p => `<b>${esc(nm(p.n))}</b>`).join(', ');
     pg.body = `
-${pg.fx(['Palghat Gap', 'Shencottah Gap', 'Thal Ghat', 'Bhor Ghat', 'Amba Ghat', 'Agumbe Ghat'], L(`From north to south, the passes and gaps of the Western Ghats in this data set are ${plist.replace(/, ([^,]*)$/, ' and $1')}. The Palghat Gap is the only major gap in the range: a lowland about 30 km wide (sources give 24 to 40 km) and mostly under about 300 m. The Shencottah Gap, far to the south, is narrower. The other four are climbs up the scarp, not breaks in it.`,
-  `ഈ വിവരശേഖരത്തിലുള്ള പശ്ചിമഘട്ടത്തിലെ ചുരങ്ങളും വിടവുകളും വടക്കുനിന്ന് തെക്കോട്ട് ഈ ക്രമത്തിലാണ്: ${plist}. മലനിരയിലെ ഒരേയൊരു പ്രധാന വിടവ് പാലക്കാട് ചുരമാണ്: ഏകദേശം 30 കി.മീ വീതിയുള്ള (ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ), ഏറിയ പങ്കും ഏകദേശം 300 മീറ്ററിൽ താഴെ മാത്രം ഉയരമുള്ള താഴ്ന്ന പ്രദേശം. തെക്കേ അറ്റത്തുള്ള ചെങ്കോട്ട ചുരം ഇതിലും ഇടുങ്ങിയതാണ്. മറ്റു നാലും മലനിരയിലെ വിടവുകളല്ല; ചെങ്കുത്തായ മലഞ്ചെരിവ് കയറുന്ന പാതകളാണ്.`), 'p', 'lead')}
+${pg.fx(['Palghat Gap', 'Shencottah Gap', 'Thal Ghat', 'Bhor Ghat', 'Amba Ghat', 'Agumbe Ghat'], L(`From north to south, the passes and gaps of the Western Ghats covered here are ${plist.replace(/, ([^,]*)$/, ' and $1')}. The Palghat Gap is the only major gap in the range: a lowland about 30 km wide (sources give 24 to 40 km) and mostly under about 300 m. The Shencottah Gap, far to the south, is narrower. The other four are climbs up the scarp, not breaks in it.`,
+  `ഇവിടെ ഉൾപ്പെടുത്തിയ പശ്ചിമഘട്ടത്തിലെ ചുരങ്ങളും വിടവുകളും വടക്കുനിന്ന് തെക്കോട്ട് ഈ ക്രമത്തിലാണ്: ${plist}. മലനിരയിലെ ഒരേയൊരു പ്രധാന വിടവ് പാലക്കാട് ചുരമാണ്: ഏകദേശം 30 കി.മീ വീതിയുള്ള (ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ), ഏറിയ പങ്കും ഏകദേശം 300 മീറ്ററിൽ താഴെ മാത്രം ഉയരമുള്ള താഴ്ന്ന പ്രദേശം. തെക്കേ അറ്റത്തുള്ള ചെങ്കോട്ട ചുരം ഇതിലും ഇടുങ്ങിയതാണ്. മറ്റു നാലും മലനിരയിലെ വിടവുകളല്ല; ചെങ്കുത്തായ മലഞ്ചെരിവ് കയറുന്ന പാതകളാണ്.`), 'p', 'lead')}
 <div class="split">
 ${fig(smap({ box: BOX_WG, title: L('Map of the passes and gaps of the Western Ghats, numbered from north to south', 'പശ്ചിമഘട്ടത്തിലെ ചുരങ്ങളുടെയും വിടവുകളുടെയും ഭൂപടം; വടക്കുനിന്ന് തെക്കോട്ട് ക്രമനമ്പർ'), pts: passesWG.map((p, i) => pt(p.n, i + 1, 'pass')), names: STATE_LABELS() }), L('Numbers match the table.', 'സംഖ്യകൾ പട്ടികയിലെ ക്രമനമ്പറുകളാണ്.'))}
 <div>
 <h2>${L('The passes in order', 'ചുരങ്ങൾ ക്രമത്തിൽ')}</h2>
 ${pg.table(L(['No.', 'Pass or gap', 'State', 'Latitude', 'Height', 'What it connects'], ['ക്രമ നം.', 'ചുരം / വിടവ്', 'സംസ്ഥാനം', 'അക്ഷാംശം', 'ഉയരം', 'ബന്ധിപ്പിക്കുന്നത്']), rows)}
-${pg.fx(['Palghat Gap'], L(`The width of the Palghat Gap is one of the figures where sources differ: the data gives about 30 km and notes a range of 24 to 40 km.`, `പാലക്കാട് ചുരത്തിന്റെ വീതി ഉറവിടങ്ങൾ യോജിക്കാത്ത കണക്കുകളിലൊന്നാണ്: വിവരശേഖരത്തിൽ ഏകദേശം 30 കി.മീ എന്നും, ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ കാണാമെന്നും രേഖപ്പെടുത്തിയിട്ടുണ്ട്.`), 'p', 'note')}
+${pg.fx(['Palghat Gap'], L(`The width of the Palghat Gap is one of the figures where sources differ: about 30 km is the usual figure, and published figures range from 24 to 40 km.`, `പാലക്കാട് ചുരത്തിന്റെ വീതി ഉറവിടങ്ങൾ യോജിക്കാത്ത കണക്കുകളിലൊന്നാണ്: സാധാരണ പറയുന്നത് ഏകദേശം 30 കി.മീ; ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ കാണാം.`), 'p', 'note')}
 <p class="note">${L('The order is by the latitude of the point where the map places each label. The list holds the passes this project has researched, not every pass in the range.', 'ഭൂപടത്തിൽ ഓരോ പേരും അടയാളപ്പെടുത്തിയ സ്ഥാനത്തിന്റെ അക്ഷാംശമനുസരിച്ചാണ് ക്രമം. ഈ പദ്ധതി പഠിച്ച ചുരങ്ങൾ മാത്രമാണ് പട്ടികയിൽ; മലനിരയിലെ എല്ലാ ചുരങ്ങളുമല്ല.')}</p>
 </div>
 </div>
@@ -280,14 +287,14 @@ ${pg.fx(['Palghat Gap'], L(`Road, rail and the monsoon winds all pass through it
 ${pg.fx(['Palghat Gap'], L(`The Bharathappuzha, Kerala's second-longest river, flows west through the gap.`, `കേരളത്തിലെ രണ്ടാമത്തെ നീളം കൂടിയ നദിയായ ഭാരതപ്പുഴ ഈ വിടവിലൂടെ പടിഞ്ഞാറോട്ടൊഴുകുന്നു.`), 'li')}
 ${pg.fx(['Palghat Gap'], L(`It follows a Precambrian shear zone, a very old line of weakness in the rocks.`, `പ്രീകാംബ്രിയൻ കാലത്തെ ഒരു ഷിയർ സോണിലൂടെയാണ് ഈ വിടവ്; ശിലകളിലെ വളരെ പഴക്കമുള്ള ദുർബലരേഖയാണ് അത്.`), 'li')}
 </ul>
-<h2>${L('Ghat roads of Kerala, north to south', 'കേരളത്തിലെ ചുരം റോഡുകൾ, വടക്കുനിന്ന് തെക്കോട്ട്')}</h2>
-${pg.fx(['Shencottah Gap', 'Aryankavu Pass'], L(`A ghat road (churam in Malayalam) is a road that climbs the Ghats. The data holds ${calc(C.length)} of them in and around Kerala. One of them, the Aryankavu Pass, is the road through the Shencottah Gap.`,
-  `പശ്ചിമഘട്ടം കയറുന്ന റോഡാണ് ചുരം റോഡ്. കേരളത്തിലും അതിർത്തിയിലുമായി ${calc(C.length)} ചുരം റോഡുകൾ വിവരശേഖരത്തിലുണ്ട്. അവയിലൊന്നായ ആര്യങ്കാവ് ചുരം, ചെങ്കോട്ട ചുരം എന്ന വിടവിലൂടെയുള്ള റോഡാണ്.`))}
+<h2>${L('Ghat roads of Kerala and its borders, north to south', 'കേരളത്തിലെയും അതിർത്തിയിലെയും ചുരം റോഡുകൾ, വടക്കുനിന്ന് തെക്കോട്ട്')}</h2>
+${pg.fx(['Shencottah Gap', 'Aryankavu Pass'], L(`A ghat road (churam in Malayalam) is a road that climbs the Ghats. This page lists ${calc(C.length)} of them in and around Kerala. One of them, the Aryankavu Pass, is the road through the Shencottah Gap.`,
+  `പശ്ചിമഘട്ടം കയറുന്ന റോഡാണ് ചുരം റോഡ്. കേരളത്തിലും അതിർത്തിയിലുമായി ${calc(C.length)} ചുരം റോഡുകൾ ഈ പേജിലുണ്ട്. അവയിലൊന്നായ ആര്യങ്കാവ് ചുരം, ചെങ്കോട്ട ചുരം എന്ന വിടവിലൂടെയുള്ള റോഡാണ്.`))}
 ${fig(smap({ box: BOX_KERALA, title: L('Map of the ghat roads of Kerala, numbered from north to south', 'കേരളത്തിലെ ചുരം റോഡുകളുടെ ഭൂപടം; വടക്കുനിന്ന് തെക്കോട്ട് ക്രമനമ്പർ'), roads: C.map(c => c.n), pts: roadsNS.map((c, i) => { const q = c.line[c.line.length - 1]; return { lat: q[1], lon: q[0], label: i + 1 }; }) }), L('Each dot is the top of a road; the line is the climb. Road lines: OpenStreetMap contributors.', 'ഓരോ ബിന്ദുവും ഒരു ചുരത്തിന്റെ മുകളറ്റം; വര കയറ്റത്തിന്റെ പാത. റോഡ് രേഖകൾ: <span lang="en">OpenStreetMap</span> സംഭാവകർ.')).replace('class="loc"', 'class="loc solo"')}
-${pg.table(L(['No.', 'Ghat road', 'Districts, foot to top', 'Connects', 'Length', 'Total climb', 'Height of the top', 'Hairpins', 'Road number'], ['ക്രമ നം.', 'ചുരം റോഡ്', 'ജില്ലകൾ (അടിവാരം → മുകൾ)', 'ബന്ധിപ്പിക്കുന്നത്', 'നീളം', 'ആകെ കയറ്റം', 'മുകളിലെ ഉയരം', 'ഹെയർപിൻ വളവുകൾ', 'റോഡ് നമ്പർ']), road, 'wide')}
-<p class="note">${L(`Length is the driving distance of the route drawn on the map. Total climb is worked out from satellite height samples, so it shows the size of a climb, not a surveyed figure. A published height for the top is in the data for ${calc(withTop)} roads and a sourced hairpin count for ${calc(withHp)}; the other cells have a dash because sources disagree or give none. ${calc(cross)} of the roads cross into Tamil Nadu or Karnataka.`,
-  `നീളം: ഭൂപടത്തിൽ വരച്ച പാതയിലൂടെയുള്ള റോഡ് ദൂരം. ആകെ കയറ്റം ഉപഗ്രഹ ഉയരക്കണക്കിൽനിന്ന് കൂട്ടിയെടുത്തതാണ്; കയറ്റത്തിന്റെ വലുപ്പം മനസ്സിലാക്കാനുള്ളതാണ്, സർവേ കണക്കല്ല. മുകളറ്റത്തിന്റെ പ്രസിദ്ധീകരിച്ച ഉയരം ${calc(withTop)} റോഡുകൾക്കും, ഉറവിടമുള്ള ഹെയർപിൻ വളവുകളുടെ എണ്ണം ${calc(withHp)} റോഡുകൾക്കും വിവരശേഖരത്തിലുണ്ട്; ഉറവിടങ്ങൾ യോജിക്കാത്തതോ കണക്ക് ഇല്ലാത്തതോ ആയ കളങ്ങളിൽ വര (–) ഇട്ടിരിക്കുന്നു. ${calc(cross)} റോഡുകൾ തമിഴ്നാട്ടിലേക്കോ കർണാടകയിലേക്കോ കടക്കുന്നു.`)}</p>
-<h2>${L('For comparison: Himalayan passes in the same data', 'താരതമ്യത്തിന്: ഇതേ വിവരശേഖരത്തിലെ ഹിമാലയൻ ചുരങ്ങൾ')}</h2>
+${pg.table(L(['No.', 'Ghat road', 'State', 'Districts, foot to top', 'Connects', 'Length', 'Total climb', 'Height at the top end (SRTM)', 'Hairpins', 'Road number'], ['ക്രമ നം.', 'ചുരം റോഡ്', 'സംസ്ഥാനം', 'ജില്ലകൾ (അടിവാരം → മുകൾ)', 'ബന്ധിപ്പിക്കുന്നത്', 'നീളം', 'ആകെ കയറ്റം', 'രേഖ അവസാനിക്കുന്നിടത്തെ ഉയരം (ഉപഗ്രഹക്കണക്ക്)', 'ഹെയർപിൻ വളവുകൾ', 'റോഡ് നമ്പർ']), road, 'wide')}
+<p class="note">${L(`Length is the driving distance of the route drawn on the map. Total climb and the height at the top end are worked out from satellite height samples (SRTM) and rounded to the nearest ten metres, so they show the size of a climb and are not surveyed figures. Total climb adds up every rise on the way, so on a road that also goes down it can be more than the height of the top end. The height at the top end is where the drawn line stops. It is not the published height of the town or hill station at the top; each road's own page gives that separately where a source has one. A sourced hairpin count exists for ${calc(withHp)} roads; the other cells have a dash because sources disagree or give none. ${calc(cross)} of the roads lie partly or wholly in Tamil Nadu or Karnataka, and ${calc(border)} more end at the Kerala border.`,
+  `നീളം: ഭൂപടത്തിൽ വരച്ച പാതയിലൂടെയുള്ള റോഡ് ദൂരം. ആകെ കയറ്റവും രേഖ അവസാനിക്കുന്നിടത്തെ ഉയരവും ഉപഗ്രഹ ഉയരക്കണക്കിൽനിന്ന് (<span lang="en">SRTM</span>) കണക്കാക്കി അടുത്ത പത്തു മീറ്ററിലേക്ക് ക്രമപ്പെടുത്തിയതാണ്; കയറ്റത്തിന്റെ വലുപ്പം മനസ്സിലാക്കാനുള്ളതാണ്, സർവേ കണക്കല്ല. വഴിയിലെ ഓരോ കയറ്റവും കൂട്ടുന്നതിനാൽ, ഇടയ്ക്ക് ഇറങ്ങുന്ന റോഡിൽ ആകെ കയറ്റം മുകളറ്റത്തിന്റെ ഉയരത്തെക്കാൾ കൂടുതലാകാം. വരച്ച രേഖ അവസാനിക്കുന്നിടത്തെ ഉയരമാണ് നൽകിയിരിക്കുന്നത്; മുകളിലെ പട്ടണത്തിന്റെയോ സുഖവാസകേന്ദ്രത്തിന്റെയോ പ്രസിദ്ധീകരിച്ച ഉയരമല്ല ഇത്. അത് ഉറവിടമുള്ളിടത്ത് ഓരോ ചുരത്തിന്റെയും പേജിൽ വേറെ കൊടുത്തിട്ടുണ്ട്. ഉറവിടമുള്ള ഹെയർപിൻ വളവുകളുടെ എണ്ണം ${calc(withHp)} റോഡുകൾക്കുണ്ട്; ഉറവിടങ്ങൾ യോജിക്കാത്തതോ കണക്ക് ഇല്ലാത്തതോ ആയ കളങ്ങളിൽ വര (–) ഇട്ടിരിക്കുന്നു. ${calc(cross)} റോഡുകൾ ഭാഗികമായോ പൂർണമായോ തമിഴ്നാട്ടിലോ കർണാടകയിലോ ആണ്; മറ്റു ${calc(border)} എണ്ണം കേരള അതിർത്തിയിൽ അവസാനിക്കുന്നു.`)}</p>
+<h2>${L('For comparison: Himalayan passes', 'താരതമ്യത്തിന്: ഹിമാലയൻ ചുരങ്ങൾ')}</h2>
 <p>${L('These are not in the Western Ghats. They are here because exam questions often mix them in.', 'ഇവ പശ്ചിമഘട്ടത്തിലല്ല. പരീക്ഷാചോദ്യങ്ങളിൽ ഇവ ഇടകലർന്നു വരാറുള്ളതുകൊണ്ടാണ് ഇവിടെ ചേർത്തത്.')}</p>
 ${pg.table(L(['Pass', 'State or territory', 'Height', 'Known for'], ['ചുരം', 'സംസ്ഥാനം / കേന്ദ്രഭരണപ്രദേശം', 'ഉയരം', 'പ്രശസ്തി']), himal)}
 `;
@@ -307,26 +314,26 @@ ${pg.table(L(['Pass', 'State or territory', 'Height', 'Known for'], ['ചുര�
     const egRows = eg.map(p => ({ rec: [p.n], cells: [{ h: nameCell(p.n), c: 'nm' }, { h: heightCell(p), c: 'hc' }, esc(sts(p.s)), V(p.note)] }));
     const second = peaksWG[1], third = peaksWG[2];
     pg.body = `
-${pg.fx([top.n, second.n, third.n], L(`<b>${esc(top.n)}</b> in ${esc(top.s)}, ${esc(top.h)}, is the highest peak of the Western Ghats and the highest in India south of the Himalaya. <b>${esc(second.n)}</b>, ${esc(second.h)}, is the second-highest summit of the Western Ghats, and <b>${esc(third.n)}</b>, ${esc(third.h)}, is the highest point of the Nilgiris.`,
-  `<b>${esc(nm(top.n))}</b> (${esc(sts(top.s))}, ${esc(tx(top.h))}) ആണ് പശ്ചിമഘട്ടത്തിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി; ഹിമാലയത്തിനു തെക്ക് ഇന്ത്യയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടിയും ഇതുതന്നെ. <b>${esc(nm(second.n))}</b> (${esc(tx(second.h))}) പശ്ചിമഘട്ടത്തിലെ രണ്ടാമത്തെ ഉയർന്ന കൊടുമുടിയാണ്. <b>${esc(nm(third.n))}</b> (${esc(tx(third.h))}) നീലഗിരിയിലെ ഏറ്റവും ഉയർന്ന സ്ഥാനമാണ്.`), 'p', 'lead')}
+${pg.fx([top.n, second.n, third.n], L(`<b>${esc(top.n)}</b> in ${esc(top.s)}, ${esc(top.h)}, is the highest peak of the Western Ghats and the highest in India south of the Himalaya. <b>${esc(second.n)}</b>, ${esc(second.h)}, is often called the second-highest summit of the Western Ghats, though sources differ on that rank, and <b>${esc(third.n)}</b>, ${esc(third.h)}, is the highest point of the Nilgiris.`,
+  `<b>${esc(nm(top.n))}</b> (${esc(sts(top.s))}, ${esc(tx(top.h))}) ആണ് പശ്ചിമഘട്ടത്തിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി; ഹിമാലയത്തിനു തെക്ക് ഇന്ത്യയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടിയും ഇതുതന്നെ. <b>${esc(nm(second.n))}</b> (${esc(tx(second.h))}) പശ്ചിമഘട്ടത്തിലെ രണ്ടാമത്തെ ഉയർന്ന കൊടുമുടിയെന്ന് പലപ്പോഴും പറയപ്പെടുന്നു; ആ സ്ഥാനത്തെക്കുറിച്ച് ഉറവിടങ്ങളിൽ വ്യത്യാസമുണ്ട്. <b>${esc(nm(third.n))}</b> (${esc(tx(third.h))}) നീലഗിരിയിലെ ഏറ്റവും ഉയർന്ന സ്ഥാനമാണ്.`), 'p', 'lead')}
 <div class="split">
 ${fig(smap({ box: BOX_WG, title: L('Map of the highest peaks of the Western Ghats, numbered by rank', 'പശ്ചിമഘട്ടത്തിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടികളുടെ ഭൂപടം; സംഖ്യ റാങ്കാണ്'), pts: peaksWG.map((p, i) => pt(p.n, i + 1, 'peak')), names: STATE_LABELS() }), L('Numbers are the ranks in the table.', 'സംഖ്യകൾ പട്ടികയിലെ റാങ്കുകളാണ്.'))}
 <div>
 <h2>${L('Ranked table', 'ഉയരത്തിന്റെ ക്രമത്തിൽ')}</h2>
 ${pg.table(L(['Rank', 'Peak', 'Height', 'State', 'Where', 'Standing'], ['റാങ്ക്', 'കൊടുമുടി', 'ഉയരം', 'സംസ്ഥാനം', 'എവിടെ', 'പ്രത്യേകത']), rows)}
-<p class="note">${L(`The rank is among the ${calc(peaksWG.length)} Western Ghats peaks in this project's data. It is not a list of every summit: other high tops of the Nilgiris, Anaimalai and Palani hills are not in the data, so a rank below the first few may differ from a full survey.`,
-  `ഈ പദ്ധതിയുടെ വിവരശേഖരത്തിലുള്ള ${calc(peaksWG.length)} പശ്ചിമഘട്ട കൊടുമുടികൾക്കിടയിലെ സ്ഥാനമാണ് റാങ്ക്. ഇത് എല്ലാ കൊടുമുടികളുടെയും പട്ടികയല്ല: നീലഗിരി, ആനമല, പഴനി മലകളിലെ മറ്റു ചില ഉയർന്ന കൊടുമുടികൾ വിവരശേഖരത്തിലില്ല. അതിനാൽ ആദ്യത്തെ ഏതാനും സ്ഥാനങ്ങൾക്കു താഴെയുള്ള റാങ്ക് സമ്പൂർണമായ ഒരു സർവേയിൽനിന്ന് വ്യത്യസ്തമാകാം.`)}</p>
-<p class="note">${L('Where a height is marked “sources differ”, the data records that published figures disagree, and the cell shows both.', 'ഉയരത്തിനൊപ്പം «ഉറവിടങ്ങളിൽ വ്യത്യാസം» എന്നു കണ്ടാൽ, പ്രസിദ്ധീകരിച്ച കണക്കുകൾ തമ്മിൽ യോജിക്കുന്നില്ലെന്ന് വിവരശേഖരത്തിൽ രേഖപ്പെടുത്തിയിട്ടുണ്ട്; രണ്ടു കണക്കും കളത്തിൽ കാണാം.')}</p>
+<p class="note">${L(`The rank is the order of the ${calc(peaksWG.length)} peaks listed here, not an official rank. Other high tops of the Nilgiris, Anaimalai and Palani hills are missing from the list, and sources disagree even on which peak is second, so do not quote a rank below the first as a fact.`,
+  `ഇവിടെ ഉൾപ്പെടുത്തിയ ${calc(peaksWG.length)} കൊടുമുടികൾക്കിടയിലെ ക്രമമാണ് റാങ്ക്; ഔദ്യോഗിക റാങ്കല്ല. നീലഗിരി, ആനമല, പഴനി മലകളിലെ മറ്റു ചില ഉയർന്ന കൊടുമുടികൾ ഈ പട്ടികയിലില്ല; രണ്ടാമത്തെ കൊടുമുടി ഏതെന്നതിൽപ്പോലും ഉറവിടങ്ങൾ യോജിക്കുന്നില്ല. അതിനാൽ ഒന്നാം സ്ഥാനത്തിനു താഴെയുള്ള റാങ്ക് ഒരു വസ്തുതയായി ഉദ്ധരിക്കരുത്.`)}</p>
+<p class="note">${L('Where a height is marked “sources differ”, published figures disagree, and the cell shows more than one.', 'ഉയരത്തിനൊപ്പം “ഉറവിടങ്ങളിൽ വ്യത്യാസം” എന്നു കണ്ടാൽ, പ്രസിദ്ധീകരിച്ച കണക്കുകൾ തമ്മിൽ യോജിക്കുന്നില്ല; ഒന്നിലധികം കണക്കുകൾ കളത്തിൽ കാണാം.')}</p>
 </div>
 </div>
 <h2>${L('Highest peak in each state', 'ഓരോ സംസ്ഥാനത്തെയും ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി')}</h2>
-<p>${L('For each Western Ghats state, this is the highest peak in the data that lies in that state, with what the data says about it.', 'പശ്ചിമഘട്ടം കടന്നുപോകുന്ന ഓരോ സംസ്ഥാനത്തും, വിവരശേഖരത്തിലുള്ള ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടിയും അതിനെക്കുറിച്ച് വിവരശേഖരത്തിൽ പറയുന്നതും.')}</p>
-${pg.table(L(['State', 'Highest peak in the data', 'Height', 'What the data says'], ['സംസ്ഥാനം', 'വിവരശേഖരത്തിലെ ഏറ്റവും ഉയർന്ന കൊടുമുടി', 'ഉയരം', 'വിവരശേഖരത്തിൽ പറയുന്നത്']), state)}
-${none.length ? pg.fx(['Western Ghats'], L(`The data has no peak in ${esc(none.join(' or '))}, so there is no row for ${none.length > 1 ? 'them' : 'it'}.`, `${esc(none.map(sts).join(', '))}: ഇവിടെനിന്ന് ഒരു കൊടുമുടിയും വിവരശേഖരത്തിലില്ല; അതിനാൽ പട്ടികയിൽ വരിയില്ല.`), 'p', 'note') : ''}
+<p>${L('For each Western Ghats state, the highest peak on this page that lies in that state.', 'പശ്ചിമഘട്ടം കടന്നുപോകുന്ന ഓരോ സംസ്ഥാനത്തും, ഈ പേജിലുള്ള ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി.')}</p>
+${pg.table(L(['State', 'Highest peak listed here', 'Height', 'Notes'], ['സംസ്ഥാനം', 'ഇവിടെയുള്ള ഏറ്റവും ഉയർന്ന കൊടുമുടി', 'ഉയരം', 'കുറിപ്പ്']), state)}
+${none.length ? pg.fx(['Western Ghats'], L(`No peak in ${esc(none.join(' or '))} is listed on this page, so there is no row for ${none.length > 1 ? 'them' : 'it'}.`, `${esc(none.map(sts).join(', '))}: ഇവിടെനിന്ന് ഒരു കൊടുമുടിയും ഈ പേജിലില്ല; അതിനാൽ പട്ടികയിൽ വരിയില്ല.`), 'p', 'note') : ''}
 <h2>${L('For comparison: the Eastern Ghats', 'താരതമ്യത്തിന്: പൂർവഘട്ടം')}</h2>
 ${pg.fx(['Arma Konda', 'Mahendragiri'], L(`The Eastern Ghats are much lower. Their highest peak is a disputed point: Arma Konda in Andhra Pradesh is often given, at about 1,680 m (some sources say 1,690 m), while many textbooks still name Mahendragiri in Odisha, 1,501 m.`,
   `പൂർവഘട്ടത്തിന് ഉയരം വളരെ കുറവാണ്. അതിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി ഏതെന്നതിൽ തർക്കമുണ്ട്: ആന്ധ്രാപ്രദേശിലെ അർമ കൊണ്ട (ഏകദേശം 1,680 മീ; ചില ഉറവിടങ്ങളിൽ 1,690 മീ) എന്നാണ് പലപ്പോഴും പറയുന്നത്; എന്നാൽ പല പാഠപുസ്തകങ്ങളിലും ഇപ്പോഴും ഒഡീഷയിലെ മഹേന്ദ്രഗിരി (1,501 മീ) ആണ്.`))}
-${pg.table(L(['Peak', 'Height', 'State', 'What the data says'], ['കൊടുമുടി', 'ഉയരം', 'സംസ്ഥാനം', 'വിവരശേഖരത്തിൽ പറയുന്നത്']), egRows)}
+${pg.table(L(['Peak', 'Height', 'State', 'Notes'], ['കൊടുമുടി', 'ഉയരം', 'സംസ്ഥാനം', 'കുറിപ്പ്']), egRows)}
 `;
     pg.ranked = peaksWG; pages.push(pg); }
 
@@ -346,17 +353,22 @@ ${pg.table(L(['Peak', 'Height', 'State', 'What the data says'], ['കൊടു�
       ['Sharavati', 'Jog Falls', 'rivers', 'West', ['Jog Falls'], 'ശരാവതി', W],
       ['Periyar', 'Idukki Dam', 'rivers', 'West', ['Idukki Dam', 'Western Ghats'], 'പെരിയാർ', W],
       ['Bharathappuzha', 'Palghat Gap', 'rivers', 'West', ['Palghat Gap'], 'ഭാരതപ്പുഴ', W],
-      ['Chalakudy', 'Athirappilly Falls', 'rivers', '', ['Athirappilly Falls'], 'ചാലക്കുടിപ്പുഴ', ''],
+      ['Chalakudy', 'Athirappilly Falls', 'rivers', '', ['Athirappilly Falls'], 'ചാലക്കുടിപ്പുഴ', '', ['Chalakudy River']],
       ['Ulhas, Savitri, Vashishti, Terekhol', 'Konkan', 'rivers', 'West', ['Konkan'], 'ഉൽഹാസ്, സാവിത്രി, വാശിഷ്ഠി, തെരേഖോൽ', W],
       ['Karamana, Neyyar and Thamirabarani', 'Agasthyamalai', 'rivers', 'Karamana and Neyyar west; Thamirabarani east', ['Agasthyamalai'], 'കരമന, നെയ്യാർ, താമ്രപർണി', 'കരമനയും നെയ്യാറും പടിഞ്ഞാറോട്ട്; താമ്രപർണി കിഴക്കോട്ട്'],
       ['Koyna, Venna, Gayatri', 'Mahabaleshwar', 'rivers', 'East, as tributaries of the Krishna', ['Mahabaleshwar'], 'കൊയ്ന, വെണ്ണ, ഗായത്രി', 'കിഴക്കോട്ട്, കൃഷ്ണയുടെ പോഷകനദികളായി'],
       ['Tungabhadra', 'Tungabhadra Dam', 'rivers', 'East, as a tributary of the Krishna', ['Tungabhadra Dam'], 'തുംഗഭദ്ര', 'കിഴക്കോട്ട്, കൃഷ്ണയുടെ പോഷകനദിയായി'],
-      ['Tunga, Bhadra, Netravathi', 'Kudremukh', 'rivers', '', ['Kudremukh'], 'തുംഗ, ഭദ്ര, നേത്രാവതി', ''],
-      ['Kumaradhara', 'Kumara Parvatha', 'rivers', '', ['Kumara Parvatha'], 'കുമാരധാര', ''],
+      ['Tunga, Bhadra, Netravathi', 'Kudremukh', 'rivers', '', ['Kudremukh'], 'തുംഗ, ഭദ്ര, നേത്രാവതി', '', ['Tunga River', 'Bhadra River', 'Netravati River']],
+      ['Kumaradhara', 'Kumara Parvatha', 'rivers', '', ['Kumara Parvatha'], 'കുമാരധാര', '', ['Kumaradhara River']],
       ['Moyar and Bhavani', 'Nilgiris', 'rivers', 'East, feeding the Kaveri', ['Nilgiris'], 'മോയാർ, ഭവാനി', 'കിഴക്കോട്ട്, കാവേരിയിൽ ചേരുന്നു'],
-      ['Muthirapuzha, Nallathanni, Kundala', 'Munnar', 'rivers', '', ['Munnar'], 'മുതിരപ്പുഴ, നല്ലതണ്ണി, കുണ്ടള', ''],
-      ['Periyar, Mullayar, Pamba', 'Cardamom Hills', 'rivers', '', ['Cardamom Hills'], 'പെരിയാർ, മുല്ലയാർ, പമ്പ', ''] ];
-    const more = MORE.map(([r, name, k, dir, recs, rml, dml]) => ({ rec: recs, cells: [{ h: esc(L(r, rml)), c: 'nm' }, V(F[name][k]), dir ? esc(L(dir, dml)) : `<span class="na">${L('not stated in the data', 'വിവരശേഖരത്തിൽ പറയുന്നില്ല')}</span>`, X(G ? a(name) : `${a(name)} ${m3d(name)}`)] }));
+      ['Muthirapuzha, Nallathanni, Kundala', 'Munnar', 'rivers', '', ['Munnar'], 'മുതിരപ്പുഴ, നല്ലതണ്ണി, കുണ്ടള', '', ['Muthirapuzha River']],
+      ['Periyar, Mullayar, Pamba', 'Cardamom Hills', 'rivers', '', ['Cardamom Hills'], 'പെരിയാർ, മുല്ലയാർ, പമ്പ', '', ['Periyar River', 'Pamba River']] ];
+    // A row whose own record states no direction takes it from data/river_flow.js (each river there has its source); a row with neither is left out.
+    const flowOf = (keys, all) => { const rs = keys.map(k => RF.get(k) || (() => { throw new Error('No river_flow record ' + k); })()), same = rs.every(r => r.flow.en === rs[0].flow.en);
+      return keys.length === all && same ? esc(L(rs[0].flow.en, rs[0].flow.ml)) : rs.map(r => `${esc(L(r.n, r.ml))}: ${esc(L(r.flow.en.toLowerCase(), r.flow.ml))}`).join('; '); };
+    const more = MORE.filter(m => m[3] || m[7]).map(([r, name, k, dir, recs, rml, dml, keys]) => ({ rec: dir ? recs : [...recs, ...keys], cells: [{ h: esc(L(r, rml)), c: 'nm' }, V(F[name][k]), dir ? esc(L(dir, dml)) : flowOf(keys, r.split(/, | and /).length), X(G ? a(name) : `${a(name)} ${m3d(name)}`)] }));
+    // West-flowing rivers with no place record of their own, longest first: length and end from data/river_flow.js
+    const westMore = [...RF.values()].filter(r => r.dir === 'west').sort((x, y) => (y.km || 0) - (x.km || 0)).map(r => ({ rec: [r.n], cells: [{ h: `${esc(L(r.n, r.ml))}${G ? ` <span class="nat" lang="en">${esc(r.n)}</span>` : ` <span class="nat" lang="ml">${esc(r.ml)}</span>`}`, c: 'nm' }, r.km ? `${L('about', 'ഏകദേശം')} ${r.km}${KM_}` : '', esc(L(r.end.en, r.end.ml))] }));
     const mapPts = [...riversWG, ...notWG].map(p => ptn(p.n));
     const RH = L(['River', 'Length', 'Source', 'Mouth', 'States'], ['നദി', 'നീളം', 'ഉത്ഭവം', 'പതനസ്ഥാനം', 'സംസ്ഥാനങ്ങൾ']);
     pg.body = `
@@ -370,13 +382,15 @@ ${fig(smap({ box: BOX_PEN, title: L('Map of the main rivers that rise in the Wes
 <h2>${L('East-flowing rivers that rise in the Western Ghats', 'പശ്ചിമഘട്ടത്തിൽ ഉത്ഭവിച്ച് കിഴക്കോട്ടൊഴുകുന്ന നദികൾ')}</h2>
 ${pg.table(RH, east.map(row))}
 <h2>${L('West-flowing rivers from the Western Ghats', 'പശ്ചിമഘട്ടത്തിൽനിന്ന് പടിഞ്ഞാറോട്ടൊഴുകുന്ന നദികൾ')}</h2>
-<p>${L('The data has a full record for one of them.', 'ഇവയിൽ ഒന്നിനു മാത്രമാണ് വിവരശേഖരത്തിൽ പൂർണമായ രേഖയുള്ളത്.')}</p>
 ${pg.table(RH, west.map(row))}
 </div>
 </div>
-<h2>${L('More rivers the data traces to the Ghats', 'പശ്ചിമഘട്ടത്തിൽനിന്നുള്ളതായി വിവരശേഖരത്തിൽ പറയുന്ന മറ്റു നദികൾ')}</h2>
-<p>${L('These rivers have no record of their own. Each row shows what another record says, in the data\'s own words, and a direction only where a record states one.', 'ഈ നദികൾക്ക് വിവരശേഖരത്തിൽ സ്വന്തമായ രേഖയില്ല. മറ്റൊരു രേഖയിൽ പറയുന്നത് അതേപടി ഓരോ വരിയിലും കൊടുത്തിരിക്കുന്നു; ഒഴുക്കിന്റെ ദിശ, രേഖയിൽ പറയുന്നിടത്തു മാത്രം.')}</p>
-${pg.table(L(['River or rivers', 'What the data says', 'Direction', 'Record'], ['നദി / നദികൾ', 'വിവരശേഖരത്തിൽ പറയുന്നത്', 'ദിശ', 'രേഖ']), more)}
+<h2>${L('More west-flowing rivers, longest first', 'പടിഞ്ഞാറോട്ടൊഴുകുന്ന മറ്റു നദികൾ, നീളത്തിന്റെ ക്രമത്തിൽ')}</h2>
+<p>${L('All of these rise in the Western Ghats and flow west. Lengths are the figures of the linked source and vary a little between sources.', 'ഇവയെല്ലാം പശ്ചിമഘട്ടത്തിൽ ഉത്ഭവിച്ച് പടിഞ്ഞാറോട്ടൊഴുകുന്നു. നീളം ലിങ്ക് ചെയ്ത ഉറവിടത്തിലേതാണ്; ഉറവിടങ്ങൾക്കനുസരിച്ച് അല്പം വ്യത്യാസപ്പെടാം.')}</p>
+${pg.table(L(['River', 'Length', 'Where it ends'], ['നദി', 'നീളം', 'അവസാനിക്കുന്നത്']), westMore)}
+<h2>${L('Rivers by the place they rise at or pass', 'ഉത്ഭവിക്കുന്നതോ കടന്നുപോകുന്നതോ ആയ സ്ഥലമനുസരിച്ച് നദികൾ')}</h2>
+<p>${L('Each row gives the rivers linked with one peak, hill station, dam or waterfall, and which way they flow.', 'ഒരു കൊടുമുടിയുമായോ സുഖവാസകേന്ദ്രവുമായോ അണക്കെട്ടുമായോ വെള്ളച്ചാട്ടവുമായോ ബന്ധപ്പെട്ട നദികളും അവ ഒഴുകുന്ന ദിശയുമാണ് ഓരോ വരിയിലും.')}</p>
+${pg.table(L(['River or rivers', 'Notes', 'Direction', 'Place'], ['നദി / നദികൾ', 'കുറിപ്പ്', 'ദിശ', 'സ്ഥലം']), more)}
 ${pg.fx(['Malabar Coast'], L(`Kerala alone has 44 rivers, mostly short and west-flowing.`, `കേരളത്തിൽ മാത്രം 44 നദികളുണ്ട്; മിക്കവയും നീളം കുറഞ്ഞവയും പടിഞ്ഞാറോട്ടൊഴുകുന്നവയുമാണ്.`), 'p', 'note')}
 <h2>${L('West-flowing, but not from the Western Ghats', 'പടിഞ്ഞാറോട്ടൊഴുകുന്നവ, പക്ഷേ പശ്ചിമഘട്ടത്തിൽനിന്നല്ല')}</h2>
 ${pg.table(RH, notWG.map(row))}
@@ -401,22 +415,33 @@ ${pg.fx(['Sahyadri'], L(`In the Sahyadri, the Godavari begins at Trimbakeshwar, 
     // Which states a range or coast belongs to: read from the "states" or "where" field of its own record (the checker confirms the state is named there).
     const RANGES = { Sahyadri: ['Maharashtra'], Nilgiris: ['Tamil Nadu', 'Kerala', 'Karnataka'], 'Cardamom Hills': ['Kerala', 'Tamil Nadu'] };
     const COASTS = { Konkan: ['Maharashtra', 'Goa', 'Karnataka'], 'Malabar Coast': ['Kerala'] };
-    const FALLS = P.filter(p => p.t === 'falls' && /Arabian Sea|Anaimalai/.test(txt(p.n)));   // falls on rivers the data sends west or traces to the Anaimalai
+    const FALLS = [...P.filter(p => p.t === 'falls' && /Arabian Sea|Anaimalai/.test(txt(p.n))),   // falls on rivers the data sends west or traces to the Anaimalai
+      ...P.filter(p => p.t === 'spot' && p.cat === 'waterfall' && inWGState(p) && /^drop/.test(p.h || '')).sort((x, y) => num(y.h) - num(x.h))];   // and the falls the waterfalls page lists (same rule), so the two pages agree
+    // Said in words, each from the record named: the Nilgiris record gives Kerala and Karnataka only its edges; the Konkan record stops at Karwar in north Karnataka
+    // and the Malabar Coast record names the Kanara coast; the Palghat Gap record puts the Anaimalai Hills to its south.
+    if (!/edges in Kerala and Karnataka/.test(txt('Nilgiris')) || !/north Karnataka/.test(txt('Konkan')) || !/Kanara coast/.test(txt('Malabar Coast')) || !/Anaimalai Hills/.test(txt('Palghat Gap'))) throw new Error('states page: a record no longer says what the page says in words');
+    const rangeA = (r, st) => a(r) + (r === 'Nilgiris' && st !== 'Tamil Nadu' ? ` (${L('its edge only', 'അരികു മാത്രം')})` : '');
+    const coastA = (r, st) => a(r) + (r === 'Konkan' && st === 'Karnataka' ? ` (${L('the north, as far as Karwar; the coast south of it is usually called the Kanara coast', 'വടക്കൻ ഭാഗം, കാർവാർ വരെ; അതിനു തെക്കുള്ള തീരത്തെ സാധാരണ കാനറ തീരം എന്നു വിളിക്കുന്നു')})` : '');
     const hillH = p => p.t === 'spot' ? tx(p.h) : cl(F[p.n].elev);
     const blocks = WG_STATES.map(st => {
       const rows = [], add = (label, names, html) => { if (names.length) rows.push({ rec: names, cells: [X(label, 'nm'), html] }); };
       const rg = Object.keys(RANGES).filter(r => RANGES[r].includes(st)), co = Object.keys(COASTS).filter(r => COASTS[r].includes(st));
       const pk = peaksWG.filter(p => inState(p, st)), ps = passesWG.filter(p => inState(p, st)), hs = hillsWG.filter(p => inState(p, st)).sort((x, y) => (hgt(y) || 0) - (hgt(x) || 0));
       const rv = riversWG.filter(p => F[p.n].source.includes(st)), fl = FALLS.filter(p => inState(p, st));
-      const rd = st === 'Kerala' ? roadsNS : roadsNS.filter(c => c.dist.some(x => x.includes('(' + st + ')')));
-      add(L('Ranges', 'മലനിരകൾ'), rg, rg.map(r => a(r)).join(', '));
-      add(L('Coast below the Ghats', 'ഘട്ടത്തിനു താഴെയുള്ള തീരം'), co, co.map(r => a(r)).join(', '));
+      // roads by the state their line lies in (data/churam.js "s"), and Kerala roads that stop at this state's border
+      const rd = roadsNS.filter(c => c.s.split(', ').includes(st)), rdB = roadsNS.filter(c => !c.s.split(', ').includes(st) && c.dist.some(x => x.includes('(' + st + ')')));
+      const anai = inState(byName.get('Palghat Gap'), st);   // the Anaimalai Hills have no record of their own: named from the Palghat Gap record
+      const ends = [...riversWG.filter(p => F[p.n].mouth.includes(st)).map(p => p.n), ...[...RF.values()].filter(r => r.end.en.includes(st)).map(r => r.n)];
+      add(L('Ranges', 'മലനിരകൾ'), [...rg, ...(anai ? ['Palghat Gap'] : [])], [...rg.map(r => rangeA(r, st)), ...(anai ? [L('Anaimalai Hills, south of the Palghat Gap', 'ആനമല മലകൾ (പാലക്കാട് ചുരത്തിനു തെക്ക്)')] : [])].join(', '));
+      add(L('Coast below the Ghats', 'ഘട്ടത്തിനു താഴെയുള്ള തീരം'), [...co, ...(st === 'Karnataka' ? ['Malabar Coast'] : [])], co.map(r => coastA(r, st)).join(', '));
       add(L('Peaks', 'കൊടുമുടികൾ'), pk.map(p => p.n), pk.map(p => `${a(p.n)} (${heightCell(p)})`).join(', '));
       add(L('Passes and gaps', 'ചുരങ്ങളും വിടവുകളും'), ps.map(p => p.n), ps.map(p => a(p.n)).join(', '));
       add(L('Hill stations', 'മലയോര സുഖവാസകേന്ദ്രങ്ങൾ'), hs.map(p => p.n), hs.map(p => `${a(p.n)}${hillH(p) ? ` (${esc(hillH(p))}${dq(p.n)})` : ''}`).join(', '));
       add(L('Rivers that rise here', 'ഇവിടെ ഉത്ഭവിക്കുന്ന നദികൾ'), rv.map(p => p.n), rv.map(p => `${a(p.n)} (${esc(tx(F[p.n].source))})`).join('; '));
       add(L('Waterfalls', 'വെള്ളച്ചാട്ടങ്ങൾ'), fl.map(p => p.n), fl.map(p => a(p.n)).join(', '));
-      add(st === 'Kerala' ? L('Ghat roads', 'ചുരം റോഡുകൾ') : L('Ghat roads that cross into it from Kerala', 'കേരളത്തിൽനിന്ന് ഇവിടേക്കു കടക്കുന്ന ചുരം റോഡുകൾ'), rd.map(c => c.n), rd.map(c => a(c.n)).join(', '));
+      add(L('Rivers that end here', 'ഇവിടെ അവസാനിക്കുന്ന നദികൾ'), ends, ends.map(n => byName.has(n) ? `${a(n)} (${esc(tx(F[n].mouth))})` : `${esc(nm(n))} (${esc(L(RF.get(n).end.en, RF.get(n).end.ml))})`).join('; '));
+      add(st === 'Kerala' ? L('Ghat roads', 'ചുരം റോഡുകൾ') : L('Ghat roads that lie partly or wholly here', 'ഭാഗികമായോ പൂർണമായോ ഇവിടെയുള്ള ചുരം റോഡുകൾ'), rd.map(c => c.n), rd.map(c => a(c.n)).join(', '));
+      add(L('Ghat roads from the next state that end at its border', 'അയൽസംസ്ഥാനത്തുനിന്നു വന്ന് ഇതിന്റെ അതിർത്തിയിൽ അവസാനിക്കുന്ന ചുരം റോഡുകൾ'), rdB.map(c => c.n), rdB.map(c => a(c.n)).join(', '));
       return { st, rows, pk, ps, hs };
     });
     const sum = blocks.filter(b => b.pk.length || b.ps.length || b.hs.length).map(b => ({ rec: [...b.pk.slice(0, 1), ...b.ps, ...b.hs.slice(0, 1)].map(p => p.n), cells: [X(`<a href="#${slug(b.st)}">${esc(sts(b.st))}</a>`, 'nm'),
@@ -424,18 +449,18 @@ ${pg.fx(['Sahyadri'], L(`In the Sahyadri, the Godavari begins at Trimbakeshwar, 
     const pts = [...blocks.flatMap(b => b.pk.slice(0, 1)).map(p => ptn(p.n, 'peak')), ...passesWG.map(p => pt(p.n, null, 'pass'))];
     pg.body = `
 ${pg.fx(['Western Ghats', 'Anamudi', 'Kalsubai', 'Mullayanagiri'], L(`The Western Ghats run through six states: <b>${esc(F['Western Ghats'].states)}</b>. The highest ground is in the south: Anamudi in Kerala, 2,695 m. Karnataka's highest peak is Mullayanagiri and Maharashtra's is Kalsubai, 1,646 m.`,
-  `പശ്ചിമഘട്ടം ആറു സംസ്ഥാനങ്ങളിലൂടെ കടന്നുപോകുന്നു: <b>${esc(tx(F['Western Ghats'].states))}</b>. ഏറ്റവും ഉയർന്ന ഭാഗം തെക്കാണ്: കേരളത്തിലെ ആനമുടി, 2,695 മീ. കർണാടകയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി മുല്ലയനഗിരിയാണ്; മഹാരാഷ്ട്രയിലേത് കൽസുബായ്, 1,646 മീ.`), 'p', 'lead')}
+  `പശ്ചിമഘട്ടം ആറു സംസ്ഥാനങ്ങളിലൂടെ കടന്നുപോകുന്നു: <b>${esc(tx(F['Western Ghats'].states))}</b>. ഏറ്റവും ഉയർന്ന ഭാഗം തെക്കാണ്: കേരളത്തിലെ ആനമുടി, 2,695 മീ. കർണാടകയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി മുല്ലയനഗിരിയാണ്; മഹാരാഷ്ട്രയിലേത് കൽസുബായി, 1,646 മീ.`), 'p', 'lead')}
 <div class="split">
-${fig(smap({ box: [72.2, 7.8, 79.3, 22.3], title: L('Map of the Western Ghats states with the highest peak of each and the passes', 'പശ്ചിമഘട്ട സംസ്ഥാനങ്ങളുടെ ഭൂപടം; ഓരോന്നിലെയും ഏറ്റവും ഉയർന്ന കൊടുമുടിയും ചുരങ്ങളും'), pts, names: STATE_LABELS(), namesize: 5.6 }), L('Triangles: the highest peak in the data for each state. Diamonds: passes and gaps.', 'ത്രികോണങ്ങൾ: ഓരോ സംസ്ഥാനത്തും വിവരശേഖരത്തിലെ ഏറ്റവും ഉയർന്ന കൊടുമുടി. ചരിഞ്ഞ ചതുരങ്ങൾ: ചുരങ്ങളും വിടവുകളും.'))}
+${fig(smap({ box: [72.2, 7.8, 79.3, 22.3], title: L('Map of the Western Ghats states with the highest peak of each and the passes', 'പശ്ചിമഘട്ട സംസ്ഥാനങ്ങളുടെ ഭൂപടം; ഓരോന്നിലെയും ഏറ്റവും ഉയർന്ന കൊടുമുടിയും ചുരങ്ങളും'), pts, names: STATE_LABELS(), namesize: 5.6 }), L('Triangles: the highest peak listed here for each state. Diamonds: passes and gaps.', 'ത്രികോണങ്ങൾ: ഓരോ സംസ്ഥാനത്തും ഇവിടെയുള്ള ഏറ്റവും ഉയർന്ന കൊടുമുടി. ചരിഞ്ഞ ചതുരങ്ങൾ: ചുരങ്ങളും വിടവുകളും.'))}
 <div>
 <h2>${L('Summary', 'സംഗ്രഹം')}</h2>
-${pg.table(L(['State', 'Highest peak in the data', 'Passes and gaps', 'Highest hill station in the data'], ['സംസ്ഥാനം', 'വിവരശേഖരത്തിലെ ഏറ്റവും ഉയർന്ന കൊടുമുടി', 'ചുരങ്ങളും വിടവുകളും', 'വിവരശേഖരത്തിലെ ഏറ്റവും ഉയരത്തിലുള്ള സുഖവാസകേന്ദ്രം']), sum)}
-<p class="note">${L('“In the data” matters: the tables hold the places this project has researched, not a full gazetteer. A place on a state border is listed under both states.', '«വിവരശേഖരത്തിലെ» എന്ന വാക്ക് ശ്രദ്ധിക്കുക: ഈ പദ്ധതി പഠിച്ച സ്ഥലങ്ങൾ മാത്രമാണ് പട്ടികകളിൽ; എല്ലാ സ്ഥലങ്ങളുടെയും സമ്പൂർണ പട്ടികയല്ല. സംസ്ഥാന അതിർത്തിയിലുള്ള സ്ഥലം രണ്ടു സംസ്ഥാനങ്ങളുടെയും കീഴിൽ കാണാം.')}</p>
+${pg.table(L(['State', 'Highest peak listed here', 'Passes and gaps', 'Highest hill station listed here'], ['സംസ്ഥാനം', 'ഇവിടെയുള്ള ഏറ്റവും ഉയർന്ന കൊടുമുടി', 'ചുരങ്ങളും വിടവുകളും', 'ഇവിടെയുള്ള ഏറ്റവും ഉയരത്തിലുള്ള സുഖവാസകേന്ദ്രം']), sum)}
+<p class="note">${L('The tables hold the places these notes cover, not a full gazetteer. A place on a state border is listed under both states.', 'ഈ കുറിപ്പുകളിൽ ഉൾപ്പെടുത്തിയ സ്ഥലങ്ങൾ മാത്രമാണ് പട്ടികകളിൽ; എല്ലാ സ്ഥലങ്ങളുടെയും സമ്പൂർണ പട്ടികയല്ല. സംസ്ഥാന അതിർത്തിയിലുള്ള സ്ഥലം രണ്ടു സംസ്ഥാനങ്ങളുടെയും കീഴിൽ കാണാം.')}</p>
 </div>
 </div>
-${blocks.map(b => `<h2 id="${slug(b.st)}">${esc(sts(b.st))}</h2>\n` + (b.rows.length ? pg.table(L(['What', 'In the data'], ['ഇനം', 'വിവരശേഖരത്തിൽ']), b.rows, 'kv')
-    : pg.fx(['Western Ghats', 'Sahyadri'], L(`The data lists ${esc(b.st)} among the states of the Western Ghats, but it has no named peak, pass, hill station or ghat road there. The Sahyadri record starts the northern Ghats at the Tapi valley.`,
-      `പശ്ചിമഘട്ടം കടന്നുപോകുന്ന സംസ്ഥാനങ്ങളുടെ കൂട്ടത്തിൽ ${esc(sts(b.st))} വിവരശേഖരത്തിലുണ്ട്; എന്നാൽ അവിടെനിന്ന് പേരുള്ള കൊടുമുടിയോ ചുരമോ സുഖവാസകേന്ദ്രമോ ചുരം റോഡോ അതിലില്ല. സഹ്യാദ്രിയുടെ രേഖ പ്രകാരം വടക്കൻ ഘട്ടം തുടങ്ങുന്നത് താപി താഴ്‌വരയിലാണ്.`)))).join('\n')}
+${blocks.map(b => `<h2 id="${slug(b.st)}">${esc(sts(b.st))}</h2>\n` + (b.rows.length ? pg.table(L(['What', 'Names'], ['ഇനം', 'പേരുകൾ']), b.rows, 'kv')
+    : pg.fx(['Western Ghats', 'Sahyadri'], L(`${esc(b.st)} holds only the northern end of the Western Ghats, which begin near the Tapi valley. These notes do not yet cover a peak, pass, hill station or ghat road in the state, so there is no table for it.`,
+      `പശ്ചിമഘട്ടത്തിന്റെ വടക്കേ അറ്റം മാത്രമാണ് ${esc(sts(b.st))} സംസ്ഥാനത്തുള്ളത്; താപി താഴ്‌വരയ്ക്കടുത്താണ് മലനിര തുടങ്ങുന്നത്. ഈ സംസ്ഥാനത്തെ കൊടുമുടിയോ ചുരമോ സുഖവാസകേന്ദ്രമോ ചുരം റോഡോ ഈ കുറിപ്പുകളിൽ ഇതുവരെ ഉൾപ്പെടുത്തിയിട്ടില്ല; അതിനാൽ പട്ടികയില്ല.`)))).join('\n')}
 `;
     pages.push(pg); }
 
@@ -478,7 +503,7 @@ ${pg.fx(['Bay of Bengal'], L(`Most of the Deccan drains to the Bay of Bengal bec
 ${pg.table(PH, OTHER.map(row), 'wide')}
 ${pg.fx(['Malwa Plateau', 'Meghalaya Plateau', 'Deccan Plateau'], L(`The Malwa Plateau lies north of the Narmada and is built of the same Deccan Traps lava as Maharashtra. The Meghalaya Plateau is a detached block of the old peninsular plateau, cut off by the Garo–Rajmahal gap.`,
   `മാൾവ പീഠഭൂമി നർമദയ്ക്കു വടക്കാണ്; മഹാരാഷ്ട്രയിലേതുപോലെ ഡെക്കാൻ ട്രാപ്പ് ലാവകൊണ്ടാണ് ഇതും രൂപപ്പെട്ടത്. മേഘാലയ പീഠഭൂമി പഴയ ഉപദ്വീപീയ പീഠഭൂമിയിൽനിന്ന് വേർപെട്ട ഒരു ഭാഗമാണ്; ഗാരോ–രാജ്മഹൽ വിടവാണ് അതിനെ വേർതിരിക്കുന്നത്.`))}
-<p class="note">${L('Areas marked “sources differ” depend on where a boundary is drawn. ', '«ഉറവിടങ്ങളിൽ വ്യത്യാസം» എന്നു കാണിച്ച വിസ്തീർണങ്ങൾ അതിർത്തി എവിടെ വരയ്ക്കുന്നു എന്നതിനെ ആശ്രയിച്ചിരിക്കുന്നു.')}</p>
+<p class="note">${L('Areas marked “sources differ” depend on where a boundary is drawn. ', '“ഉറവിടങ്ങളിൽ വ്യത്യാസം” എന്നു കാണിച്ച വിസ്തീർണങ്ങൾ അതിർത്തി എവിടെ വരയ്ക്കുന്നു എന്നതിനെ ആശ്രയിച്ചിരിക്കുന്നു.')}</p>
 `;
     pages.push(pg); }
 
@@ -494,18 +519,18 @@ ${pg.fx(['Malwa Plateau', 'Meghalaya Plateau', 'Deccan Plateau'], L(`The Malwa P
     const others = hillsOther.filter(p => hgt(p)).sort((x, y) => hgt(y) - hgt(x));
     const sec = ranked[1];
     pg.body = `
-${pg.fx([top.n, sec.n, 'Munnar', 'Mahabaleshwar'], L(`<b>${esc(top.n)}</b> in the Nilgiris of Tamil Nadu, at ${esc(clause(F[top.n].elev))}, is the highest hill station of the Western Ghats in this data, followed by <b>${esc(sec.n)}</b> at ${esc(clause(F[sec.n].elev))}. Munnar, Kerala's best-known hill station, is at 1,532 m, and Mahabaleshwar in Maharashtra is at 1,353 m.`,
-  `തമിഴ്നാട്ടിലെ നീലഗിരിയിലുള്ള <b>${esc(nm(top.n))}</b> (${esc(cl(F[top.n].elev))}) ആണ് ഈ വിവരശേഖരത്തിൽ പശ്ചിമഘട്ടത്തിലെ ഏറ്റവും ഉയരത്തിലുള്ള സുഖവാസകേന്ദ്രം; തൊട്ടുപിന്നിൽ <b>${esc(nm(sec.n))}</b> (${esc(cl(F[sec.n].elev))}). കേരളത്തിലെ ഏറ്റവും പ്രശസ്തമായ സുഖവാസകേന്ദ്രമായ മൂന്നാർ 1,532 മീ ഉയരത്തിലാണ്; മഹാരാഷ്ട്രയിലെ മഹാബലേശ്വർ 1,353 മീ ഉയരത്തിലും.`), 'p', 'lead')}
+${pg.fx([top.n, sec.n, 'Munnar', 'Mahabaleshwar'], L(`<b>${esc(top.n)}</b> in the Nilgiris of Tamil Nadu, at ${esc(clause(F[top.n].elev))}, is the highest of the Western Ghats hill stations listed here, followed by <b>${esc(sec.n)}</b> at ${esc(clause(F[sec.n].elev))}. Munnar, Kerala's best-known hill station, is at 1,532 m, and Mahabaleshwar in Maharashtra is at 1,353 m.`,
+  `തമിഴ്നാട്ടിലെ നീലഗിരിയിലുള്ള <b>${esc(nm(top.n))}</b> (${esc(cl(F[top.n].elev))}) ആണ് ഇവിടെ ഉൾപ്പെടുത്തിയ പശ്ചിമഘട്ട സുഖവാസകേന്ദ്രങ്ങളിൽ ഏറ്റവും ഉയരത്തിലുള്ളത്; തൊട്ടുപിന്നിൽ <b>${esc(nm(sec.n))}</b> (${esc(cl(F[sec.n].elev))}). കേരളത്തിലെ ഏറ്റവും പ്രശസ്തമായ സുഖവാസകേന്ദ്രമായ മൂന്നാർ 1,532 മീ ഉയരത്തിലാണ്; മഹാരാഷ്ട്രയിലെ മഹാബലേശ്വർ 1,353 മീ ഉയരത്തിലും.`), 'p', 'lead')}
 <div class="split">
 ${fig(smap({ box: BOX_WG, title: L('Map of the hill stations of the Western Ghats, numbered by height', 'പശ്ചിമഘട്ടത്തിലെ സുഖവാസകേന്ദ്രങ്ങളുടെ ഭൂപടം; സംഖ്യ ഉയരത്തിന്റെ ക്രമത്തിൽ'), pts: ranked.map((p, i) => pt(p.n, i + 1)), names: STATE_LABELS() }), L('Numbers are the ranks in the table.', 'സംഖ്യകൾ പട്ടികയിലെ റാങ്കുകളാണ്.'))}
 <div>
 <h2>${L('Ranked by height', 'ഉയരത്തിന്റെ ക്രമത്തിൽ')}</h2>
 ${pg.table(L(['Rank', 'Hill station', 'Height', 'State', 'Where'], ['റാങ്ക്', 'സുഖവാസകേന്ദ്രം', 'ഉയരം', 'സംസ്ഥാനം', 'എവിടെ']), ranked.map(row))}
-<p class="note">${L(`Heights are the published figures for the town or hilltop, as the sources give them. “Sources differ” means the data records a disagreement between sources on a figure for that place. The rank is among the ${calc(ranked.length)} stations in this project's data.`,
-  `പട്ടണത്തിന്റെയോ മലമുകളിന്റെയോ പ്രസിദ്ധീകരിച്ച ഉയരമാണ് നൽകിയിരിക്കുന്നത്, ഉറവിടങ്ങളിൽ ഉള്ളതുപോലെ. «ഉറവിടങ്ങളിൽ വ്യത്യാസം» എന്നാൽ ആ സ്ഥലത്തെക്കുറിച്ചുള്ള ഏതെങ്കിലും കണക്കിൽ ഉറവിടങ്ങൾ യോജിക്കുന്നില്ലെന്ന് വിവരശേഖരത്തിൽ രേഖപ്പെടുത്തിയിട്ടുണ്ട് എന്നർഥം. ഈ പദ്ധതിയുടെ വിവരശേഖരത്തിലുള്ള ${calc(ranked.length)} കേന്ദ്രങ്ങൾക്കിടയിലെ സ്ഥാനമാണ് റാങ്ക്.`)}</p>
+<p class="note">${L(`Heights are the published figures for the town or hilltop, as the sources give them. “Sources differ” means published figures for that place disagree. The rank is the order of the ${calc(ranked.length)} stations listed here, not an official rank.`,
+  `പട്ടണത്തിന്റെയോ മലമുകളിന്റെയോ പ്രസിദ്ധീകരിച്ച ഉയരമാണ് നൽകിയിരിക്കുന്നത്, ഉറവിടങ്ങളിൽ ഉള്ളതുപോലെ. “ഉറവിടങ്ങളിൽ വ്യത്യാസം” എന്നാൽ ആ സ്ഥലത്തെക്കുറിച്ചുള്ള പ്രസിദ്ധീകരിച്ച കണക്കുകൾ തമ്മിൽ യോജിക്കുന്നില്ല എന്നർഥം. ഇവിടെ ഉൾപ്പെടുത്തിയ ${calc(ranked.length)} കേന്ദ്രങ്ങൾക്കിടയിലെ ക്രമമാണ് റാങ്ക്; ഔദ്യോഗിക റാങ്കല്ല.`)}</p>
 </div>
 </div>
-${noH.length ? `<h2>${L('In the data without a height', 'ഉയരം രേഖപ്പെടുത്താത്തവ')}</h2>
+${noH.length ? `<h2>${L('Hill stations with no sourced height', 'ഉറവിടമുള്ള ഉയരക്കണക്കില്ലാത്ത സുഖവാസകേന്ദ്രങ്ങൾ')}</h2>
 <ul class="key">
 ${noH.map(p => pg.fx([p.n], `${nameCell(p.n)}, ${esc(sts(p.s))}: ${esc(tx(F[p.n].where))}`, 'li')).join('\n')}
 </ul>` : ''}
@@ -543,7 +568,7 @@ ${pg.fx(['Jog Falls', 'Linganamakki'], L(`Jog Falls now runs full mainly when th
 ${pg.table(L(['No.', 'Dam', 'Dam wall', 'River', 'Reservoir', 'State'], ['ക്രമ നം.', 'അണക്കെട്ട്', 'അണക്കെട്ടിന്റെ ഉയരം', 'നദി', 'ജലസംഭരണി', 'സംസ്ഥാനം']), dams.map(dRow), 'wide')}
 <p class="note">${L('For a dam the height is the height of the wall, not a height above sea level. A waterfall\'s figure is its drop unless the cell says otherwise.', 'അണക്കെട്ടിന് നൽകിയിരിക്കുന്നത് അണക്കെട്ടിന്റെ ഭിത്തിയുടെ ഉയരമാണ്; സമുദ്രനിരപ്പിൽനിന്നുള്ള ഉയരമല്ല. വെള്ളച്ചാട്ടത്തിന്റെ കണക്ക്, കളത്തിൽ മറ്റൊന്നു പറയുന്നില്ലെങ്കിൽ, വെള്ളം വീഴുന്ന ഉയരമാണ്.')}</p>
 ${spots.length ? `<h2>${L('More waterfalls in the Western Ghats states', 'പശ്ചിമഘട്ട സംസ്ഥാനങ്ങളിലെ മറ്റു വെള്ളച്ചാട്ടങ്ങൾ')}</h2>
-<p>${L('These come from the project\'s tourist-place data. Only falls with a drop figure in the data are listed, tallest first.', 'ഈ പദ്ധതിയുടെ വിനോദസഞ്ചാര കേന്ദ്രങ്ങളുടെ വിവരശേഖരത്തിൽനിന്നുള്ളവയാണ് ഇവ. വീഴ്ചയുടെ ഉയരം വിവരശേഖരത്തിലുള്ളവ മാത്രം; ഉയരം കൂടിയത് ആദ്യം.')}</p>
+<p>${L('Only falls with a sourced drop figure are listed, tallest first.', 'വീഴ്ചയുടെ ഉയരത്തിന് ഉറവിടമുള്ള കണക്കുള്ളവ മാത്രം; ഉയരം കൂടിയത് ആദ്യം.')}</p>
 ${pg.table(L(['Waterfall', 'Drop', 'State', 'Where'], ['വെള്ളച്ചാട്ടം', 'വീഴ്ച', 'സംസ്ഥാനം', 'എവിടെ']), spots.map(sRow))}` : ''}
 `;
     pages.push(pg); }
@@ -560,7 +585,7 @@ ${pg.table(L(['Waterfall', 'Drop', 'State', 'Where'], ['വെള്ളച്ച
     const fv = id => FW.get('fw:' + id).v, n_ = x => fmt(x), pc = x => x + '%';
     // a sentence or list item from report records (and, where a place is linked, that place's record), with the report pages after it
     const fw = (ids, html, tag = 'p', cls = '', places = []) => pg.fx([...ids.map(i => 'fw:' + i), ...places], `${html} <span class="pgs">(${ids.map(i => fwRef(i)).join('; ')})</span>`, tag, cls);
-    const two = ` <span class="dq">${L('the report gives both', 'റിപ്പോർട്ടിൽ രണ്ടും കാണാം')}</span>`;
+    const two = ` <span class="dq">(${L('the report gives both', 'റിപ്പോർട്ടിൽ രണ്ടും കാണാം')})</span>`;
     const redlist = L(`<a href="${FWD.source.redlist}">IUCN Red List</a>`, `<a href="${FWD.source.redlist}" lang="en">IUCN Red List</a>`);
     const lk = name => G || placeHref(name) === mapHref(name) ? a(name) : `${a(name)} ${m3d(name)}`;   // place page and 3D map (in Malayalam the name opens the map)
     const GROUPS = [['fishes', L('Fishes', 'മത്സ്യങ്ങൾ')], ['molluscs', L('Molluscs (snails, mussels)', 'മൊളസ്കുകൾ (ഒച്ചുകൾ, കക്കകൾ)')], ['odonates', L('Odonates (dragonflies, damselflies)', 'തുമ്പികൾ (കല്ലൻതുമ്പികൾ, സൂചിത്തുമ്പികൾ)')], ['plants', L('Aquatic plants', 'ജലസസ്യങ്ങൾ')]];
@@ -655,7 +680,7 @@ ${fw(['people'], L(`Why it matters to people: the report says the Ghats directly
   `ജനങ്ങൾക്ക് ഇതിന്റെ പ്രാധാന്യം: പശ്ചിമഘട്ടം ഏകദേശം ${n_(ppl.direct)} ദശലക്ഷം പേർക്ക് കുടിവെള്ളവും ജലസേചനവും ജലവൈദ്യുതിയും നേരിട്ടു നൽകുന്നുവെന്നും, ഈ നദികൾ ഒഴുകുന്ന വിശാല പ്രദേശം ഏകദേശം ${n_(ppl.wider)} ദശലക്ഷം പേരെ താങ്ങിനിർത്തുന്നുവെന്നും റിപ്പോർട്ട് പറയുന്നു.`), 'li')}
 </ul>
 <h2>${L('How many are threatened, group by group', 'ഭീഷണി നേരിടുന്നവ എത്ര: വിഭാഗം തിരിച്ച്')}</h2>
-<p>${L('The letters are Red List categories, explained at the foot of the page. Threatened means the three categories CR, EN and VU together.', 'അക്ഷരങ്ങൾ റെഡ് ലിസ്റ്റ് വിഭാഗങ്ങളുടെ ചുരുക്കപ്പേരുകളാണ്; വിശദീകരണം പേജിന്റെ ഒടുവിലുണ്ട്. CR, EN, VU എന്നീ മൂന്നു വിഭാഗങ്ങളും ചേർന്നതാണ് «ഭീഷണി നേരിടുന്നവ».')}</p>
+<p>${L('The letters are Red List categories, explained at the foot of the page. Threatened means the three categories CR, EN and VU together.', 'അക്ഷരങ്ങൾ റെഡ് ലിസ്റ്റ് വിഭാഗങ്ങളുടെ ചുരുക്കപ്പേരുകളാണ്; വിശദീകരണം പേജിന്റെ ഒടുവിലുണ്ട്. CR, EN, VU എന്നീ മൂന്നു വിഭാഗങ്ങളും ചേർന്നതാണ് “ഭീഷണി നേരിടുന്നവ”.')}</p>
 ${pg.table(L(['Group', 'Assessed', 'CR', 'EN', 'VU', 'Threatened', 'Share threatened', 'NT', 'LC', 'DD'], ['വിഭാഗം', 'വിലയിരുത്തിയവ', 'CR', 'EN', 'VU', 'ഭീഷണി നേരിടുന്നവ', 'ഭീഷണി നേരിടുന്നവയുടെ ശതമാനം', 'NT', 'LC', 'DD']), statusRows, 'wide')}
 <ul class="key">
 ${fw(['status-all', 'overall'], L(`The share threatened is worked out over the species with enough data, so the Data Deficient ones are left out of the sum. None of the ${n_(sa.total)} was assessed as Extinct or Extinct in the Wild.`,
@@ -675,7 +700,7 @@ ${fw(['rich-all', 'endemic-all', 'threatened-all', 'kba-top'], L(`The report cou
 ${fig(smap({ box: SOUTH_BOX, title: L('Map of the southern Western Ghats with numbered places on the rivers the report names', 'തെക്കൻ പശ്ചിമഘട്ടത്തിന്റെ ഭൂപടം: റിപ്പോർട്ടിൽ പേരുള്ള നദികളിലെ സ്ഥലങ്ങൾ ക്രമനമ്പർ സഹിതം'), rivers: ['Kaveri', 'Tungabhadra', 'Krishna'], pts: wherePlaces.map((p, i) => pt(p.n, i + 1, SHAPE[p.n])), names: [{ t: 'Karnataka', lat: 13.6, lon: 76.6 }, { t: 'Kerala', lat: 9.0, lon: 75.2 }, { t: 'Tamil Nadu', lat: 10.2, lon: 77.75 }].map(q => ({ ...q, t: sts(q.t) })) }),   // layout only: where the state names are printed
   L('Numbers match the second table. Each mark is a place in this map\'s data whose own record names the river; it is not the river\'s source or mouth, and it is not a species record. Of these rivers only the Kaveri is drawn as a line.', 'സംഖ്യകൾ രണ്ടാമത്തെ പട്ടികയിലെ ക്രമനമ്പറുകളാണ്. ഓരോ അടയാളവും ഈ ഭൂപടത്തിന്റെ വിവരശേഖരത്തിലുള്ള ഒരു സ്ഥലമാണ്; ആ സ്ഥലത്തിന്റെ രേഖയിൽ നദിയുടെ പേരുണ്ട്. അത് നദിയുടെ ഉത്ഭവസ്ഥാനമോ പതനസ്ഥാനമോ അല്ല; ജീവജാതിയെ കണ്ട ഇടവുമല്ല. ഈ നദികളിൽ കാവേരി മാത്രമാണ് വരയായി കാണിച്ചിരിക്കുന്നത്.'))}
 <div>
-<p>${L('Yes means the report names the river in the top class of that map.', '«ഉണ്ട്» എന്നാൽ ആ ഭൂപടത്തിലെ ഏറ്റവും ഉയർന്ന ശ്രേണിയിൽ റിപ്പോർട്ട് ആ നദിയുടെ പേരു പറയുന്നു എന്നർഥം.')}</p>
+<p>${L('Yes means the report names the river in the top class of that map.', '“ഉണ്ട്” എന്നാൽ ആ ഭൂപടത്തിലെ ഏറ്റവും ഉയർന്ന ശ്രേണിയിൽ റിപ്പോർട്ട് ആ നദിയുടെ പേരു പറയുന്നു എന്നർഥം.')}</p>
 ${pg.table(L(['River', 'Most species', 'Most endemic species', 'Most threatened species', 'Best fit for a Key Biodiversity Area', 'On this site'], ['നദി', 'ഏറ്റവും കൂടുതൽ ജീവജാതികൾ', 'ഏറ്റവും കൂടുതൽ തദ്ദേശീയ ജീവജാതികൾ', 'ഭീഷണി നേരിടുന്നവ ഏറ്റവും കൂടുതൽ', 'പ്രധാന ജൈവവൈവിധ്യ മേഖലയ്ക്ക് ഏറ്റവും യോജിച്ചവ', 'ഈ സൈറ്റിൽ']), riverRows, 'wide')}
 </div>
 </div>
@@ -704,7 +729,7 @@ ${fw(['protected-areas'], L(`The report counts ${n_(pa.protectedAreas)} protecte
 ${fw(['protected-areas', 'no-freshwater-reserve'], L(`Hill streams lie mostly inside protected areas. The larger rivers of the lowlands are largely unprotected and open to all. No protected area had been set up only for freshwater life.`,
   `മലയരുവികൾ ഏറിയ പങ്കും സംരക്ഷിത പ്രദേശങ്ങൾക്കുള്ളിലാണ്. സമതലങ്ങളിലെ വലിയ നദികൾക്ക് മിക്കയിടത്തും സംരക്ഷണമില്ല; അവ ആർക്കും പ്രവേശിക്കാവുന്നവയാണ്. ശുദ്ധജല ജീവജാലങ്ങൾക്കു മാത്രമായി ഒരു സംരക്ഷിത പ്രദേശവും സ്ഥാപിച്ചിരുന്നില്ല.`), 'li')}
 ${fw(['kba', 'kba-method'], L(`${n_(kb.qualify)} of the ${n_(kb.ofSubBasins)} sub-basins passed the tests for a potential freshwater Key Biodiversity Area. A sub-basin passed if it held a threatened species, or a species with a small range: under ${n_(km.rangeFishesMolluscsKm2)} km² for fishes and molluscs, under ${n_(km.rangeOdonatesKm2)} km² for odonates. The word potential matters. This was a first screening, and the report did not formally designate any area.`,
-  `${n_(kb.ofSubBasins)} ഉപനദീതടങ്ങളിൽ ${n_(kb.qualify)} എണ്ണം സാധ്യതയുള്ള ശുദ്ധജല പ്രധാന ജൈവവൈവിധ്യ മേഖലയുടെ മാനദണ്ഡങ്ങൾ പാലിച്ചു. ഭീഷണി നേരിടുന്ന ഒരു ജീവജാതിയോ, ചെറിയ വ്യാപനപരിധി മാത്രമുള്ള ഒരു ജീവജാതിയോ ഉണ്ടെങ്കിൽ ഉപനദീതടം യോഗ്യത നേടും: മത്സ്യങ്ങൾക്കും മൊളസ്കുകൾക്കും ${n_(km.rangeFishesMolluscsKm2)} ച.കി.മീറ്ററിൽ താഴെ, തുമ്പികൾക്ക് ${n_(km.rangeOdonatesKm2)} ച.കി.മീറ്ററിൽ താഴെ. «സാധ്യതയുള്ള» എന്ന വാക്ക് പ്രധാനമാണ്. ഇത് ആദ്യഘട്ട പരിശോധന മാത്രമായിരുന്നു; ഒരു പ്രദേശത്തെയും റിപ്പോർട്ട് ഔദ്യോഗികമായി പ്രഖ്യാപിച്ചിട്ടില്ല.`), 'li')}
+  `${n_(kb.ofSubBasins)} ഉപനദീതടങ്ങളിൽ ${n_(kb.qualify)} എണ്ണം സാധ്യതയുള്ള ശുദ്ധജല പ്രധാന ജൈവവൈവിധ്യ മേഖലയുടെ മാനദണ്ഡങ്ങൾ പാലിച്ചു. ഭീഷണി നേരിടുന്ന ഒരു ജീവജാതിയോ, ചെറിയ വ്യാപനപരിധി മാത്രമുള്ള ഒരു ജീവജാതിയോ ഉണ്ടെങ്കിൽ ഉപനദീതടം യോഗ്യത നേടും: മത്സ്യങ്ങൾക്കും മൊളസ്കുകൾക്കും ${n_(km.rangeFishesMolluscsKm2)} ച.കി.മീറ്ററിൽ താഴെ, തുമ്പികൾക്ക് ${n_(km.rangeOdonatesKm2)} ച.കി.മീറ്ററിൽ താഴെ. “സാധ്യതയുള്ള” എന്ന വാക്ക് പ്രധാനമാണ്. ഇത് ആദ്യഘട്ട പരിശോധന മാത്രമായിരുന്നു; ഒരു പ്രദേശത്തെയും റിപ്പോർട്ട് ഔദ്യോഗികമായി പ്രഖ്യാപിച്ചിട്ടില്ല.`), 'li')}
 </ul>
 ${pg.table(L(['Group', 'Sub-basins with a threatened species', 'Sub-basins with a small-range species', 'Sub-basins that pass'], ['വിഭാഗം', 'ഭീഷണി നേരിടുന്ന ജീവജാതിയുള്ള ഉപനദീതടങ്ങൾ', 'ചെറിയ വ്യാപനപരിധിയുള്ള ജീവജാതിയുള്ള ഉപനദീതടങ്ങൾ', 'യോഗ്യത നേടുന്ന ഉപനദീതടങ്ങൾ']), kbaRows)}
 ${fw(['kba-top'], L(`The sub-basins with the most qualifying species (${kt.topClassAll}) are the Pamba, Manimala, Periyar, Bharathapuzha and Chaliyar, with the upper Bhavani, the Moyar and the upper Kabini; for fishes alone the top class is ${kt.topClassFishes}. In the next class (${kt.nextClassAll}) the Meenachil, upper Muvattupuzha and Kuttiyadi catchments had no cover at all from the Key Biodiversity Areas already mapped for land animals and plants.`,
@@ -713,7 +738,7 @@ ${fw(['kba-top'], L(`The sub-basins with the most qualifying species (${kt.topCl
 <p>${L('The report does not always agree with itself. Both figures are shown each time, and neither is corrected here.', 'റിപ്പോർട്ടിലെ കണക്കുകൾ എല്ലായിടത്തും തമ്മിൽ യോജിക്കുന്നില്ല. അത്തരം ഇടങ്ങളിൽ രണ്ടു കണക്കും ഇവിടെ കൊടുത്തിരിക്കുന്നു; ഒന്നും തിരുത്തിയിട്ടില്ല.')}</p>
 <ul class="key">
 ${fw(['overall'], L(`Data Deficient species: ${pc(ov.pctDataDeficientSummary)} in the summary, ${pc(ov.pctDataDeficientChapter)} in the closing chapter. The summary also rounds the threatened share of ${pc(ov.pctThreatened)} to “close to ${pc(ov.summaryRoundsTo)}”.`,
-  `വിവരങ്ങൾ അപര്യാപ്തമായ ജീവജാതികൾ: സംഗ്രഹത്തിൽ ${pc(ov.pctDataDeficientSummary)}, അവസാന അധ്യായത്തിൽ ${pc(ov.pctDataDeficientChapter)}. ഭീഷണി നേരിടുന്നവയുടെ ${pc(ov.pctThreatened)} എന്ന കണക്കിനെ സംഗ്രഹം «${pc(ov.summaryRoundsTo)}-ത്തോളം» എന്നും പറയുന്നു.`), 'li')}
+  `വിവരങ്ങൾ അപര്യാപ്തമായ ജീവജാതികൾ: സംഗ്രഹത്തിൽ ${pc(ov.pctDataDeficientSummary)}, അവസാന അധ്യായത്തിൽ ${pc(ov.pctDataDeficientChapter)}. ഭീഷണി നേരിടുന്നവയുടെ ${pc(ov.pctThreatened)} എന്ന കണക്കിനെ സംഗ്രഹം “${pc(ov.summaryRoundsTo)}-ത്തോളം” എന്നും പറയുന്നു.`), 'li')}
 ${fw(['odonate-count'], L(`Odonates assessed: one page says all ${n_(oc.assessedSaysPage63)} known species were assessed; a later page says ${n_(oc.assessedSaysPage65)} were assessed and ${n_(oc.leftOut)} were left out by mistake. The tables use ${n_(oc.assessedSaysPage65)}.`,
   `വിലയിരുത്തിയ തുമ്പികൾ: അറിയപ്പെടുന്ന ${n_(oc.assessedSaysPage63)} ജീവജാതികളെയും വിലയിരുത്തിയെന്ന് ഒരു പേജിൽ; ${n_(oc.assessedSaysPage65)} എണ്ണത്തെ വിലയിരുത്തിയെന്നും ${n_(oc.leftOut)} എണ്ണം അബദ്ധത്തിൽ വിട്ടുപോയെന്നും പിന്നീടൊരു പേജിൽ. പട്ടികകളിൽ ${n_(oc.assessedSaysPage65)} ആണ്.`), 'li')}
 ${fw(['endemic-odonates'], L(`Endemic odonates: ${n_(eo.endemicInLiterature)} quoted from earlier books and papers, ${n_(eo.endemicInAssessment)} counted in the assessment.`, `തദ്ദേശീയ തുമ്പികൾ: മുൻകാല ഗ്രന്ഥങ്ങളിൽനിന്ന് ഉദ്ധരിക്കുന്നത് ${n_(eo.endemicInLiterature)}; വിലയിരുത്തലിൽ എണ്ണിയത് ${n_(eo.endemicInAssessment)}.`), 'li')}
@@ -747,8 +772,8 @@ ${fw(['categories'], L(`The report lists the names of all eight categories and d
       [['Western Ghats'], L('Area', 'വിസ്തീർണം'), { h: esc(capx(f.area)) + DQ }],
       [['Western Ghats'], L('Usual height', 'സാധാരണ ഉയരം'), L('Mostly 900–1,500 m', 'ഏറിയ പങ്കും 900–1,500 മീ')],
       [['Anamudi'], L('Highest peak', 'ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി'), L(`${a('Anamudi')}, 2,695 m, in Kerala: the highest peak in India south of the Himalaya`, `${a('Anamudi')}, 2,695 മീ, കേരളത്തിൽ: ഹിമാലയത്തിനു തെക്ക് ഇന്ത്യയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി`)],
-      [['Meesapulimala'], L('Second-highest peak', 'രണ്ടാമത്തെ ഉയർന്ന കൊടുമുടി'), `${a('Meesapulimala')}, ${esc(cl(F.Meesapulimala.elev))}${dq('Meesapulimala')}`],
-      [['Sahyadri'], L('Name of the northern Ghats', 'വടക്കൻ ഘട്ടത്തിന്റെ പേര്'), L(`${a('Sahyadri')}; highest point Kalsubai, 1,646 m, the highest peak in Maharashtra`, `${a('Sahyadri')}; ഏറ്റവും ഉയർന്ന സ്ഥാനം കൽസുബായ്, 1,646 മീ: മഹാരാഷ്ട്രയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി`)],
+      [['Meesapulimala'], L('Often called the second-highest peak', 'രണ്ടാമത്തെ ഉയർന്ന കൊടുമുടിയെന്ന് പലപ്പോഴും പറയപ്പെടുന്നത്'), `${a('Meesapulimala')}, ${esc(cl(F.Meesapulimala.elev))}${dq('Meesapulimala')}`],
+      [['Sahyadri'], L('Name of the northern Ghats', 'വടക്കൻ ഘട്ടത്തിന്റെ പേര്'), L(`${a('Sahyadri')}; highest point Kalsubai, 1,646 m, the highest peak in Maharashtra`, `${a('Sahyadri')}; ഏറ്റവും ഉയർന്ന സ്ഥാനം കൽസുബായി, 1,646 മീ: മഹാരാഷ്ട്രയിലെ ഏറ്റവും ഉയരം കൂടിയ കൊടുമുടി`)],
       [['Western Ghats'], L('Rocks', 'ശിലകൾ'), V(f.rock)],
       [['Sahyadri'], L('Age of the northern rocks', 'വടക്കൻ ഭാഗത്തെ ശിലകളുടെ പഴക്കം'), L('Flat-lying Deccan Traps basalt flows, about 66 million years old', 'നിരപ്പായി കിടക്കുന്ന ഡെക്കാൻ ട്രാപ്പ് ബസാൾട്ട് പാളികൾ; ഏകദേശം 66 ദശലക്ഷം വർഷം പഴക്കം')],
       [['Palghat Gap'], L('Main gap', 'പ്രധാന വിടവ്'), L(`${a('Palghat Gap')}: about 30 km wide (sources give 24 to 40 km), mostly under about 300 m, between the Nilgiri Hills and the Anaimalai Hills${DQ}`, `${a('Palghat Gap')}: ഏകദേശം 30 കി.മീ വീതി (ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ); ഏറിയ പങ്കും ഏകദേശം 300 മീറ്ററിൽ താഴെ ഉയരം; നീലഗിരി മലകൾക്കും ആനമല മലകൾക്കും ഇടയിൽ${DQ}`)],
@@ -756,7 +781,7 @@ ${fw(['categories'], L(`The report lists the names of all eight categories and d
       [['Nilgiris'], L('Where the two Ghats meet', 'രണ്ടു ഘട്ടങ്ങളും സംഗമിക്കുന്നിടം'), L(`The ${a('Nilgiris')}; highest point Doddabetta, 2,637 m`, `${a('Nilgiris')}; ഏറ്റവും ഉയർന്ന സ്ഥാനം ദൊഡ്ഡബെട്ട, 2,637 മീ`)],
       [['Western Ghats'], L('UNESCO', 'യുനെസ്കോ'), L('A World Heritage Site since 2012. The listing covers 39 sites in seven sub-clusters across Kerala, Karnataka, Tamil Nadu and Maharashtra', '2012 മുതൽ ലോക പൈതൃക കേന്ദ്രം. കേരളം, കർണാടക, തമിഴ്നാട്, മഹാരാഷ്ട്ര എന്നീ സംസ്ഥാനങ്ങളിലായി ഏഴ് ഉപവിഭാഗങ്ങളിലെ 39 സ്ഥലങ്ങൾ ഈ പട്ടികയിലുണ്ട്')],
       [['Western Ghats'], L('Threatened species', 'വംശനാശഭീഷണി നേരിടുന്ന ജീവജാലങ്ങൾ'), L('At least 325 globally threatened species', 'ആഗോളതലത്തിൽ വംശനാശഭീഷണി നേരിടുന്ന 325 ജീവജാതികളെങ്കിലും')],
-      [['Western Ghats'], L('Plants', 'സസ്യങ്ങൾ'), L('Between 4,000 and 5,000 species of flowering plants, many found nowhere else', '4,000-നും 5,000-നും ഇടയിൽ ഇനം പുഷ്പിക്കുന്ന സസ്യങ്ങൾ; പലതും മറ്റെങ്ങും കാണാത്തവ')],
+      [['Western Ghats'], L('Plants', 'സസ്യങ്ങൾ'), L('Between 4,000 and 5,000 species of flowering plants, many found nowhere else', '4,000–5,000 ഇനം സപുഷ്പി സസ്യങ്ങൾ; പലതും മറ്റെങ്ങും കാണാത്തവ')],
       [['Western Ghats'], L('Rivers', 'നദികൾ'), V(f.rivers)],
       [['Western Ghats'], L('Climate', 'കാലാവസ്ഥ'), V(f.climate)],
       [['Western Ghats'], L('Soils', 'മണ്ണ്'), V(f.soil)],
@@ -772,15 +797,15 @@ ${pg.fx(['Western Ghats', 'Anamudi', 'Palghat Gap'], L(`The <b>Western Ghats</b>
 ${fig(smap({ box: BOX_WG, title: L('Locator map of the Western Ghats with the Sahyadri, Nilgiris, Anamudi and the Palghat Gap', 'പശ്ചിമഘട്ടത്തിന്റെ സ്ഥാനഭൂപടം: സഹ്യാദ്രി, നീലഗിരി, ആനമുടി, പാലക്കാട് ചുരം'), pts: names, namesize: 5.6 }), L('Range names sit at a hand-picked point near the middle of each range.', 'മലനിരകളുടെ പേരുകൾ ഓരോ നിരയുടെയും ഏകദേശം നടുക്കായി തിരഞ്ഞെടുത്ത സ്ഥാനത്താണ്.'))}
 <div>
 <h2>${L('Quick facts', 'പ്രധാന വസ്തുതകൾ')}</h2>
-${pg.table(L(['Fact', 'What the data gives'], ['വസ്തുത', 'വിവരശേഖരത്തിലുള്ളത്']), rows, 'kv')}
+${pg.table(L(['Fact', 'Answer'], ['വസ്തുത', 'ഉത്തരം']), rows, 'kv')}
 </div>
 </div>
 <h2>${L('How the range is built', 'മലനിരയുടെ ഘടന')}</h2>
 <ul class="key">
 ${pg.fx(['Western Ghats', 'Sahyadri'], L(`North of about 16° N the Ghats are Deccan Traps basalt, lava flows about 66 million years old. To the south the rocks are much older gneiss, granite and charnockite.`, `ഏകദേശം 16° വടക്കൻ അക്ഷാംശത്തിനു വടക്ക് പശ്ചിമഘട്ടം ഡെക്കാൻ ട്രാപ്പ് ബസാൾട്ടാണ്: ഏകദേശം 66 ദശലക്ഷം വർഷം പഴക്കമുള്ള ലാവാപ്രവാഹങ്ങൾ. തെക്കോട്ട് അതിലും വളരെ പഴക്കമുള്ള നൈസ്, ഗ്രാനൈറ്റ്, ചാർണോക്കൈറ്റ് ശിലകളാണ്.`), 'li')}
-${pg.fx(['Sahyadri'], L(`The basalt of the Sahyadri lies in flat layers, often capped with laterite on the summits.`, `സഹ്യാദ്രിയിലെ ബസാൾട്ട് നിരപ്പായ പാളികളായാണ് കിടക്കുന്നത്; കൊടുമുടികളിൽ പലയിടത്തും അതിനു മുകളിൽ ലാറ്ററൈറ്റ് (വെട്ടുകല്ല്) പാളിയുണ്ട്.`), 'li')}
+${pg.fx(['Sahyadri'], L(`The basalt of the Sahyadri lies in flat layers, often capped with laterite on the summits.`, `സഹ്യാദ്രിയിലെ ബസാൾട്ട് നിരപ്പായ പാളികളായാണ് കിടക്കുന്നത്; കൊടുമുടികളിൽ പലയിടത്തും അതിനു മുകളിൽ വെട്ടുകല്ല് (ലാറ്ററൈറ്റ്) പാളിയുണ്ട്.`), 'li')}
 ${pg.fx(['Anamudi'], L(`Anamudi is a fault-block mountain of granite, raised by faulting.`, `ആനമുടി ഭ്രംശനം മൂലം ഉയർന്ന, ഗ്രാനൈറ്റ് കൊണ്ടുള്ള ഖണ്ഡപർവതമാണ്.`), 'li')}
-${pg.fx(['Arabian Sea'], L(`The southwest monsoon arrives from the Arabian Sea. The Ghats force its moist air upward, so the windward slopes get some of the heaviest rain in India.`, `തെക്കുപടിഞ്ഞാറൻ മൺസൂൺ അറബിക്കടലിൽനിന്നാണ് എത്തുന്നത്. ഈർപ്പം നിറഞ്ഞ ആ കാറ്റിനെ പശ്ചിമഘട്ടം മുകളിലേക്ക് ഉയർത്തുന്നു; അതിനാൽ കാറ്റിന് അഭിമുഖമായ ചെരിവുകളിൽ ഇന്ത്യയിലെ ഏറ്റവും കനത്ത മഴകളിൽ ചിലതു ലഭിക്കുന്നു.`), 'li')}
+${pg.fx(['Arabian Sea'], L(`The southwest monsoon arrives from the Arabian Sea. The Ghats force its moist air upward, so the windward slopes get some of the heaviest rain in India.`, `തെക്കുപടിഞ്ഞാറൻ മൺസൂൺ അറബിക്കടലിൽനിന്നാണ് എത്തുന്നത്. ഈർപ്പം നിറഞ്ഞ ആ കാറ്റിനെ പശ്ചിമഘട്ടം മുകളിലേക്ക് ഉയർത്തുന്നു; അതിനാൽ കാറ്റിന് അഭിമുഖമായ ഈ ചെരിവുകൾ ഇന്ത്യയിൽ ഏറ്റവുമധികം മഴ ലഭിക്കുന്ന ഇടങ്ങളിൽപ്പെടുന്നു.`), 'li')}
 ${pg.fx(['Sahyadri', 'Agumbe Ghat'], L(`Mahabaleshwar gets over 5,000 mm of rain a year, and Agumbe about 7,620 mm.`, `മഹാബലേശ്വറിൽ വർഷത്തിൽ 5,000 മി.മീറ്ററിലധികം മഴ ലഭിക്കുന്നു; ആഗുംബെയിൽ ഏകദേശം 7,620 മി.മീ.`), 'li')}
 </ul>
 `;
@@ -814,8 +839,8 @@ ${pg.fx(['Sahyadri', 'Agumbe Ghat'], L(`Mahabaleshwar gets over 5,000 mm of rain
       qa(['Shencottah Gap'], 'കൊല്ലം–ചെങ്കോട്ട റെയിൽപ്പാതയുടെ ചരിത്രം?', esc(dot(tx(fs_.history)))),
       qa(['Shencottah Gap'], 'ആര്യങ്കാവ് തുരങ്കത്തിന്റെ പ്രത്യേകത എന്ത്?', esc(dot(tx(fs_.fact)))),
       qa(names(toWayanad), 'വയനാട് ജില്ലയിലേക്കു കയറുന്ന ചുരങ്ങൾ ഏതെല്ലാം?', `ഈ പട്ടികയിൽ ${calc(toWayanad.length)} എണ്ണം: ${rl(toWayanad)}.`),
-      qa(names(toTN), 'കേരളത്തിൽനിന്ന് തമിഴ്നാട്ടിലേക്കു കടക്കുന്ന ചുരം റോഡുകൾ ഏതെല്ലാം?', `ഈ പട്ടികയിൽ ${calc(toTN.length)} എണ്ണം: ${rl(toTN)}.`),
-      ...(toKA.length ? [qa(names(toKA), 'കേരളത്തിൽനിന്ന് കർണാടകയിലേക്കു കടക്കുന്ന ചുരം റോഡ് ഏത്?', `${rl(toKA)}: ${esc(toKA.map(c => c.m.dist.join(', ')).join('; '))}.`)] : []),
+      qa(names(toTN), 'കേരളത്തെ തമിഴ്നാടുമായി ബന്ധിപ്പിക്കുന്ന ചുരം റോഡുകൾ ഏതെല്ലാം?', `ഈ പട്ടികയിൽ ${calc(toTN.length)} എണ്ണം: ${rl(toTN)}.`),
+      ...(toKA.length ? [qa(names(toKA), 'കേരളത്തെ കർണാടകയുമായി ബന്ധിപ്പിക്കുന്ന ചുരം റോഡ് ഏത്?', `${rl(toKA)}: ${esc(toKA.map(c => c.m.dist.join(', ')).join('; '))}.`)] : []),
       ...['Thamarassery Churam', 'Nadukani Churam'].filter(n => roadByName.has(n)).map(n => { const c = roadByName.get(n); return qa([n], `${esc(c.ml)} ഏതു ജില്ലയിലാണ്? ഏതെല്ലാം സ്ഥലങ്ങളെ ബന്ധിപ്പിക്കുന്നു?`, `${a(n)}: ${esc(c.m.dist.join(', '))}. ${esc(dot(c.m.con))} ${span(c)} ${c.km} കി.മീ.`); }),
       ...withHp.map(c => qa([c.n], `${esc(c.ml)}: ഹെയർപിൻ വളവുകൾ എത്ര?`, `${c.hp} ഹെയർപിൻ വളവുകൾ (${a(c.n)}, ${span(c)}).`)),
       qa([bends.n], 'വളവുകളുടെ എണ്ണം ഉറവിടങ്ങളിൽ ലഭ്യമായ ചുരങ്ങളിൽ ഏറ്റവും കൂടുതൽ ഹെയർപിൻ വളവുകളുള്ളത് ഏത്?', `${a(bends.n)}: ${bends.hp} ഹെയർപിൻ വളവുകൾ. എണ്ണം ലഭ്യമായത് ${calc(withHp.length)} ചുരങ്ങൾക്കു മാത്രമാണ്.`),
@@ -831,14 +856,14 @@ ${fig(smap({ box: BOX_KERALA, title: 'കേരളത്തിലെ ചുര�
 <div>
 <h2>രണ്ടു വിടവുകൾ: പാലക്കാട് ചുരവും ചെങ്കോട്ട ചുരവും</h2>
 ${pg.table(['വിടവ്', 'എവിടെ', 'ഉയരം', 'റോഡും റെയിലും', 'പ്രാധാന്യം'], gaps)}
-${pg.fx(['Palghat Gap'], `പാലക്കാട് ചുരത്തിന്റെ വീതിയിൽ ഉറവിടങ്ങൾ യോജിക്കുന്നില്ല: വിവരശേഖരത്തിൽ ഏകദേശം 30 കി.മീ എന്നും, ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ കാണാമെന്നും രേഖപ്പെടുത്തിയിട്ടുണ്ട്.`, 'p', 'note')}
+${pg.fx(['Palghat Gap'], `പാലക്കാട് ചുരത്തിന്റെ വീതിയിൽ ഉറവിടങ്ങൾ യോജിക്കുന്നില്ല: സാധാരണ പറയുന്നത് ഏകദേശം 30 കി.മീ; ഉറവിടങ്ങളിൽ 24 മുതൽ 40 കി.മീ വരെ കാണാം.`, 'p', 'note')}
 </div>
 </div>
 <h2>${calc(C.length)} ചുരം റോഡുകൾ, വടക്കുനിന്ന് തെക്കോട്ട്</h2>
 ${pg.table(['ക്രമ നം.', 'ചുരം', 'ജില്ല', 'തുടക്കം → അവസാനം', 'ബന്ധിപ്പിക്കുന്നത്', 'നീളം', 'ഹെയർപിൻ വളവുകൾ', 'റോഡ് നമ്പർ'], road, 'wide')}
 <p class="note">നീളം: ഭൂപടത്തിൽ വരച്ച പാതയിലൂടെയുള്ള റോഡ് ദൂരം. ഹെയർപിൻ വളവുകളുടെ എണ്ണം ഉറവിടങ്ങളിൽ വ്യക്തമായി പറയുന്ന ${calc(withHp.length)} ചുരങ്ങൾക്കു മാത്രമാണ് നൽകിയിട്ടുള്ളത്; മറ്റുള്ളവയ്ക്ക് വര (–) ഇട്ടിരിക്കുന്നു. ഈ പദ്ധതി പഠിച്ച ചുരങ്ങൾ മാത്രമാണ് പട്ടികയിൽ; കേരളത്തിലെ എല്ലാ ചുരങ്ങളുമല്ല. ഓരോ ചുരത്തിന്റെയും ഉയരത്തിന്റെ രേഖാചിത്രവും മുന്നറിയിപ്പുകളും അതിന്റെ പേജിലുണ്ട്; താരതമ്യ പട്ടിക <a href="../../roads/ml/">ചുരം റോഡുകൾ</a> എന്ന പേജിൽ.</p>
 <h2>ചോദ്യോത്തരങ്ങൾ</h2>
-<p>മുകളിലെ പട്ടികകളിലെ വസ്തുതകളിൽനിന്നു മാത്രം തയ്യാറാക്കിയ ചോദ്യങ്ങൾ. «ഈ പട്ടികയിൽ» എന്നു പറയുന്നിടത്ത് ഉത്തരം ഈ പേജിലെ ചുരങ്ങൾക്കു മാത്രം ബാധകമാണ്.</p>
+<p>മുകളിലെ പട്ടികകളിലെ വസ്തുതകളിൽനിന്നു മാത്രം തയ്യാറാക്കിയ ചോദ്യങ്ങൾ. “ഈ പട്ടികയിൽ” എന്നു പറയുന്നിടത്ത് ഉത്തരം ഈ പേജിലെ ചുരങ്ങൾക്കു മാത്രം ബാധകമാണ്.</p>
 <ul class="qa">
 ${Q.join('\n')}
 </ul>
@@ -868,7 +893,7 @@ ${L(`<li>Every figure comes from the data behind the <a href="../">3D map</a>, a
 <li>Where sources disagree on a figure, the row says “sources differ” and shows the range.</li>
 <li>The tables hold the places this project has researched. They are not a complete gazetteer.</li>
 <li>Each page prints cleanly on A4 paper as revision notes.</li>`, `<li>എല്ലാ കണക്കുകളും <a href="${MAP}">3D ഭൂപടത്തിനു</a> പിന്നിലെ വിവരശേഖരത്തിൽനിന്നാണ്; പട്ടികയിലെ ഓരോ വരിയിലും അതിലെ വിവരങ്ങൾ എടുത്ത പേജുകളിലേക്കുള്ള ലിങ്കുണ്ട്.</li>
-<li>ഒരു കണക്കിൽ ഉറവിടങ്ങൾ യോജിക്കാത്തിടത്ത് «ഉറവിടങ്ങളിൽ വ്യത്യാസം» എന്നു കാണിച്ച്, കാണുന്ന കണക്കുകൾ നൽകിയിട്ടുണ്ട്.</li>
+<li>ഒരു കണക്കിൽ ഉറവിടങ്ങൾ യോജിക്കാത്തിടത്ത് “ഉറവിടങ്ങളിൽ വ്യത്യാസം” എന്നു കാണിച്ച്, കാണുന്ന കണക്കുകൾ നൽകിയിട്ടുണ്ട്.</li>
 <li>ഈ പദ്ധതി പഠിച്ച സ്ഥലങ്ങളാണ് പട്ടികകളിൽ; എല്ലാ സ്ഥലങ്ങളുടെയും സമ്പൂർണ പട്ടികയല്ല.</li>
 <li>ഓരോ പേജും A4 കടലാസിൽ പഠനക്കുറിപ്പായി അച്ചടിക്കാം.</li>
 <li>മലയാളം പരിഭാഷ ഒരു ഭാഷാവിദഗ്ധൻ വായിച്ചു പരിശോധിച്ചിട്ടില്ല; സംശയം തോന്നുന്നിടത്ത് ഇംഗ്ലീഷ് പേജുമായി ഒത്തുനോക്കുക.</li>`)}
@@ -915,6 +940,7 @@ ul.key{padding-left:20px}ul.key li{margin:4px 0}
 ul.cards{list-style:none;padding:0;margin:0}ul.cards li{padding:11px 0;border-bottom:1px solid var(--line)}ul.cards a{display:block;font:500 21px/1.25 Newsreader,Georgia,serif}ul.cards span{color:var(--mute);font-size:15.5px}
 .more{columns:2 280px;padding-left:20px}.sources{font-size:14px;color:var(--mute);padding-left:20px;columns:2 320px}.sources li{break-inside:avoid;margin-bottom:4px}.sources b{color:var(--ink);font-weight:600}
 footer{border-top:1px solid var(--line);margin-top:30px;color:var(--mute);font-size:15px}.ponly{display:none}
+.upd{font-size:14px;color:var(--mute);margin:0 0 10px}.toc{font-size:15px;line-height:2;margin:0 0 16px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.toc a{margin-right:14px;display:inline-block}.toc b{margin-right:8px;font-weight:600}
 figure.loc.solo{position:static;max-width:340px;margin:0 0 14px}
 .base{border:2px solid var(--acc);border-radius:12px;padding:2px 18px 6px;margin:18px 0 6px;background:var(--soft);max-width:48em}.base h2{margin-top:12px}.pgs{font-size:12.5px;color:var(--mute)}.pgs a,.t td.sc a.pg{color:var(--mute);white-space:nowrap}
 .cite{font-size:15px;max-width:52em}.sources .pp{opacity:.8}h2.srch{font-size:18px;margin-top:18px}
@@ -938,7 +964,7 @@ h1{font:700 19pt/1.15 Georgia,serif;margin:0 0 6pt;max-width:none}h2{font:700 12
 a{color:#000;text-decoration:none}.split{grid-template-columns:58mm 1fr;gap:0 6mm;margin-top:6pt}figure.loc,figure.loc.solo{position:static;break-inside:avoid;margin:0}figure.loc.solo{max-width:48mm;margin:0 0 3mm}.tw{overflow:visible}svg.map{max-height:150mm;border-color:#999}figcaption{font-size:7.5pt;color:#333}
 table.t{font-size:8.5pt;line-height:1.3}.t.wide{font-size:7.5pt;line-height:1.25}.t.wide .nat{font-size:7pt}.t td.sc{max-width:none}.t th,.t td{padding:3pt 6pt 3pt 0;border-bottom:.5pt solid #999}.t th{font-size:8pt;color:#000}.t thead{display:table-header-group}.t tr{break-inside:avoid}.t td.hc{white-space:nowrap}
 .nat{font-size:8pt;color:#000}.aka,.na{font-size:8pt;color:#333}.dq{font-size:7.5pt;background:none;color:#000;border:.5pt solid #666;padding:0 3pt}ul.key li{margin:1pt 0}
-.sources{font-size:7pt;color:#000;columns:2;column-gap:10mm;padding-left:6mm}.sources a::after{content:""}.ponly{display:block;font-size:8pt;color:#333;margin:0 0 6pt}
+.sources{font-size:7pt;color:#000;columns:2;column-gap:10mm;padding-left:6mm}.sources a::after{content:""}.ponly{display:block;font-size:8pt;color:#333;margin:0 0 6pt}.toc{display:none}.upd{font-size:8pt;color:#333;margin:0}
 html[lang=ml] body{font:9.5pt/1.5 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif}html[lang=ml] h1{font:700 17pt/1.3 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif;margin:0 0 6pt;max-width:none}
 html[lang=ml] h2{font:700 12pt/1.35 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif}html[lang=ml] table.t{line-height:1.4}html[lang=ml] .t.wide{font-size:7.5pt}html[lang=ml] .t th{font-size:7.5pt}html[lang=ml] .nat{font-size:7pt;color:#333}
 html[lang=ml] ul.cards a{font-size:11.5pt}ul.qa li{padding:3pt 0;border-bottom:.5pt solid #999;break-inside:avoid}
@@ -970,7 +996,13 @@ ${fwRecs.map(f => `<li id="src-fw-${f.id}"><b>${esc(L(f.en, f.ml))}:</b> <a href
 </ol>
 <h2 class="srch">${L('Places linked on this page', 'ഈ പേജിൽ ലിങ്ക് ചെയ്ത സ്ഥലങ്ങൾ')}</h2>`;
   const others = LEARN.filter(([f]) => f !== pg.file);
-  const srcA = u => { const t = host(u), mlw = /^Wikipedia \(ml\): /.test(t); return `<a href="${esc(u)}"${G && !mlw ? ' lang="en"' : ''}>${esc(G && mlw ? t.replace('Wikipedia (ml): ', 'വിക്കിപീഡിയ (മലയാളം): ') : t)}</a>`; };
+  // a jump menu on long pages: every h2 gets an id, and the menu lists them
+  const MONTHS_ML = ['ജനുവരി', 'ഫെബ്രുവരി', 'മാർച്ച്', 'ഏപ്രിൽ', 'മേയ്', 'ജൂൺ', 'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റംബർ', 'ഒക്ടോബർ', 'നവംബർ', 'ഡിസംബർ'], MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dayText = d => { const [y, m, dd] = d.split('-').map(Number); return G ? `${y} ${MONTHS_ML[m - 1]} ${dd}` : `${dd} ${MONTHS_EN[m - 1]} ${y}`; };
+  let hN = 0; const heads = [];
+  const body = pg.body.trim().replace(/<h2( id="([^"]+)")?((?: class="[^"]*")?)>([\s\S]*?)<\/h2>/g, (m0, a0, id, cls, inner) => { const i = id || 'sec-' + (++hN); heads.push([i, inner.replace(/<[^>]+>/g, '')]); return `<h2 id="${i}"${cls}>${inner}</h2>`; });
+  const toc = !pg.hub && heads.length > 2 ? `<p class="toc"><b>${L('On this page', 'ഈ പേജിൽ')}:</b> ${heads.map(([i, t]) => `<a href="#${i}">${t}</a>`).join('')}<a href="#sources">${L('Sources', 'ഉറവിടങ്ങൾ')}</a></p>\n` : '';
+  const srcA = u => { const rf = REFS.get(u), t = rf ? rf.t + (rf.p ? ' (' + rf.p + (rf.d ? ', ' + rf.d : '') + ')' : '') : host(u), mlw = /^Wikipedia \(ml\): /.test(t); return `<a href="${esc(u)}"${G && !mlw ? ' lang="en"' : ''}>${esc(G && mlw ? t.replace('Wikipedia (ml): ', 'വിക്കിപീഡിയ (മലയാളം): ') : t)}</a>`; };
   // hreflang: both languages name each other and themselves; the English page is the default. A page with no twin names only itself.
   const hreflang = tw ? `<link rel="alternate" hreflang="en" href="${alt('en')}"><link rel="alternate" hreflang="ml" href="${alt('ml')}"><link rel="alternate" hreflang="x-default" href="${alt('en')}">` : `<link rel="alternate" hreflang="${B.lang}" href="${url}">`;
   const sw = !tw ? '' : G ? `<a class="lang" href="../${pg.hub ? '' : pg.file}" lang="en" hreflang="en">English</a>` : `<a class="lang" href="ml/${pg.hub ? '' : pg.file}" lang="ml" hreflang="ml">മലയാളം</a>`;
@@ -994,10 +1026,11 @@ ${hreflang}
 <nav>${sw}<a href="${B.MAP}">${L('Western Ghats 3D Map', SITE_ML)}</a> <span>/</span> ${pg.hub ? hubName : `<a href="./">${hubName}</a>`}</nav>
 <main>
 <h1>${esc(pg.h1)}</h1>
+<p class="upd">${L('Updated', 'പുതുക്കിയത്:')} <time datetime="${G ? ML_MOD : MODIFIED}">${dayText(G ? ML_MOD : MODIFIED)}</time></p>
 <p class="ponly">${L('Revision notes from the Western Ghats 3D Map:', SITE_ML + ' എന്ന സൈറ്റിലെ പഠനക്കുറിപ്പ്:')} ${G ? `<span lang="en">${url.replace('https://', '')}</span>` : url.replace('https://', '')}</p>
-${pg.body.trim()}
+${toc}${body}
 <p><a class="go" href="${B.MAP}">${L('Open the 3D map', '3D ഭൂപടം തുറക്കുക')}</a><button class="pr" type="button" onclick="window.print()">${L('Print these notes', 'ഈ കുറിപ്പ് അച്ചടിക്കുക')}</button></p>
-${/class="na" title/.test(pg.body) ? `<p class="note">${pg.fw ? L('A dash in a table means the report gives no figure for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിനുള്ള കണക്ക് റിപ്പോർട്ടിലില്ല.') : L('A dash in a table means the data has no figure for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിനുള്ള കണക്ക് വിവരശേഖരത്തിലില്ല.')}</p>` : ''}
+${/class="na" title/.test(pg.body) ? `<p class="note">${pg.fw ? L('A dash in a table means the report gives no figure for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിനുള്ള കണക്ക് റിപ്പോർട്ടിലില്ല.') : L('A dash in a table means no sourced figure was found for that cell.', 'പട്ടികയിലെ വര (–): ആ കളത്തിന് ഉറവിടമുള്ള കണക്ക് കണ്ടെത്തിയില്ല.')}</p>` : ''}
 ${pg.hub ? '' : `<h2 class="moreh">${L('More notes', 'മറ്റു കുറിപ്പുകൾ')}</h2>
 <ul class="more">
 ${others.map(([f, t]) => `<li><a href="${f}">${esc(t)}</a></li>`).join('\n')}
@@ -1041,9 +1074,10 @@ if (CHECK) {
   const recText = name => { if (byName.has(name)) { const p = byName.get(name); return JSON.stringify([p, F[name]]) + ` ${p.lat.toFixed(2)} ${p.lon.toFixed(2)}`; }
     if (roadByName.has(name)) { const c = roadByName.get(name), { el, line, m, ...o } = c; return JSON.stringify(o); }
     if (FW.has(name)) return JSON.stringify(FW.get(name).v);   // only the figures: not the page numbers, not the wording
+    if (RF.has(name)) return JSON.stringify(RF.get(name));
     return null; };
   const strs = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (v && typeof v === 'object') for (const k in v) if (k !== 'line' && k !== 'el' && k !== 'm') strs(v[k], out); return out; };
-  const recStrings = name => byName.has(name) ? strs([byName.get(name), F[name]]) : strs(roadByName.get(name));
+  const recStrings = name => byName.has(name) ? strs([byName.get(name), F[name]]) : RF.has(name) ? strs(RF.get(name)) : strs(roadByName.get(name));
   // the same strings as a Malayalam page may show them: the entry in data/ml.js (or the hand-made one), and a road's own Malayalam fields
   const recStringsMl = name => [...recStrings(name).map(s => MLD.t[s] || mlFig(s) || OWN_T[s]).filter(Boolean), ...(roadByName.has(name) ? strs(Object.values(roadByName.get(name).m || {})) : [])];
   const slugs = new Set([...P.map(p => slug(p.n)), ...C.map(c => slug(c.n))]);
@@ -1129,7 +1163,7 @@ if (CHECK) {
           if (/\sdata-v/.test(c.a)) { const lit = G ? s : s.slice(1); if (!names.some(n => (G ? recStringsMl(n) : recStrings(n)).some(v => v.replace(/\s+/g, ' ').includes(lit)))) { bad++; fail(file, `${label}: text shown as the data's own is not in the record${G ? ' (or its Malayalam in data/ml.js)' : ''}: "${s.slice(0, 60)}"`); } } }
         if (!bad) ok(); }
       // no bare figures in prose that is not tied to a record
-      const prose = main.replace(/<tr[\s\S]*?<\/tr>/g, '').replace(/<(p|li)[^>]*\sdata-rec="[^"]*"[^>]*>[\s\S]*?<\/\1>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<span class="calc">[\s\S]*?<\/span>/g, '').replace(/<p class="ponly">[\s\S]*?<\/p>/g, '');
+      const prose = main.replace(/<tr[\s\S]*?<\/tr>/g, '').replace(/<(p|li)[^>]*\sdata-rec="[^"]*"[^>]*>[\s\S]*?<\/\1>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<span class="calc">[\s\S]*?<\/span>/g, '').replace(/<p class="(?:ponly|upd|toc)">[\s\S]*?<\/p>/g, '');
       for (const m of prose.matchAll(/<(p|li|h2|h3|figcaption)[^>]*>([\s\S]*?)<\/\1>/g)) { const s = strip(m[2]).replace(/\bA4\b|\b3D\b/g, ''); /\d/.test(s) ? fail(file, `figure in prose with no source record: "${s.slice(0, 70)}"`) : ok(); }
       // rows flagged as disputed in the data must say so
       for (const it of items.filter(i => i.kind === 'row')) { const first = unesc(it.recs).split('|')[0], cells = [...it.inner.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)];
@@ -1168,7 +1202,7 @@ if (CHECK) {
       // nothing worked out here, no figure in a cell exempt from the number check, no figure anywhere outside a row or sentence tied to records
       /class="calc"/.test(main) ? fail(file, 'a number worked out on the page (class calc)') : ok();
       [...main.matchAll(/<td([^>]*\sdata-x[^>]*)>([\s\S]*?)<\/td>/g)].filter(m => !/class="(rk|sc)"/.test(m[1]) && /\d/.test(strip(stripRef(m[2])))).length ? fail(file, 'a figure in a cell that the number check skips') : ok();
-      { const rest = strip(main.replace(/<(tr|p|li)[^>]*\sdata-rec="[^"]*"[^>]*>[\s\S]*?<\/\1>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<p class="ponly">[\s\S]*?<\/p>/g, ' ').replace(/<h1>[\s\S]*?<\/h1>/, ' ')).replace(/\bA4\b|\b3D\b/g, '');
+      { const rest = strip(main.replace(/<(tr|p|li)[^>]*\sdata-rec="[^"]*"[^>]*>[\s\S]*?<\/\1>/g, ' ').replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<p class="(?:ponly|upd|toc)">[\s\S]*?<\/p>/g, ' ').replace(/<h1>[\s\S]*?<\/h1>/, ' ')).replace(/\bA4\b|\b3D\b/g, '');
         /\d/.test(rest) ? fail(file, `a figure outside any element tied to a record: "${(rest.match(/.{0,30}\d.{0,30}/) || [''])[0]}"`) : ok();
         const h1n = nums(strip((h.match(/<h1>([\s\S]*?)<\/h1>/) || [])[1] || '')), yr = new Set(nums(JSON.stringify(FW.get('fw:published').v))); h1n.every(x => yr.has(x)) ? ok() : fail(file, 'a number in the heading is not the year of publication'); }
       // the warning comes before the first table and gives both years; the live Red List and the PDF are linked; the citation is in full
@@ -1200,7 +1234,7 @@ if (CHECK) {
   // 6c. every English string a Malayalam page needed has a Malayalam form
   MISS.size ? [...MISS].forEach(([s, kind]) => fail('ml', `no Malayalam for ${kind}: "${String(s).slice(0, 90)}"`)) : ok();
   // 6d. names the hand-written Malayalam sentences spell out must still match data/ml.js
-  { const RELIED = { 'Palghat Gap': 'പാലക്കാട് ചുരം', 'Shencottah Gap': 'ചെങ്കോട്ട ചുരം', 'Aryankavu Pass': 'ആര്യങ്കാവ് ചുരം', Anamudi: 'ആനമുടി', 'Western Ghats': 'പശ്ചിമഘട്ടം', Kalsubai: 'കൽസുബായ്', Mullayanagiri: 'മുല്ലയനഗിരി', Doddabetta: 'ദൊഡ്ഡബെട്ട', Nilgiris: 'നീലഗിരി', Sahyadri: 'സഹ്യാദ്രി', Munnar: 'മൂന്നാർ', Mahabaleshwar: 'മഹാബലേശ്വർ',
+  { const RELIED = { 'Palghat Gap': 'പാലക്കാട് ചുരം', 'Shencottah Gap': 'ചെങ്കോട്ട ചുരം', 'Aryankavu Pass': 'ആര്യങ്കാവ് ചുരം', Anamudi: 'ആനമുടി', 'Western Ghats': 'പശ്ചിമഘട്ടം', Kalsubai: 'കൽസുബായി', Mullayanagiri: 'മുല്ലയനഗിരി', Doddabetta: 'ദൊഡ്ഡബെട്ട', Nilgiris: 'നീലഗിരി', Sahyadri: 'സഹ്യാദ്രി', Munnar: 'മൂന്നാർ', Mahabaleshwar: 'മഹാബലേശ്വർ',
       'Deccan Plateau': 'ഡെക്കാൻ പീഠഭൂമി', 'Mysore Plateau': 'മൈസൂർ പീഠഭൂമി', 'Maharashtra Plateau': 'മഹാരാഷ്ട്ര പീഠഭൂമി', 'Telangana Plateau': 'തെലങ്കാന പീഠഭൂമി', 'Malwa Plateau': 'മാൾവ പീഠഭൂമി', 'Meghalaya Plateau': 'മേഘാലയ പീഠഭൂമി', 'Satpura Range': 'സത്പുര പർവതനിര', Godavari: 'ഗോദാവരി', Krishna: 'കൃഷ്ണ', Kaveri: 'കാവേരി', Narmada: 'നർമദ', Tapi: 'താപി', Mandovi: 'മണ്ഡോവി', Bhima: 'ഭീമ',
       'Jog Falls': 'ജോഗ് വെള്ളച്ചാട്ടം', 'Dudhsagar Falls': 'ദൂധ്സാഗർ വെള്ളച്ചാട്ടം', 'Idukki Dam': 'ഇടുക്കി അണക്കെട്ട്', Linganamakki: 'ലിംഗനമക്കി', 'Arma Konda': 'അർമ കൊണ്ട', Mahendragiri: 'മഹേന്ദ്രഗിരി', Lonavala: 'ലോണാവാല', Ooty: 'ഊട്ടി', 'Arabian Sea': 'അറബിക്കടൽ', 'Bay of Bengal': 'ബംഗാൾ ഉൾക്കടൽ' };
     for (const [n, m] of Object.entries(RELIED)) { const now = mlName(n); now === m ? ok() : warn('ml', `the sentences written here call ${n} "${m}" but the data now says "${now}"`); } }

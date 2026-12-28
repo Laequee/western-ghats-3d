@@ -24,6 +24,7 @@ ul.key{padding-left:20px}ul.key li{margin:4px 0}
 ul.cards{list-style:none;padding:0;margin:0}ul.cards li{padding:11px 0;border-bottom:1px solid var(--line)}ul.cards a{display:block;font:500 21px/1.25 Newsreader,Georgia,serif}ul.cards span{color:var(--mute);font-size:15.5px}
 .more{columns:2 280px;padding-left:20px}.sources{font-size:14px;color:var(--mute);padding-left:20px;columns:2 320px}.sources li{break-inside:avoid;margin-bottom:4px}.sources b{color:var(--ink);font-weight:600}
 footer{border-top:1px solid var(--line);margin-top:30px;color:var(--mute);font-size:15px}.ponly{display:none}
+.upd{font-size:14px;color:var(--mute);margin:0 0 10px}.toc{font-size:15px;line-height:2;margin:0 0 16px;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.toc a{margin-right:14px;display:inline-block}.toc b{margin-right:8px;font-weight:600}
 figure.loc.solo{position:static;max-width:340px;margin:0 0 14px}
 .base{border:2px solid var(--acc);border-radius:12px;padding:2px 18px 6px;margin:18px 0 6px;background:var(--soft);max-width:48em}.base h2{margin-top:12px}.pgs{font-size:12.5px;color:var(--mute)}.pgs a,.t td.sc a.pg{color:var(--mute);white-space:nowrap}
 .cite{font-size:15px;max-width:52em}.sources .pp{opacity:.8}h2.srch{font-size:18px;margin-top:18px}
@@ -47,7 +48,7 @@ h1{font:700 19pt/1.15 Georgia,serif;margin:0 0 6pt;max-width:none}h2{font:700 12
 a{color:#000;text-decoration:none}.split{grid-template-columns:58mm 1fr;gap:0 6mm;margin-top:6pt}figure.loc,figure.loc.solo{position:static;break-inside:avoid;margin:0}figure.loc.solo{max-width:48mm;margin:0 0 3mm}.tw{overflow:visible}svg.map{max-height:150mm;border-color:#999}figcaption{font-size:7.5pt;color:#333}
 table.t{font-size:8.5pt;line-height:1.3}.t.wide{font-size:7.5pt;line-height:1.25}.t.wide .nat{font-size:7pt}.t td.sc{max-width:none}.t th,.t td{padding:3pt 6pt 3pt 0;border-bottom:.5pt solid #999}.t th{font-size:8pt;color:#000}.t thead{display:table-header-group}.t tr{break-inside:avoid}.t td.hc{white-space:nowrap}
 .nat{font-size:8pt;color:#000}.aka,.na{font-size:8pt;color:#333}.dq{font-size:7.5pt;background:none;color:#000;border:.5pt solid #666;padding:0 3pt}ul.key li{margin:1pt 0}
-.sources{font-size:7pt;color:#000;columns:2;column-gap:10mm;padding-left:6mm}.sources a::after{content:""}.ponly{display:block;font-size:8pt;color:#333;margin:0 0 6pt}
+.sources{font-size:7pt;color:#000;columns:2;column-gap:10mm;padding-left:6mm}.sources a::after{content:""}.ponly{display:block;font-size:8pt;color:#333;margin:0 0 6pt}.toc{display:none}.upd{font-size:8pt;color:#333;margin:0}
 html[lang=ml] body{font:9.5pt/1.5 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif}html[lang=ml] h1{font:700 17pt/1.3 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif;margin:0 0 6pt;max-width:none}
 html[lang=ml] h2{font:700 12pt/1.35 "Noto Serif Malayalam","Noto Sans Malayalam","Nirmala UI",serif}html[lang=ml] table.t{line-height:1.4}html[lang=ml] .t.wide{font-size:7.5pt}html[lang=ml] .t th{font-size:7.5pt}html[lang=ml] .nat{font-size:7pt;color:#333}
 html[lang=ml] ul.cards a{font-size:11.5pt}ul.qa li{padding:3pt 0;border-bottom:.5pt solid #999;break-inside:avoid}
