@@ -559,7 +559,7 @@ a.btn:hover{background:var(--fill-2)}
     if (e.type === 'error') { document.removeEventListener('load', on, true); sp.textContent = 'Could not load ' + F[k][1] + '. Check the connection and reload.'; } else show(k + 1); };
   document.addEventListener('load', on, true); document.addEventListener('error', on, true); show(0);
 })();
-if (WG_ML_ON) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'data/ml.js'; document.head.appendChild(l); }   // start the Malayalam text downloading now; it is run further down, before i18n.js</script>
+if (WG_ML_ON) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'data/ml.js?v=4'; document.head.appendChild(l); }   // start the Malayalam text downloading now; it is run further down, before i18n.js</script>
 <script src="data/overview.js"></script>
 <script src="data/overlay.js"></script>
 <script src="data/context.js"></script>
@@ -574,9 +574,9 @@ for (const f of ['sat_overview', 'sat_context', 'facts_places', 'photos']) { con
 <script src="data/story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script>if (WG_ML_ON) document.write('<script src="data/ml.js"><\/script>');</script>
+<script>if (WG_ML_ON) document.write('<script src="data/ml.js?v=4"><\/script>');</script>
 <div id="phView" hidden role="dialog" aria-modal="true" aria-label="Photo"><button aria-label="Close photo">×</button><figure style="margin:0;text-align:center"><img alt=""><figcaption></figcaption></figure></div>
-<script src="i18n.js?v=3"></script>
+<script src="i18n.js?v=4"></script>
 <script src="app.js?v=4"></script>
 </body>
 </html>

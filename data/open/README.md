@@ -48,8 +48,8 @@ The facts behind the [Western Ghats 3D Map](https://laequee.github.io/western-gh
 | `height_approx` | true/false | | `true` when the figure is given as "about" | Parsed from `height_label` |
 | `height_label` | text | | The height exactly as the map shows it, such as `2,695 m` or `drop 200 m` | The pages in `sources` |
 | `aliases` | text | | Other and older names, as search keywords separated by spaces | The project |
-| `name_ml` | text | | Name in Malayalam. Filled for 227 places. | See `name_ml_source` |
-| `name_ml_source` | text | | `wikidata` (84 places) or `machine` (143 places) | |
+| `name_ml` | text | | Name in Malayalam. Filled for all 400 places. | See `name_ml_source` |
+| `name_ml_source` | text | | `wikidata` (84 places) or `machine` (316 places) | |
 | `names_local` | text / object | | Names in local scripts. CSV: `lang=name` pairs joined by `; `. GeoJSON: an object keyed by language code. Filled for 361 places. | [Wikidata](https://www.wikidata.org/) labels, CC0 |
 | `figures_disputed` | true/false | | `true` for 72 places where the project found that sources disagree on a headline figure (area, height or length) | The project |
 | `sources` | text / array | | Web pages read for this place. Every place has at least one. | The project |
@@ -64,7 +64,7 @@ Language codes in `names_local` are BCP 47: `hi` Hindi, `mr` Marathi, `kn` Kanna
 - **Where each coordinate came from is not recorded.** The hand-placed ones were set by the project. The tourist places were taken from Wikipedia or OpenStreetMap, place by place, and the files do not say which.
 - **Heights are the published figures** from the pages in `sources`, not measurements made by this project. For 11 tourist places `height_kind` is `unspecified`: the figure is usually a height above sea level (the forts), but it can be the height of the thing itself (Yana Rocks, 120 m). Read `height_label` and the sources.
 - **`aliases` cannot be split reliably.** `Anai Mudi Anaimudi` holds two names, one of them two words long. Use it for search, not for display.
-- **Malayalam names marked `machine`** are machine translations that no native speaker has checked. None of the 239 tourist places has a machine-made name; they have a Malayalam name only where Wikidata has one.
+- **Malayalam names marked `machine`** are machine translations that no native speaker has checked. This includes 173 of the 239 tourist places: 73 of those names are the Wikidata Malayalam label or Malayalam Wikipedia title of the same place taken by hand, 47 are such a label with the spelling tidied or a word added, and 53 are transliterations made by this project.
 - **Wikidata labels were matched by machine,** through each place's Wikipedia article and then checked by name and distance. A few may belong to a neighbouring thing with the same name (a town for its dam, for example).
 - **`sources` are the pages that were read,** not a claim that every value comes from every page. Links were live when read in 2026 and are not re-checked.
 - **Coverage is uneven.** The south-west of India is dense. The rest of India has only the major landforms, peaks, passes, rivers and cities. This is a curated list, not a full gazetteer.
