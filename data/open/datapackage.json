@@ -235,8 +235,8 @@
       "mediatype": "text/csv",
       "encoding": "utf-8",
       "profile": "tabular-data-resource",
-      "bytes": 25395,
-      "hash": "sha256:f11883dbc8d7573fa2fac9b21b557c09d5244528b652135bec3060e2f1bb2db9",
+      "bytes": 25407,
+      "hash": "sha256:ba2de9d68203f44f16fabf85e13cd24d74106abffe642abec3086afc570571b1",
       "dialect": {
         "delimiter": ",",
         "lineTerminator": "\n",
@@ -450,8 +450,8 @@
       "format": "geojson",
       "mediatype": "application/geo+json",
       "encoding": "utf-8",
-      "bytes": 143591,
-      "hash": "sha256:50a336d4ae44601283c5373b90862d4f396704adcbbfdf086d893b8c40cb923b",
+      "bytes": 142838,
+      "hash": "sha256:20f681a859fc518d00191918edb69375e126ec4527898dea5739d2cf951023c1",
       "sources": [
         {
           "title": "Road lines: OpenStreetMap, routed by the OSRM demo server",
